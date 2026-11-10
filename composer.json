@@ -1,0 +1,20 @@
+{
+  "name": "tandaku/tandaku",
+  "description": "Tandaku - Sistem Tanda Tangan Digital Jurusan TIK PNJ",
+  "type": "project",
+  "license": "proprietary",
+  "autoload": {
+    "psr-4": {
+      "App\\": "app/"
+    },
+    "files": [
+      "app/Helpers/functions.php"
+    ]
+  },
+  "scripts": {
+    "serve": "php -S localhost:8000 -t public",
+    "migrate": "php database/migrate.php",
+    "migrate:fresh": "php database/migrate.php --fresh",
+    "db:empty": "php database/migrate.php --empty"
+  }
+}
