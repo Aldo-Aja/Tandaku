@@ -57,6 +57,9 @@
                 </div>
             </div>
 
+            <!-- Dummy reCAPTCHA Verifikasi -->
+            <?php partial('captcha'); ?>
+
             <!-- Tombol submit -->
             <button type="submit" class="btn-submit-custom" id="submitBtn">
                 <span class="spinner-border spinner-border-sm btn-spinner d-none" role="status" aria-hidden="true"></span>

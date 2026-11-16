@@ -15,16 +15,22 @@ if ($currentRole === 'admin_jurusan') {
             'icon'  => 'fa-solid fa-table-columns',
         ],
         [
-            'id'    => 'pengesahan',
-            'label' => 'Pengesahan',
-            'url'   => '/pengesahan',
-            'icon'  => 'fa-solid fa-signature',
+            'id'    => 'pemantauan',
+            'label' => 'Pemantauan Berkas',
+            'url'   => '/pemantauan',
+            'icon'  => 'fa-solid fa-clock-rotate-left',
         ],
         [
             'id'    => 'dokumen',
             'label' => 'Dokumen',
             'url'   => '/dokumen',
             'icon'  => 'fa-solid fa-folder-closed',
+        ],
+        [
+            'id'    => 'roles',
+            'label' => 'Manajemen Peran',
+            'url'   => '/peran',
+            'icon'  => 'fa-solid fa-users-gear',
         ],
     ];
 } elseif ($currentRole === 'dosen') {
@@ -42,10 +48,10 @@ if ($currentRole === 'admin_jurusan') {
             'icon'  => 'fa-solid fa-signature',
         ],
         [
-            'id'    => 'pelacakan',
-            'label' => 'Pelacakan Berkas',
-            'url'   => '/pelacakan',
-            'icon'  => 'fa-solid fa-file-waveform',
+            'id'    => 'dokumen',
+            'label' => 'Dokumen',
+            'url'   => '/dokumen',
+            'icon'  => 'fa-solid fa-folder-closed',
         ],
     ];
 } elseif ($currentRole === 'mahasiswa_berpangkat') {
@@ -61,12 +67,6 @@ if ($currentRole === 'admin_jurusan') {
             'label' => 'Dokumen',
             'url'   => '/dokumen',
             'icon'  => 'fa-solid fa-file-lines',
-        ],
-        [
-            'id'    => 'pelacakan',
-            'label' => 'Pelacakan Berkas',
-            'url'   => '/pelacakan',
-            'icon'  => 'fa-solid fa-file-waveform',
         ],
         [
             'id'    => 'revisi',
@@ -94,12 +94,6 @@ if ($currentRole === 'admin_jurusan') {
             'label' => 'Dokumen',
             'url'   => '/dokumen',
             'icon'  => 'fa-solid fa-file-lines',
-        ],
-        [
-            'id'    => 'pelacakan',
-            'label' => 'Pelacakan Berkas',
-            'url'   => '/pelacakan',
-            'icon'  => 'fa-solid fa-file-waveform',
         ],
         [
             'id'    => 'revisi',
@@ -137,7 +131,10 @@ $departmentLabel = $roleDepartmentLabels[$currentRole] ?? 'JURUSAN TIK|PNJ';
         <ul class="sidebar-menu-list">
             <?php foreach ($menuItems as $item): 
                 $isActive = ($currentActive === $item['id']) || 
-                            ($item['id'] === 'dashboard' && $currentActive === 'audit_trail');
+                            ($item['id'] === 'dashboard' && $currentActive === 'audit_trail') ||
+                            ($item['id'] === 'dokumen' && ($currentActive === 'dokumen' || $currentActive === 'pelacakan')) ||
+                            ($item['id'] === 'pemantauan' && ($currentActive === 'pemantauan' || $currentActive === 'pengesahan')) ||
+                            ($item['id'] === 'pengesahan' && ($currentActive === 'pengesahan' || $currentActive === 'pemantauan'));
             ?>
                 <li class="sidebar-menu-item">
                     <a href="<?= e($item['url']) ?>" class="sidebar-menu-link <?= $isActive ? 'active' : '' ?>" <?= $isActive ? 'aria-current="page"' : '' ?>>

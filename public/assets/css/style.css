@@ -321,6 +321,26 @@ input:not(.input-field-custom):focus-visible {
   border-color: var(--color-warning-border);
 }
 
+.btn-warning-soft {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  padding: 6px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.btn-warning-soft:hover {
+  background-color: #FEF3C7;
+  color: #78350F;
+  border-color: #F59E0B;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
 .bg-success-soft {
   background-color: #F0FDF4;
   color: var(--color-success-text);
@@ -2069,6 +2089,165 @@ input:not(.input-field-custom):focus-visible {
   border-radius: 6px;
   margin: 8px 0;
   background-color: #F8FAFC;
+}
+
+/* ==========================================================================
+   Google reCAPTCHA Container
+   ========================================================================== */
+.recaptcha-container {
+  margin-top: 20px;
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.recaptcha-container .g-recaptcha {
+  display: inline-block;
+}
+
+@media (max-width: 400px) {
+  .recaptcha-container {
+    transform: scale(0.88);
+    transform-origin: 0 0;
+  }
+}
+
+/* ==========================================================================
+   Role Management Page Styles (Figma: 1:2083)
+   ========================================================================== */
+.role-summary-card {
+  border: 1px solid #C7D2FE;
+  border-radius: 9.5px;
+  background-color: #FFFFFF;
+  padding: 18px 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 99px;
+  transition: all 0.2s ease;
+}
+
+.role-summary-card:hover {
+  border-color: var(--color-primary);
+  box-shadow: 0 4px 14px rgba(94, 74, 227, 0.08);
+}
+
+.role-summary-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0F172A;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.role-summary-val {
+  font-size: 24px;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.1;
+}
+
+/* Tier badges */
+.tier-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.tier-badge-pengaju {
+  background-color: #F1F5F9;
+  color: #475569;
+  border: 1px solid #CBD5E1;
+}
+
+.tier-badge-peninjau {
+  background-color: #EEF2FF;
+  color: #4338CA;
+  border: 1px solid #C7D2FE;
+}
+
+.tier-badge-superadmin {
+  background-color: #FEE2E2;
+  color: #991B1B;
+  border: 1px solid #FECACA;
+}
+
+.badge-status-active {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background-color: #DCFCE7;
+  color: #166534;
+  border: 1px solid #BBF7D0;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.btn-outline-role {
+  border: 1px solid #C7D2FE;
+  color: #0F172A;
+  background-color: #FFFFFF;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 5px 18px;
+  border-radius: 6px;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.btn-outline-role:hover {
+  background-color: #EEF2FF;
+  border-color: #5E4AE3;
+  color: #5E4AE3;
+}
+
+/* Matrix Table Styles */
+.matrix-table {
+  width: 100%;
+}
+
+.matrix-table thead th {
+  background-color: #F8F9FB;
+  color: #64748B;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 12px 20px;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.matrix-table tbody td {
+  padding: 12px 20px;
+  font-size: 12px;
+  border-bottom: 1px solid #ECEEF5;
+}
+
+.matrix-table tbody tr:nth-child(even) td {
+  background-color: #F8F9FB;
+}
+
+.matrix-table tbody tr:nth-child(odd) td {
+  background-color: #FFFFFF;
+}
+
+.matrix-check {
+  color: #166534;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.matrix-dash {
+  color: #94A3B8;
+  font-weight: 700;
+  font-size: 15px;
 }
 
 

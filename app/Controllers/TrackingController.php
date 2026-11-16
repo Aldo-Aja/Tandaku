@@ -8,7 +8,7 @@ use App\Helpers\Session;
 
 class TrackingController extends Controller
 {
-    // Halaman daftar pelacakan berkas
+    // Halaman daftar pelacakan berkas (dialihkan ke repositori terpadu /dokumen)
     public function index(): void
     {
         // Arahkan ke detail jika ada parameter id
@@ -17,100 +17,7 @@ class TrackingController extends Controller
             return;
         }
 
-        Auth::requireAuth();
-
-        $user = Auth::user();
-        $userName = $user['name'] ?? 'Pengguna';
-        $userDepartment = 'Jurusan Teknik Informatika & Komputer PNJ';
-
-        // Data daftar pengajuan berkas
-        $documents = [
-            [
-                'id'           => 'DOC-2026-00842',
-                'title'        => 'Lembar Persetujuan Sidang Tugas Akhir',
-                'version'      => 'v2 | 2.4 MB',
-                'submitted_at' => '20-10-2026',
-                'stage'        => 'Koordinator Prodi',
-                'signer'       => 'Dr. Bambang Sutrisno, M.T.',
-                'status'       => 'MENUNGGU TTD',
-                'action_label' => 'Lihat',
-                'action_url'   => '/pelacakan/detail?id=DOC-2026-00842',
-            ],
-            [
-                'id'           => 'DOC-2026-00815',
-                'title'        => 'Surat Pengantar Magang Industri TIK',
-                'version'      => 'REV-8801 | 1.8 MB',
-                'submitted_at' => '20-10-2026',
-                'stage'        => 'Dosen Pembimbing',
-                'signer'       => 'Dr. Bambang Sutrisno, M.T.',
-                'status'       => 'PERLU REVISI',
-                'action_label' => 'Ajukan Ulang',
-                'action_url'   => '/revisi?id=DOC-2026-00815',
-            ],
-            [
-                'id'           => 'DOC-2026-00798',
-                'title'        => 'Formulir Bebas Tanggungan Lab Komputer',
-                'version'      => 'v1 | 1.1 MB',
-                'submitted_at' => '20-10-2026',
-                'stage'        => 'Pengesahan Kajur',
-                'signer'       => 'Tahap akhir',
-                'status'       => 'SELESAI',
-                'action_label' => 'Unduh',
-                'action_url'   => '#',
-            ],
-            [
-                'id'           => 'DOC-2026-00750',
-                'title'        => 'Surat Rekomendasi Beasiswa Akademik',
-                'version'      => 'v1 | 850 KB',
-                'submitted_at' => '20-10-2026',
-                'stage'        => 'Pengesahan Kajur',
-                'signer'       => 'Tahap akhir',
-                'status'       => 'SELESAI',
-                'action_label' => 'Unduh',
-                'action_url'   => '#',
-            ],
-            [
-                'id'           => 'DOC-2026-00720',
-                'title'        => 'Surat Keterangan Aktif Kuliah Semester Ganjil',
-                'version'      => 'v1 | 640 KB',
-                'submitted_at' => '20-10-2026',
-                'stage'        => 'Pengesahan Kajur',
-                'signer'       => 'Tahap akhir',
-                'status'       => 'SELESAI',
-                'action_label' => 'Unduh',
-                'action_url'   => '#',
-            ],
-            [
-                'id'           => 'DOC-2026-00688',
-                'title'        => 'Lembar Pengesahan Proposal Tugas Akhir',
-                'version'      => 'v1 | 2.1 MB',
-                'submitted_at' => '20-10-2026',
-                'stage'        => 'Pengesahan Kajur',
-                'signer'       => 'Tahap akhir',
-                'status'       => 'SELESAI',
-                'action_label' => 'Unduh',
-                'action_url'   => '#',
-            ],
-            [
-                'id'           => 'DOC-2026-00645',
-                'title'        => 'Surat Izin Observasi Penelitian Skripsi',
-                'version'      => 'v1 | 920 KB',
-                'submitted_at' => '20-10-2026',
-                'stage'        => 'Pengesahan Kajur',
-                'signer'       => 'Tahap akhir',
-                'status'       => 'SELESAI',
-                'action_label' => 'Unduh',
-                'action_url'   => '#',
-            ],
-        ];
-
-        $this->render('tracking/index', [
-            'pageTitle'      => 'Pelacakan Berkas - Semua Pengajuan',
-            'activeMenu'     => 'pelacakan',
-            'userName'       => $userName,
-            'userDepartment' => $userDepartment,
-            'documents'      => $documents,
-        ], 'main');
+        $this->redirect('/dokumen');
     }
 
     // Halaman detail pelacakan dokumen
@@ -219,10 +126,14 @@ class TrackingController extends Controller
             ],
         ];
 
+        $userRole = $user['role'] ?? 'mahasiswa';
+        $activeMenu = 'dokumen';
+
         $this->render('tracking/detail', [
-            'pageTitle'  => 'Detail Pelacakan - ' . $document['id'],
-            'activeMenu' => 'pelacakan',
+            'pageTitle'  => 'Detail Dokumen - ' . $document['id'],
+            'activeMenu' => $activeMenu,
             'userName'   => $userName,
+            'userRole'   => $userRole,
             'doc'        => $document,
         ], 'main');
     }

@@ -221,6 +221,10 @@ DB_PASS=postgres
 
 # 32-byte Master Key Base64 untuk enkripsi dokumen
 APP_KEY=base64:dGVzdGtleXRlc3RrZXl0ZXN0a2V5dGVzdGtleTEyMzQ=
+
+# Google reCAPTCHA v2 (Kunci Uji Coba Resmi Google / Test Keys)
+RECAPTCHA_SITE_KEY=6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI
+RECAPTCHA_SECRET_KEY=6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe
 ```
 
 ### 4. Eksekusi Migrasi & Seeding Database

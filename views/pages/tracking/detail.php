@@ -1,9 +1,22 @@
+<?php
+use App\Helpers\Auth;
+use App\Helpers\Session;
+
+$currentRole = $userRole ?? Auth::role() ?? Session::get('user_role', 'mahasiswa');
+$isStudent = in_array($currentRole, ['mahasiswa', 'mahasiswa_berpangkat'], true);
+$statusUpper = strtoupper((string)($doc['status'] ?? ''));
+$needsRevision = ($statusUpper === 'PERLU REVISI' || $statusUpper === 'REVISI');
+$canResubmit = $isStudent && $needsRevision;
+
+$backUrl = '/dokumen';
+$backText = 'Semua Dokumen';
+?>
 <div class="tracking-page">
     <div class="tracking-header-section mb-4">
         <div class="mb-3">
-            <a href="/pelacakan" class="back-link d-inline-flex align-items-center">
+            <a href="<?= e($backUrl) ?>" class="back-link d-inline-flex align-items-center">
                 <i class="fa-solid fa-chevron-left me-2"></i>
-                <span>Semua pengajuan</span>
+                <span><?= e($backText) ?></span>
             </a>
         </div>
 
@@ -18,14 +31,31 @@
                 <p class="page-subtitle mb-0"><?= e($doc['author']) ?> | <?= e($doc['department']) ?></p>
             </div>
 
+            <?php if ($canResubmit): ?>
             <div>
                 <a href="/revisi?id=<?= e($doc['id']) ?>" class="btn btn-action-topright">
                     <i class="fa-solid fa-arrow-up-from-bracket me-2"></i>
                     <span>Ajukan Ulang</span>
                 </a>
             </div>
+            <?php elseif ($currentRole === 'admin_jurusan' && ($statusUpper === 'MENUNGGU TTD' || $statusUpper === 'DIPROSES')): ?>
+            <div>
+                <form action="/pemantauan/ingatkan" method="POST" class="d-inline m-0">
+                    <?= \App\Helpers\Csrf::field() ?>
+                    <input type="hidden" name="doc_id" value="<?= e($doc['id']) ?>">
+                    <input type="hidden" name="doc_title" value="<?= e($doc['title']) ?>">
+                    <input type="hidden" name="signer_name" value="Pejabat / Dosen Penanggung Jawab">
+                    <button type="submit" class="btn btn-warning-soft px-3 py-2 d-inline-flex align-items-center gap-2" title="Kirim pengingat agar berkas segera disahkan">
+                        <i class="fa-solid fa-bell"></i>
+                        <span>Ingatkan Dosen Penanggung Jawab</span>
+                    </button>
+                </form>
+            </div>
+            <?php endif; ?>
         </div>
     </div>
+
+    <?php partial('alert'); ?>
 
     <!-- Metrik status dokumen -->
     <div class="tracking-metrics-strip mb-4">

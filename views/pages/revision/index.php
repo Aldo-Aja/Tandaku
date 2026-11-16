@@ -1,8 +1,8 @@
 <div class="revision-page">
     <div class="mb-4">
-        <a href="/pelacakan" class="text-decoration-none text-muted small d-inline-flex align-items-center gap-1 mb-2">
+        <a href="/dokumen" class="text-decoration-none text-muted small d-inline-flex align-items-center gap-1 mb-2">
             <i class="fa-solid fa-chevron-left" style="font-size: 11px;"></i>
-            <span>Semua pengajuan</span>
+            <span>Kembali ke Dokumen</span>
         </a>
 
         <div class="d-flex align-items-center gap-2 mb-1">

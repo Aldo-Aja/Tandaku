@@ -6,6 +6,7 @@
             <h1 class="page-title mb-1"><?= ($userRole ?? 'mahasiswa') === 'admin_jurusan' ? 'Dokumen Jurusan TIK' : 'Dokumen Saya' ?></h1>
             <p class="page-subtitle mb-0">Pusat arsip dan pemantauan dokumen digital civitas akademika Jurusan TIK.</p>
         </div>
+        <?php if (($userRole ?? 'mahasiswa') !== 'admin_jurusan' && ($userRole ?? 'mahasiswa') !== 'dosen'): ?>
         <div class="d-flex align-items-center gap-2">
             <a href="/ajukan" class="btn btn-secondary-custom d-inline-flex align-items-center gap-2 px-3 py-2" title="Katalog Template Surat">
                 <img src="/assets/images/icon_ajukan.svg" alt="" style="width: 16px; height: 16px; object-fit: contain;">
@@ -16,7 +17,10 @@
                 <span>Minta TTD</span>
             </a>
         </div>
+        <?php endif; ?>
     </div>
+
+    <?php partial('alert'); ?>
 
     <!-- Card Tabel Dokumen -->
     <div class="card card-custom p-0 overflow-hidden shadow-sm">

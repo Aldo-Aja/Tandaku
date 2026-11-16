@@ -80,6 +80,12 @@ class DocumentController extends Controller
         $userName = $user['name'] ?? 'Pengguna';
         $userRole = $user['role'] ?? 'mahasiswa';
 
+        if ($userRole === 'admin_jurusan' || $userRole === 'dosen') {
+            Session::setFlash('danger', 'Hanya mahasiswa yang memiliki hak untuk mengajukan dokumen baru.');
+            $this->redirect('/dokumen');
+            return;
+        }
+
         $templates = [
             [
                 'title'       => 'Surat Pengantar Magang',
@@ -164,6 +170,14 @@ class DocumentController extends Controller
     {
         Auth::requireAuth();
 
+        $user = Auth::user();
+        $userRole = $user['role'] ?? 'mahasiswa';
+        if ($userRole === 'admin_jurusan' || $userRole === 'dosen') {
+            Session::setFlash('danger', 'Akses ditolak: role Anda tidak memiliki izin mengajukan dokumen.');
+            $this->redirect('/dokumen');
+            return;
+        }
+
         $csrfToken = $_POST['_csrf_token'] ?? '';
         if (!Csrf::validate($csrfToken)) {
             Session::setFlash('danger', 'Sesi formulir kedaluwarsa. Silakan ulangi kembali.');
@@ -179,7 +193,7 @@ class DocumentController extends Controller
         $docId = 'DOC-2026-00' . rand(850, 999);
 
         Session::setFlash('success', "Dokumen '{$templateTitle}' ({$docId}) berhasil diajukan otomatis atas nama {$userName} dan langsung diteruskan ke antrean tanda tangan.");
-        $this->redirect('/pelacakan');
+        $this->redirect('/dokumen');
     }
 
     // Halaman ajukan dokumen / meminta tanda tangan
@@ -190,6 +204,12 @@ class DocumentController extends Controller
         $user = Auth::user();
         $userName = $user['name'] ?? 'Pengguna';
         $userRole = $user['role'] ?? 'mahasiswa';
+
+        if ($userRole === 'admin_jurusan' || $userRole === 'dosen') {
+            Session::setFlash('danger', 'Hanya mahasiswa yang memiliki hak untuk meminta tanda tangan dokumen.');
+            $this->redirect('/dokumen');
+            return;
+        }
 
         // Daftar dosen dan penandatangan yang tersedia
         $signers = [
@@ -214,6 +234,14 @@ class DocumentController extends Controller
     public function store(): void
     {
         Auth::requireAuth();
+
+        $user = Auth::user();
+        $userRole = $user['role'] ?? 'mahasiswa';
+        if ($userRole === 'admin_jurusan' || $userRole === 'dosen') {
+            Session::setFlash('danger', 'Akses ditolak: role Anda tidak memiliki izin mengajukan dokumen.');
+            $this->redirect('/dokumen');
+            return;
+        }
 
         $csrfToken = $_POST['_csrf_token'] ?? '';
         if (!Csrf::validate($csrfToken)) {
@@ -251,6 +279,6 @@ class DocumentController extends Controller
         $docId = 'DOC-2026-00' . rand(850, 999);
 
         Session::setFlash('success', "Dokumen '{$title}' ({$docId}) berhasil diajukan dan masuk ke antrean verifikasi.");
-        $this->redirect('/pelacakan');
+        $this->redirect('/dokumen');
     }
 }

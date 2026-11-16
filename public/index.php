@@ -106,13 +106,32 @@ switch ($uri) {
         break;
 
     case '/pengesahan':
+    case '/pemantauan':
+    case '/monitoring':
         $signingController = new \App\Controllers\SigningController();
         $signingController->index();
+        break;
+
+    case '/pemantauan/ingatkan':
+    case '/pengesahan/ingatkan':
+        $signingController = new \App\Controllers\SigningController();
+        if ($method === 'POST') {
+            $signingController->sendReminder();
+        } else {
+            $signingController->index();
+        }
         break;
 
     case '/dokumen':
         $documentController = new \App\Controllers\DocumentController();
         $documentController->index();
+        break;
+
+    case '/peran':
+    case '/roles':
+    case '/role-management':
+        $roleController = new \App\Controllers\RoleController();
+        $roleController->index();
         break;
 
     case '/ajukan/instant':

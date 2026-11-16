@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Helpers\Auth;
+use App\Helpers\Captcha;
 use App\Helpers\Csrf;
 use App\Helpers\Session;
 
@@ -32,6 +33,14 @@ class AuthController extends Controller
         $csrfToken = $_POST['_csrf_token'] ?? '';
         if (!Csrf::validate($csrfToken)) {
             Session::setFlash('danger', 'Sesi formulir kedaluwarsa atau tidak valid. Silakan coba kembali.');
+            $this->redirect('/login');
+            return;
+        }
+
+        // Validasi Captcha ("Saya bukan robot")
+        $captchaResponse = (string)($_POST['g-recaptcha-response'] ?? '');
+        if (!Captcha::verify($captchaResponse)) {
+            Session::setFlash('danger', 'Silakan selesaikan verifikasi "Saya bukan robot" terlebih dahulu.');
             $this->redirect('/login');
             return;
         }

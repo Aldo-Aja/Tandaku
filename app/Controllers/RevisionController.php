@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Helpers\Auth;
+use App\Helpers\Session;
 
 class RevisionController extends Controller
 {
@@ -17,6 +18,12 @@ class RevisionController extends Controller
         $user = Auth::user();
         $userName = $user['name'] ?? 'Pengguna';
         $userRole = $user['role'] ?? 'mahasiswa';
+
+        if ($userRole === 'admin_jurusan' || $userRole === 'dosen') {
+            Session::setFlash('danger', 'Hanya mahasiswa pengaju dokumen yang dapat mengakses atau mengunggah catatan revisi.');
+            $this->redirect('/dokumen');
+            return;
+        }
 
         // Data catatan revisi
         $revisions = [
