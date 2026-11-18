@@ -1,7 +1,7 @@
 <?php
 // Komponen status badge dokumen
 
-$statusText = strtoupper($status ?? 'MENUNGGU TTD');
+$statusText = strtoupper(trim((string) ($status ?? 'MENUNGGU TTD')));
 
 $badgeConfig = match ($statusText) {
     'SELESAI', 'VALID', 'SAH', 'TERVERIFIKASI' => [
@@ -16,11 +16,29 @@ $badgeConfig = match ($statusText) {
         'icon'  => 'fa-solid fa-triangle-exclamation',
         'label' => 'PERLU REVISI',
     ],
+    'REVISI' => [
+        'bg'    => 'bg-status-warning revision-badge-revisi',
+        'color' => 'text-status-warning',
+        'icon'  => 'fa-solid fa-circle-exclamation',
+        'label' => 'REVISI',
+    ],
+    'SUDAH REVISI' => [
+        'bg'    => 'bg-status-processing revision-badge-sudah',
+        'color' => 'text-status-processing',
+        'icon'  => 'fa-solid fa-circle-check',
+        'label' => 'SUDAH REVISI',
+    ],
     'DIPROSES' => [
         'bg'    => 'bg-status-processing',
         'color' => 'text-status-processing',
         'icon'  => 'fa-solid fa-arrows-rotate fa-spin-pulse',
         'label' => 'DIPROSES',
+    ],
+    'DISETUJUI' => [
+        'bg'    => 'bg-status-processing',
+        'color' => 'text-status-processing',
+        'icon'  => 'fa-solid fa-circle-check',
+        'label' => 'DISETUJUI',
     ],
     'TIDAK SAH', 'DITOLAK' => [
         'bg'    => 'bg-status-danger',

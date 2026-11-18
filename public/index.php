@@ -101,15 +101,63 @@ switch ($uri) {
         break;
 
     case '/revisi':
+    case '/catatan-revisi':
         $revisionController = new \App\Controllers\RevisionController();
-        $revisionController->index();
+        if ($method === 'POST') {
+            $revisionController->submit();
+        } else {
+            $revisionController->index();
+        }
         break;
 
     case '/pengesahan':
+    case '/antrean':
     case '/pemantauan':
     case '/monitoring':
         $signingController = new \App\Controllers\SigningController();
-        $signingController->index();
+        if ($method === 'POST') {
+            $signingController->sign();
+        } else {
+            $signingController->index();
+        }
+        break;
+
+    case '/pengesahan/detail':
+        $signingController = new \App\Controllers\SigningController();
+        $signingController->detail();
+        break;
+
+    case '/pengesahan/preview':
+        $signingController = new \App\Controllers\SigningController();
+        $signingController->previewPdf();
+        break;
+
+    case '/pengesahan/sign':
+        $signingController = new \App\Controllers\SigningController();
+        if ($method === 'POST') {
+            $signingController->sign();
+        } else {
+            $signingController->index();
+        }
+        break;
+
+    case '/pengesahan/bulk':
+        $signingController = new \App\Controllers\SigningController();
+        if ($method === 'POST') {
+            $signingController->bulkSign();
+        } else {
+            $signingController->index();
+        }
+        break;
+
+    case '/pengesahan/revisi':
+    case '/pengesahan/tolak':
+        $signingController = new \App\Controllers\SigningController();
+        if ($method === 'POST') {
+            $signingController->reject();
+        } else {
+            $signingController->index();
+        }
         break;
 
     case '/pemantauan/ingatkan':
@@ -127,11 +175,40 @@ switch ($uri) {
         $documentController->index();
         break;
 
+    case '/dokumen/unduh':
+        $documentController = new \App\Controllers\DocumentController();
+        $documentController->download();
+        break;
+
     case '/peran':
     case '/roles':
     case '/role-management':
         $roleController = new \App\Controllers\RoleController();
         $roleController->index();
+        break;
+
+    case '/master-ttd':
+    case '/master-ttd-pin':
+        $masterTtdController = new \App\Controllers\MasterTtdController();
+        $masterTtdController->index();
+        break;
+
+    case '/master-ttd/ttd':
+        $masterTtdController = new \App\Controllers\MasterTtdController();
+        if ($method === 'POST') {
+            $masterTtdController->updateSignature();
+        } else {
+            $masterTtdController->index();
+        }
+        break;
+
+    case '/master-ttd/pin':
+        $masterTtdController = new \App\Controllers\MasterTtdController();
+        if ($method === 'POST') {
+            $masterTtdController->updatePin();
+        } else {
+            $masterTtdController->index();
+        }
         break;
 
     case '/ajukan/instant':
@@ -141,6 +218,11 @@ switch ($uri) {
         } else {
             $documentController->templates();
         }
+        break;
+
+    case '/ajukan/unduh':
+        $documentController = new \App\Controllers\DocumentController();
+        $documentController->downloadTemplate();
         break;
 
     case '/ajukan':

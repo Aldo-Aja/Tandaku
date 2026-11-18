@@ -8,6 +8,7 @@ use App\Core\Controller;
 use App\Helpers\Auth;
 use App\Helpers\Csrf;
 use App\Helpers\Session;
+use App\Models\Document;
 
 class DocumentController extends Controller
 {
@@ -20,54 +21,23 @@ class DocumentController extends Controller
         $userName = $user['name'] ?? 'Pengguna';
         $userRole = $user['role'] ?? 'mahasiswa';
 
-        // Daftar dokumen
-        $documents = [
-            [
-                'id'           => 'DOC-2026-00842',
-                'title'        => 'Lembar Persetujuan Sidang Tugas Akhir',
-                'owner'        => 'Dewi Lestari',
-                'category'     => 'Akademik / Tugas Akhir',
-                'date'         => '20-10-2026',
-                'status'       => 'MENUNGGU TTD',
-                'file_format'  => 'PDF (v2 · 2.4 MB)',
-            ],
-            [
-                'id'           => 'DOC-2026-00815',
-                'title'        => 'Surat Pengantar Magang Industri TIK',
-                'owner'        => 'Dewi Lestari',
-                'category'     => 'Kerjasama & Magang',
-                'date'         => '18-10-2026',
-                'status'       => 'PERLU REVISI',
-                'file_format'  => 'PDF (REV-8801 · 1.8 MB)',
-            ],
-            [
-                'id'           => 'DOC-2026-00798',
-                'title'        => 'Formulir Bebas Tanggungan Lab Komputer',
-                'owner'        => 'Ahmad Fauzi',
-                'category'     => 'Bebas Laboratorium',
-                'date'         => '15-10-2026',
-                'status'       => 'SELESAI',
-                'file_format'  => 'PDF Enkripsi (.enc · 1.1 MB)',
-            ],
-            [
-                'id'           => 'DOC-2026-00750',
-                'title'        => 'Surat Rekomendasi Beasiswa Akademik',
-                'owner'        => 'Dewi Lestari',
-                'category'     => 'Kemahasiswaan & Beasiswa',
-                'date'         => '05-10-2026',
-                'status'       => 'SELESAI',
-                'file_format'  => 'PDF Enkripsi (.enc · 850 KB)',
-            ],
-        ];
+        $allDocuments = ($userRole === 'dosen')
+            ? Document::ownDocumentsForUser($user)
+            : Document::allForUser($user);
+        $result = Document::filterAndPaginate($allDocuments, $_GET);
 
         $pageTitle = ($userRole === 'admin_jurusan') ? 'Dokumen Jurusan - Tandaku' : 'Dokumen Saya - Tandaku';
 
         $this->render('document/index', [
-            'pageTitle'  => $pageTitle,
-            'activeMenu' => 'dokumen',
-            'userName'   => $userName,
-            'userRole'   => $userRole,
-            'documents'  => $documents,
+            'pageTitle'   => $pageTitle,
+            'activeMenu'  => 'dokumen',
+            'userName'    => $userName,
+            'userRole'    => $userRole,
+            'documents'   => $result['items'],
+            'categories'  => $result['categories'],
+            'filters'     => $result['filters'],
+            'hasFilters'  => $result['has_filters'],
+            'pagination'  => $result['pagination'],
         ], 'main');
     }
 
@@ -80,89 +50,69 @@ class DocumentController extends Controller
         $userName = $user['name'] ?? 'Pengguna';
         $userRole = $user['role'] ?? 'mahasiswa';
 
-        if ($userRole === 'admin_jurusan' || $userRole === 'dosen') {
-            Session::setFlash('danger', 'Hanya mahasiswa yang memiliki hak untuk mengajukan dokumen baru.');
+        if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true)) {
+            Session::setFlash('danger', 'Role Anda tidak memiliki hak untuk mengajukan dokumen baru.');
             $this->redirect('/dokumen');
             return;
         }
 
-        $templates = [
-            [
-                'title'       => 'Surat Pengantar Magang',
-                'category'    => 'Magang',
-                'badge'       => 'Baru diperbarui',
-                'description' => 'Pengantar resmi untuk permohonan magang ke perusahaan.',
-                'flow'        => ['Kaprodi', 'Kajur'],
-                'reviewer'    => 'Admin Prodi',
-                'version'     => 'Versi 2.1 - Diperbarui 12 Okt 2026',
-            ],
-            [
-                'title'       => 'Surat Rekomendasi Magang',
-                'category'    => 'Magang',
-                'badge'       => null,
-                'description' => 'Rekomendasi dari prodi untuk kebutuhan seleksi magang.',
-                'flow'        => ['Kaprodi'],
-                'reviewer'    => 'Admin Prodi',
-                'version'     => 'Versi 1.4 - Diperbarui 28 Sep 2026',
-            ],
-            [
-                'title'       => 'Surat Keterangan Mahasiswa Aktif',
-                'category'    => 'Keterangan',
-                'badge'       => null,
-                'description' => 'Bukti status mahasiswa aktif untuk beasiswa atau instansi.',
-                'flow'        => ['Kajur'],
-                'reviewer'    => 'Bagian Akademik',
-                'version'     => 'Versi 3.0 - Diperbarui 2 Sep 2026',
-            ],
-            [
-                'title'       => 'Surat Keterangan Lulus (SKL)',
-                'category'    => 'Akademik',
-                'badge'       => null,
-                'description' => 'Keterangan kelulusan sebelum ijazah diterbitkan.',
-                'flow'        => ['Kaprodi', 'Kajur'],
-                'reviewer'    => 'Kasubag Akademik',
-                'version'     => 'Versi 1.2 - Diperbarui 15 Agu 2026',
-            ],
-            [
-                'title'       => 'Surat Persetujuan MBKM',
-                'category'    => 'Kegiatan',
-                'badge'       => null,
-                'description' => 'Persetujuan jurusan untuk mengikuti kegiatan MBKM di luar kampus.',
-                'flow'        => ['Kaprodi', 'Kajur'],
-                'reviewer'    => 'Koordinator MBKM',
-                'version'     => 'Versi 2.0 - Diperbarui 30 Agu 2026',
-            ],
-            [
-                'title'       => 'Surat Rekomendasi Lomba',
-                'category'    => 'Kegiatan',
-                'badge'       => null,
-                'description' => 'Rekomendasi untuk mengikuti perlombaan tingkat nasional.',
-                'flow'        => ['Kaprodi', 'Kajur'],
-                'reviewer'    => 'Admin Keuangan',
-                'version'     => 'Versi 1.1 - Diperbarui 9 Okt 2026',
-            ],
-        ];
-
-        // Data profil mahasiswa untuk auto-fill dokumen
-        $studentData = [
-            'name'        => $userName,
-            'nim'         => '2307411082',
-            'prodi'       => 'D4 Teknik Informatika',
-            'jurusan'     => 'Jurusan Teknik Informatika & Komputer (TIK)',
-            'institution' => 'Politeknik Negeri Jakarta',
-            'semester'    => 'Semester VII (Tujuh)',
-            'date'        => '10 November 2026',
-        ];
+        $catalog = $this->templateCatalog($user);
+        $filtered = $this->filterTemplates($catalog, $_GET);
+        $studentData = $this->studentProfileForUser($user);
 
         $this->render('document/templates', [
-            'pageTitle'   => 'Ajukan Tanda Tangan - Tandaku',
-            'activeMenu'  => 'dokumen',
-            'userName'    => $userName,
-            'userRole'    => $userRole,
-            'templates'   => $templates,
-            'studentData' => $studentData,
-            'csrfToken'   => Csrf::getToken(),
+            'pageTitle'         => 'Ajukan Tanda Tangan - Tandaku',
+            'activeMenu'        => 'dokumen',
+            'userName'          => $userName,
+            'userRole'          => $userRole,
+            'searchAction'      => '/ajukan',
+            'templates'         => $filtered['items'],
+            'allTemplatesCount' => count($catalog),
+            'statuses'          => $filtered['statuses'],
+            'categories'        => $filtered['categories'],
+            'filters'           => $filtered['filters'],
+            'hasFilters'        => $filtered['has_filters'],
+            'studentData'       => $studentData,
+            'csrfToken'         => Csrf::getToken(),
         ], 'main');
+    }
+
+    // Unduh template PDF otomatis dengan identitas mahasiswa
+    public function downloadTemplate(): void
+    {
+        Auth::requireAuth();
+
+        $user = Auth::user();
+        $userRole = $user['role'] ?? 'mahasiswa';
+        if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true)) {
+            Session::setFlash('danger', 'Akses ditolak: role Anda tidak dapat mengunduh template pengajuan.');
+            $this->redirect('/dokumen');
+            return;
+        }
+
+        $slug = $this->scalarInput($_GET, 'template');
+        if ($slug === '') {
+            $slug = $this->scalarInput($_GET, 'slug');
+        }
+
+        $matched = $this->findTemplateBySlugOrTitle($slug, '', $user);
+        if ($matched === null) {
+            Session::setFlash('danger', 'Template dokumen tidak valid atau tidak ditemukan.');
+            $this->redirect('/ajukan');
+            return;
+        }
+
+        $studentData = $this->studentProfileForUser($user);
+        $pdfBytes = $this->buildTemplatePdf($matched, $studentData);
+        $safeSlug = preg_replace('/[^a-z0-9\-]+/', '-', strtolower($matched['slug']));
+        $fileName = 'Template_' . trim((string) $safeSlug, '-') . '.pdf';
+
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="' . $fileName . '"');
+        header('Content-Length: ' . strlen($pdfBytes));
+        header('X-Content-Type-Options: nosniff');
+        echo $pdfBytes;
+        exit;
     }
 
     // Proses pengajuan instan dari template otomatis
@@ -172,27 +122,71 @@ class DocumentController extends Controller
 
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
-        if ($userRole === 'admin_jurusan' || $userRole === 'dosen') {
+        if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true)) {
             Session::setFlash('danger', 'Akses ditolak: role Anda tidak memiliki izin mengajukan dokumen.');
             $this->redirect('/dokumen');
             return;
         }
 
-        $csrfToken = $_POST['_csrf_token'] ?? '';
+        $csrfToken = $this->scalarInput($_POST, '_csrf_token');
         if (!Csrf::validate($csrfToken)) {
             Session::setFlash('danger', 'Sesi formulir kedaluwarsa. Silakan ulangi kembali.');
             $this->redirect('/ajukan');
             return;
         }
 
-        $templateTitle = trim($_POST['template_title'] ?? 'Surat Pengajuan Mahasiswa');
-        $user = Auth::user();
+        $templateSlug = $this->scalarInput($_POST, 'template_slug');
+        $templateTitle = $this->scalarInput($_POST, 'template_title');
+        $matchedTemplate = $this->findTemplateBySlugOrTitle($templateSlug, $templateTitle, $user);
+        if ($matchedTemplate === null) {
+            Session::setFlash('danger', 'Template dokumen tidak valid atau tidak ditemukan.');
+            $this->redirect('/ajukan');
+            return;
+        }
+
+        $selfSignerIds = $this->selfSignerIdsForUser($user);
+        foreach ($matchedTemplate['signer_ids'] ?? [] as $tplSignerId) {
+            if (in_array((string) $tplSignerId, $selfSignerIds, true)) {
+                Session::setFlash('danger', 'Anda tidak dapat mengajukan template yang menugaskan diri sendiri sebagai penandatangan.');
+                $this->redirect('/ajukan');
+                return;
+            }
+        }
+
         $userName = $user['name'] ?? 'Pengguna';
+        $studentData = $this->studentProfileForUser($user);
+        $pdfBytes = $this->buildTemplatePdf($matchedTemplate, $studentData);
 
-        // Generate ID pengajuan baru
-        $docId = 'DOC-2026-00' . rand(850, 999);
+        $storageDir = dirname(__DIR__, 2) . '/storage/uploads';
+        if (!is_dir($storageDir) && !mkdir($storageDir, 0750, true) && !is_dir($storageDir)) {
+            Session::setFlash('danger', 'Gagal menyiapkan penyimpanan berkas PDF pengajuan. Silakan coba kembali.');
+            $this->redirect('/ajukan');
+            return;
+        }
 
-        Session::setFlash('success', "Dokumen '{$templateTitle}' ({$docId}) berhasil diajukan otomatis atas nama {$userName} dan langsung diteruskan ke antrean tanda tangan.");
+        $storedName = bin2hex(random_bytes(16)) . '.pdf';
+        $destPath = $storageDir . DIRECTORY_SEPARATOR . $storedName;
+        if (file_put_contents($destPath, $pdfBytes, LOCK_EX) === false) {
+            Session::setFlash('danger', 'Gagal menyimpan berkas PDF pengajuan. Silakan coba kembali.');
+            $this->redirect('/ajukan');
+            return;
+        }
+
+        $byteLen = strlen($pdfBytes);
+        $sizeLabel = $byteLen >= 1048576
+            ? number_format($byteLen / 1048576, 1) . ' MB'
+            : max(1, (int) round($byteLen / 1024)) . ' KB';
+
+        $doc = Document::recordSubmission($user, [
+            'title'       => $matchedTemplate['title'],
+            'category'    => $matchedTemplate['doc_category'],
+            'signers'     => $matchedTemplate['signer_ids'],
+            'size'        => $sizeLabel,
+            'stored_file' => $storedName,
+        ]);
+        $docId = $doc['id'];
+
+        Session::setFlash('success', "Dokumen '{$matchedTemplate['title']}' ({$docId}) berhasil diajukan otomatis atas nama {$userName} dan langsung diteruskan ke antrean tanda tangan.");
         $this->redirect('/dokumen');
     }
 
@@ -205,28 +199,51 @@ class DocumentController extends Controller
         $userName = $user['name'] ?? 'Pengguna';
         $userRole = $user['role'] ?? 'mahasiswa';
 
-        if ($userRole === 'admin_jurusan' || $userRole === 'dosen') {
-            Session::setFlash('danger', 'Hanya mahasiswa yang memiliki hak untuk meminta tanda tangan dokumen.');
+        if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true)) {
+            Session::setFlash('danger', 'Role Anda tidak memiliki hak untuk meminta tanda tangan dokumen.');
             $this->redirect('/dokumen');
             return;
         }
 
-        // Daftar dosen dan penandatangan yang tersedia
-        $signers = [
-            ['id' => '1', 'name' => 'Dr. Bambang Sutrisno, M.T.', 'role' => 'Dosen Pembimbing / Koordinator Prodi'],
-            ['id' => '2', 'name' => 'Iwan Sonjaya, S.T., M.T.', 'role' => 'Dosen Pengampu'],
-            ['id' => '3', 'name' => 'Budi Santoso, S.T., M.Kom.', 'role' => 'Koordinator Prodi Teknik Informatika'],
-            ['id' => '4', 'name' => 'Dr. Eng. Rusmadi, S.T., M.T.', 'role' => 'Ketua Jurusan TIK'],
-            ['id' => '5', 'name' => 'Ahmad Fauzi', 'role' => 'Ketua Himpunan Mahasiswa TIK'],
-        ];
+        $maxUploadBytes = $this->maxUploadBytes();
+        $maxUploadLabel = $this->maxUploadLabel($maxUploadBytes);
+
+        $signers = $this->signerCatalogForUser($user);
+        $oldForm = Session::get('_old_minta_form');
+        Session::remove('_old_minta_form');
+
+        $oldTitle = $this->scalarInput($_GET, 'title');
+        $oldSigners = [];
+        if (is_array($oldForm)) {
+            if (isset($oldForm['title']) && is_string($oldForm['title'])) {
+                $oldTitle = trim($oldForm['title']);
+            }
+            if (isset($oldForm['signers']) && is_array($oldForm['signers'])) {
+                $allowedIds = array_column($signers, 'id');
+                $seenIds = [];
+                foreach ($oldForm['signers'] as $sid) {
+                    if ($sid === '') {
+                        $oldSigners[] = '';
+                    } elseif (is_string($sid) && in_array($sid, $allowedIds, true) && !in_array($sid, $seenIds, true)) {
+                        $oldSigners[] = $sid;
+                        $seenIds[] = $sid;
+                    }
+                }
+            }
+        }
 
         $this->render('document/create', [
-            'pageTitle'  => 'Ajukan Dokumen - Tandaku',
-            'activeMenu' => 'dokumen',
-            'userName'   => $userName,
-            'userRole'   => $userRole,
-            'signers'    => $signers,
-            'csrfToken'  => Csrf::getToken(),
+            'pageTitle'      => 'Meminta Dokumen - Tandaku',
+            'activeMenu'     => 'dokumen',
+            'userName'       => $userName,
+            'userRole'       => $userRole,
+            'signers'        => $signers,
+            'oldTitle'       => $oldTitle,
+            'oldSigners'     => array_slice($oldSigners, 0, 4),
+            'maxSigners'     => min(4, count($signers)),
+            'maxUploadBytes' => $maxUploadBytes,
+            'maxUploadLabel' => $maxUploadLabel,
+            'csrfToken'      => Csrf::getToken(),
         ], 'main');
     }
 
@@ -237,48 +254,1019 @@ class DocumentController extends Controller
 
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
-        if ($userRole === 'admin_jurusan' || $userRole === 'dosen') {
+        if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true)) {
             Session::setFlash('danger', 'Akses ditolak: role Anda tidak memiliki izin mengajukan dokumen.');
             $this->redirect('/dokumen');
             return;
         }
 
-        $csrfToken = $_POST['_csrf_token'] ?? '';
+        $maxUploadBytes = $this->maxUploadBytes();
+        $maxUploadLabel = $this->maxUploadLabel($maxUploadBytes);
+
+        $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+        $postMaxBytes = $this->parseIniBytes((string) ini_get('post_max_size'));
+        if (empty($_POST) && empty($_FILES) && $postMaxBytes > 0 && $contentLength > $postMaxBytes) {
+            Session::setFlash('danger', "Ukuran berkas PDF tidak boleh melebihi {$maxUploadLabel}.");
+            $this->redirect('/minta');
+            return;
+        }
+
+        $csrfToken = $this->scalarInput($_POST, '_csrf_token');
         if (!Csrf::validate($csrfToken)) {
             Session::setFlash('danger', 'Sesi formulir kedaluwarsa. Silakan ulangi kembali.');
-            $this->redirect('/ajukan');
+            $this->redirect('/minta');
             return;
         }
 
-        $title = trim($_POST['title'] ?? '');
-        $signers = $_POST['signers'] ?? [];
+        $title = $this->scalarInput($_POST, 'title');
+        $allowedSigners = $this->signerCatalogForUser($user);
+        $allowedSignerIds = array_column($allowedSigners, 'id');
+        $selfSignerIds = $this->selfSignerIdsForUser($user);
 
-        if (empty($title)) {
-            Session::setFlash('danger', 'Judul dokumen wajib diisi.');
-            $this->redirect('/ajukan');
-            return;
-        }
+        $rawSigners = $_POST['signers'] ?? null;
+        $signers = [];
+        $preservedSigners = [];
+        $hasInvalidSigner = false;
+        $hasSelfSigner = false;
+        $hasDuplicateSigner = false;
+        $hasEmptySigner = false;
 
-        // Batasi maksimal 4 penandatangan
-        if (empty($signers) || count($signers) > 4) {
-            Session::setFlash('danger', 'Urutan penandatangan harus ditentukan minimal 1 dan maksimal 4 orang.');
-            $this->redirect('/ajukan');
-            return;
-        }
-
-        // Validasi ukuran berkas jika diunggah (maks 2.5 MB)
-        if (isset($_FILES['document_file']) && $_FILES['document_file']['error'] === UPLOAD_ERR_OK) {
-            if ($_FILES['document_file']['size'] > (int)(2.5 * 1024 * 1024)) {
-                Session::setFlash('danger', 'Ukuran berkas PDF tidak boleh melebihi 2.5 MB.');
-                $this->redirect('/ajukan');
-                return;
+        if (is_array($rawSigners)) {
+            if (count($rawSigners) > 4) {
+                $hasInvalidSigner = true;
+            }
+            foreach ($rawSigners as $entry) {
+                if (!is_scalar($entry)) {
+                    $hasInvalidSigner = true;
+                    continue;
+                }
+                $sid = trim((string) $entry);
+                if ($sid === '') {
+                    $hasEmptySigner = true;
+                    if (count($preservedSigners) < 4) {
+                        $preservedSigners[] = '';
+                    }
+                    continue;
+                }
+                if (in_array($sid, $selfSignerIds, true)) {
+                    $hasSelfSigner = true;
+                    if (count($preservedSigners) < 4) {
+                        $preservedSigners[] = '';
+                    }
+                    continue;
+                }
+                if (!in_array($sid, $allowedSignerIds, true)) {
+                    $hasInvalidSigner = true;
+                    if (count($preservedSigners) < 4) {
+                        $preservedSigners[] = '';
+                    }
+                    continue;
+                }
+                if (in_array($sid, $signers, true)) {
+                    $hasDuplicateSigner = true;
+                    if (count($preservedSigners) < 4) {
+                        $preservedSigners[] = '';
+                    }
+                    continue;
+                }
+                $signers[] = $sid;
+                if (count($preservedSigners) < 4) {
+                    $preservedSigners[] = $sid;
+                }
             }
         }
 
-        // Generate ID pengajuan baru
-        $docId = 'DOC-2026-00' . rand(850, 999);
+        $saveOldInput = static function () use ($title, $preservedSigners): void {
+            Session::set('_old_minta_form', [
+                'title'   => $title,
+                'signers' => array_slice($preservedSigners, 0, 4),
+            ]);
+        };
+
+        if ($title === '') {
+            $saveOldInput();
+            Session::setFlash('danger', 'Judul dokumen wajib diisi.');
+            $this->redirect('/minta');
+            return;
+        }
+        if (mb_strlen($title, 'UTF-8') > 200) {
+            $saveOldInput();
+            Session::setFlash('danger', 'Judul dokumen maksimal 200 karakter.');
+            $this->redirect('/minta');
+            return;
+        }
+
+        if (!is_array($rawSigners)) {
+            $saveOldInput();
+            Session::setFlash('danger', 'Format urutan penandatangan tidak valid.');
+            $this->redirect('/minta');
+            return;
+        }
+
+        if ($hasSelfSigner) {
+            $saveOldInput();
+            Session::setFlash('danger', 'Anda tidak dapat memilih diri sendiri sebagai penandatangan dokumen yang Anda ajukan.');
+            $this->redirect('/minta');
+            return;
+        }
+
+        if ($hasInvalidSigner) {
+            $saveOldInput();
+            Session::setFlash('danger', 'Pilihan penandatangan tidak valid.');
+            $this->redirect('/minta');
+            return;
+        }
+
+        if ($hasDuplicateSigner) {
+            $saveOldInput();
+            Session::setFlash('danger', 'Setiap urutan penandatangan harus dipilih untuk orang yang berbeda.');
+            $this->redirect('/minta');
+            return;
+        }
+
+        if ($hasEmptySigner) {
+            $saveOldInput();
+            $msg = empty($signers)
+                ? 'Urutan penandatangan harus ditentukan minimal 1 dan maksimal 4 orang yang valid.'
+                : 'Harap pilih penandatangan untuk setiap urutan yang ditambahkan.';
+            Session::setFlash('danger', $msg);
+            $this->redirect('/minta');
+            return;
+        }
+
+        // Batasi 1 sampai 4 penandatangan valid
+        if (empty($signers) || count($signers) > 4) {
+            $saveOldInput();
+            Session::setFlash('danger', 'Urutan penandatangan harus ditentukan minimal 1 dan maksimal 4 orang yang valid.');
+            $this->redirect('/minta');
+            return;
+        }
+
+        // Validasi berkas PDF wajib (ekstensi, MIME, ukuran efektif, dan header %PDF-)
+        if (!isset($_FILES['document_file']) || !is_array($_FILES['document_file'])) {
+            $saveOldInput();
+            Session::setFlash('danger', 'Berkas PDF wajib diunggah.');
+            $this->redirect('/minta');
+            return;
+        }
+
+        $uploadError = (int) ($_FILES['document_file']['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($uploadError === UPLOAD_ERR_NO_FILE) {
+            $saveOldInput();
+            Session::setFlash('danger', 'Berkas PDF wajib diunggah.');
+            $this->redirect('/minta');
+            return;
+        }
+        if ($uploadError === UPLOAD_ERR_INI_SIZE || $uploadError === UPLOAD_ERR_FORM_SIZE) {
+            $saveOldInput();
+            Session::setFlash('danger', "Ukuran berkas PDF tidak boleh melebihi {$maxUploadLabel}.");
+            $this->redirect('/minta');
+            return;
+        }
+        if ($uploadError !== UPLOAD_ERR_OK) {
+            $saveOldInput();
+            Session::setFlash('danger', 'Gagal mengunggah berkas PDF. Silakan coba kembali.');
+            $this->redirect('/minta');
+            return;
+        }
+
+        $tmpPath = (string) ($_FILES['document_file']['tmp_name'] ?? '');
+        $origName = (string) ($_FILES['document_file']['name'] ?? 'dokumen.pdf');
+        $fileSize = (int) ($_FILES['document_file']['size'] ?? 0);
+
+        if ($tmpPath === '' || !is_uploaded_file($tmpPath) || $fileSize <= 0) {
+            $saveOldInput();
+            Session::setFlash('danger', 'Berkas PDF tidak valid atau kosong.');
+            $this->redirect('/minta');
+            return;
+        }
+
+        if ($fileSize > $maxUploadBytes) {
+            $saveOldInput();
+            Session::setFlash('danger', "Ukuran berkas PDF tidak boleh melebihi {$maxUploadLabel}.");
+            $this->redirect('/minta');
+            return;
+        }
+
+        $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($tmpPath);
+        $header = is_readable($tmpPath) ? file_get_contents($tmpPath, false, null, 0, 5) : '';
+
+        if ($ext !== 'pdf' || $mime !== 'application/pdf' || $header !== '%PDF-') {
+            $saveOldInput();
+            Session::setFlash('danger', 'Berkas wajib berformat PDF yang valid.');
+            $this->redirect('/minta');
+            return;
+        }
+
+        $storageDir = dirname(__DIR__, 2) . '/storage/uploads';
+        if (!is_dir($storageDir) && !mkdir($storageDir, 0750, true) && !is_dir($storageDir)) {
+            $saveOldInput();
+            Session::setFlash('danger', 'Gagal menyiapkan penyimpanan berkas PDF. Silakan coba kembali.');
+            $this->redirect('/minta');
+            return;
+        }
+
+        $storedName = bin2hex(random_bytes(16)) . '.pdf';
+        $destPath = $storageDir . DIRECTORY_SEPARATOR . $storedName;
+        if (!move_uploaded_file($tmpPath, $destPath)) {
+            $saveOldInput();
+            Session::setFlash('danger', 'Gagal menyimpan berkas PDF yang diunggah. Silakan coba kembali.');
+            $this->redirect('/minta');
+            return;
+        }
+
+        $sizeLabel = $fileSize >= 1048576
+            ? number_format($fileSize / 1048576, 1) . ' MB'
+            : max(1, (int) round($fileSize / 1024)) . ' KB';
+        $uploadedName = basename($origName);
+
+        Session::remove('_old_minta_form');
+
+        $doc = Document::recordSubmission($user, [
+            'title'       => $title,
+            'category'    => 'Administrasi Akademik',
+            'signers'     => $signers,
+            'size'        => $sizeLabel,
+            'file_name'   => $uploadedName,
+            'stored_file' => $storedName,
+        ]);
+        $docId = $doc['id'];
 
         Session::setFlash('success', "Dokumen '{$title}' ({$docId}) berhasil diajukan dan masuk ke antrean verifikasi.");
         $this->redirect('/dokumen');
+    }
+
+    private function parseIniBytes(string $value): int
+    {
+        $trimmed = trim($value);
+        if ($trimmed === '' || $trimmed === '0' || $trimmed === '-1') {
+            return 0;
+        }
+
+        $unit = strtolower(substr($trimmed, -1));
+        $number = (float) $trimmed;
+        return match ($unit) {
+            'g'     => (int) ($number * 1024 * 1024 * 1024),
+            'm'     => (int) ($number * 1024 * 1024),
+            'k'     => (int) ($number * 1024),
+            default => (int) $number,
+        };
+    }
+
+    private function maxUploadBytes(): int
+    {
+        $policyMax = (int) (2.5 * 1024 * 1024);
+        $uploadMax = $this->parseIniBytes((string) ini_get('upload_max_filesize'));
+        $postMax = $this->parseIniBytes((string) ini_get('post_max_size'));
+
+        $effective = $policyMax;
+        if ($uploadMax > 0) {
+            $effective = min($effective, $uploadMax);
+        }
+        if ($postMax > 65536) {
+            $effective = min($effective, $postMax - 65536);
+        } elseif ($postMax > 0) {
+            $effective = min($effective, $postMax);
+        }
+
+        return max(1024, $effective);
+    }
+
+    private function maxUploadLabel(int $bytes): string
+    {
+        $mb = $bytes / 1048576;
+        if (abs($mb - round($mb)) < 0.05) {
+            return (string) round($mb) . ' MB';
+        }
+        return number_format($mb, 1, '.', '') . ' MB';
+    }
+
+    private function selfSignerIdsForUser(array $user): array
+    {
+        $userEmail = strtolower(trim((string) ($user['email'] ?? '')));
+        if ($userEmail === '') {
+            return [];
+        }
+
+        $ids = [];
+        foreach (Document::signersDirectory() as $signer) {
+            if ($signer['email'] !== '' && strtolower($signer['email']) === $userEmail) {
+                $ids[] = $signer['id'];
+            }
+        }
+        return $ids;
+    }
+
+    private function signerCatalogForUser(array $user): array
+    {
+        $selfIds = $this->selfSignerIdsForUser($user);
+        $list = [];
+        foreach (Document::signersDirectory() as $signer) {
+            if (in_array($signer['id'], $selfIds, true)) {
+                continue;
+            }
+            $list[] = [
+                'id'   => $signer['id'],
+                'name' => $signer['name'],
+                'role' => $signer['role'],
+            ];
+        }
+        return $list;
+    }
+
+    // Unduh berkas PDF resmi setelah otorisasi dokumen terverifikasi
+    public function download(): void
+    {
+        Auth::requireAuth();
+
+        $user = Auth::user();
+        $userRole = $user['role'] ?? 'mahasiswa';
+
+        // Sesuai AGENTS.md §2 & §6.4: Admin Jurusan hanya metadata dan audit, tidak boleh mengunduh isi dokumen
+        if ($userRole === 'admin_jurusan') {
+            Session::setFlash('danger', 'Akses ditolak: Admin Jurusan hanya dapat melihat metadata dokumen, bukan mengunduh isi berkas.');
+            $this->redirect('/dokumen');
+            return;
+        }
+
+        $docId = $this->scalarInput($_GET, 'id');
+        $doc = Document::findForUser($docId, $user);
+
+        if ($doc === null) {
+            Session::setFlash('danger', 'Dokumen tidak ditemukan atau Anda tidak memiliki hak akses untuk mengunduh berkas ini.');
+            $this->redirect('/dokumen');
+            return;
+        }
+
+        $requestedFile = $this->scalarInput($_GET, 'file');
+        $selectedEntry = $doc['files'][0] ?? null;
+        if ($requestedFile !== '') {
+            foreach ($doc['files'] ?? [] as $f) {
+                if (($f['name'] ?? '') === $requestedFile) {
+                    $selectedEntry = $f;
+                    break;
+                }
+            }
+        }
+
+        $selectedFile = (string) ($selectedEntry['name'] ?? ($doc['id'] . '.pdf'));
+        $safeFilename = preg_replace('/[^A-Za-z0-9._\-]+/', '_', basename($selectedFile));
+        if (!str_ends_with(strtolower($safeFilename), '.pdf')) {
+            $safeFilename .= '.pdf';
+        }
+
+        $pdfBytes = null;
+        if (
+            !empty($doc['encrypted_file'])
+            && !empty($doc['encrypted_key'])
+            && !empty($doc['iv'])
+            && !empty($doc['auth_tag'])
+            && ($requestedFile === '' || $selectedEntry === ($doc['files'][0] ?? null))
+        ) {
+            $decrypted = \App\Services\EncryptMachine::decryptFromStorage(
+                (string) $doc['encrypted_file'],
+                (string) $doc['encrypted_key'],
+                (string) $doc['iv'],
+                (string) $doc['auth_tag']
+            );
+            if ($decrypted === null) {
+                Session::setFlash('danger', 'Integritas berkas terenkripsi (.enc) tidak valid atau gagal didekripsi.');
+                $this->redirect('/dokumen');
+                return;
+            }
+            $pdfBytes = $decrypted;
+        }
+
+        if ($pdfBytes === null && is_array($selectedEntry) && !empty($selectedEntry['stored_file'])) {
+            $storageDir = realpath(dirname(__DIR__, 2) . '/storage/uploads');
+            $storedBase = basename((string) $selectedEntry['stored_file']);
+            if ($storageDir !== false && preg_match('/^[a-f0-9]{32}\.pdf$/', $storedBase) === 1) {
+                $storedPath = $storageDir . DIRECTORY_SEPARATOR . $storedBase;
+                if (is_file($storedPath) && is_readable($storedPath)) {
+                    $raw = file_get_contents($storedPath);
+                    if (is_string($raw) && str_starts_with($raw, '%PDF-')) {
+                        $pdfBytes = $raw;
+                    }
+                }
+            }
+        }
+
+        if ($pdfBytes === null) {
+            $pdfBytes = $this->buildReceiptPdf($doc, $safeFilename);
+        }
+
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
+        header('Content-Length: ' . strlen($pdfBytes));
+        header('X-Content-Type-Options: nosniff');
+        echo $pdfBytes;
+        exit;
+    }
+
+    private function templateCatalog(?array $user = null): array
+    {
+        $directory = [];
+        foreach (Document::signersDirectory() as $entry) {
+            $directory[$entry['id']] = $entry;
+        }
+
+        $selfIds = $user !== null ? $this->selfSignerIdsForUser($user) : [];
+
+        $rawTemplates = [
+            [
+                'slug'            => 'surat-pengantar-magang',
+                'title'           => 'Surat Pengantar Magang',
+                'category'        => 'Magang',
+                'doc_category'    => 'Kerjasama & Magang',
+                'status'          => 'Baru Diperbarui',
+                'description'     => 'Pengantar resmi jurusan untuk permohonan magang industri atau PKL ke perusahaan mitra.',
+                'flow'            => ['Dosen Pembimbing', 'Kaprodi', 'Kajur'],
+                'signer_ids'      => ['1', '3', '4'],
+                'reviewer'        => 'Admin Prodi',
+                'version_number'  => 'Versi 2.1',
+                'updated_iso'     => '2026-10-12',
+                'updated_display' => '12-10-2026',
+                'letter_number'   => '0842/PL3.18/TIK/AK/2026',
+                'body_paragraph'  => 'Adalah benar mahasiswa aktif pada Jurusan Teknik Informatika dan Komputer Politeknik Negeri Jakarta. Surat ini diterbitkan sebagai pengantar resmi untuk permohonan pelaksanaan Magang Industri / Praktik Kerja Lapangan (PKL) pada perusahaan mitra.',
+            ],
+            [
+                'slug'            => 'surat-rekomendasi-magang',
+                'title'           => 'Surat Rekomendasi Magang',
+                'category'        => 'Magang',
+                'doc_category'    => 'Kerjasama & Magang',
+                'status'          => 'Aktif',
+                'description'     => 'Rekomendasi resmi dari program studi untuk kebutuhan seleksi program magang mahasiswa.',
+                'flow'            => ['Dosen Pembimbing', 'Kaprodi'],
+                'signer_ids'      => ['1', '3'],
+                'reviewer'        => 'Admin Prodi',
+                'version_number'  => 'Versi 1.4',
+                'updated_iso'     => '2026-09-28',
+                'updated_display' => '28-09-2026',
+                'letter_number'   => '0794/PL3.18/TIK/AK/2026',
+                'body_paragraph'  => 'Menerangkan bahwa mahasiswa tersebut memiliki rekam jejak akademik yang baik, berintegritas tinggi, dan direkomendasikan secara resmi oleh Program Studi untuk mengikuti seleksi program magang pada instansi yang dituju.',
+            ],
+            [
+                'slug'            => 'surat-keterangan-mahasiswa-aktif',
+                'title'           => 'Surat Keterangan Mahasiswa Aktif',
+                'category'        => 'Keterangan',
+                'doc_category'    => 'Administrasi Akademik',
+                'status'          => 'Aktif',
+                'description'     => 'Bukti status mahasiswa aktif untuk keperluan beasiswa, instansi, atau administrasi resmi.',
+                'flow'            => ['Dosen Pembimbing', 'Kajur'],
+                'signer_ids'      => ['1', '4'],
+                'reviewer'        => 'Bagian Akademik',
+                'version_number'  => 'Versi 3.0',
+                'updated_iso'     => '2026-09-02',
+                'updated_display' => '02-09-2026',
+                'letter_number'   => '0712/PL3.18/TIK/AK/2026',
+                'body_paragraph'  => 'Menerangkan dengan sesungguhnya bahwa mahasiswa yang bersangkutan berstatus aktif mengikuti perkuliahan pada Semester Ganjil Tahun Akademik 2026/2027 dan tidak sedang menerima sanksi akademik.',
+            ],
+            [
+                'slug'            => 'surat-keterangan-lulus',
+                'title'           => 'Surat Keterangan Lulus (SKL)',
+                'category'        => 'Akademik',
+                'doc_category'    => 'Akademik / Tugas Akhir',
+                'status'          => 'Aktif',
+                'description'     => 'Keterangan kelulusan resmi setelah sidang tugas akhir sebelum ijazah diterbitkan.',
+                'flow'            => ['Dosen Pembimbing', 'Kaprodi', 'Kajur'],
+                'signer_ids'      => ['1', '3', '4'],
+                'reviewer'        => 'Kasubag Akademik',
+                'version_number'  => 'Versi 1.2',
+                'updated_iso'     => '2026-08-15',
+                'updated_display' => '15-08-2026',
+                'letter_number'   => '0650/PL3.18/TIK/AK/2026',
+                'body_paragraph'  => 'Menerangkan bahwa mahasiswa yang bersangkutan telah dinyatakan LULUS dalam Sidang Tugas Akhir pada Program Studi D4 Teknik Informatika dan telah memenuhi seluruh syarat yudisium kelulusan.',
+            ],
+            [
+                'slug'            => 'surat-persetujuan-mbkm',
+                'title'           => 'Surat Persetujuan MBKM',
+                'category'        => 'Kegiatan',
+                'doc_category'    => 'Kegiatan & Lomba',
+                'status'          => 'Aktif',
+                'description'     => 'Persetujuan jurusan untuk mengikuti program MBKM dan konversi SKS di luar kampus.',
+                'flow'            => ['Dosen Pembimbing', 'Kaprodi', 'Kajur'],
+                'signer_ids'      => ['1', '3', '4'],
+                'reviewer'        => 'Koordinator MBKM',
+                'version_number'  => 'Versi 2.0',
+                'updated_iso'     => '2026-08-30',
+                'updated_display' => '30-08-2026',
+                'letter_number'   => '0689/PL3.18/TIK/AK/2026',
+                'body_paragraph'  => 'Pimpinan jurusan menyetujui mahasiswa tersebut untuk mengikuti kegiatan Magang dan Studi Independen Bersertifikat (MSIB) Kampus Merdeka di luar kampus dengan pengakuan konversi 20 SKS.',
+            ],
+            [
+                'slug'            => 'surat-rekomendasi-lomba',
+                'title'           => 'Surat Rekomendasi Lomba',
+                'category'        => 'Kegiatan',
+                'doc_category'    => 'Kegiatan & Lomba',
+                'status'          => 'Baru Diperbarui',
+                'description'     => 'Rekomendasi jurusan sebagai delegasi resmi PNJ dalam kompetisi tingkat nasional.',
+                'flow'            => ['Dosen Pembimbing', 'Kaprodi', 'Kajur'],
+                'signer_ids'      => ['1', '3', '4'],
+                'reviewer'        => 'Bagian Kemahasiswaan',
+                'version_number'  => 'Versi 1.1',
+                'updated_iso'     => '2026-10-09',
+                'updated_display' => '09-10-2026',
+                'letter_number'   => '0819/PL3.18/TIK/KM/2026',
+                'body_paragraph'  => 'Pimpinan jurusan memberikan rekomendasi dan izin resmi kepada mahasiswa tersebut sebagai delegasi resmi Jurusan Teknik Informatika dan Komputer Politeknik Negeri Jakarta dalam mengikuti perlombaan tingkat nasional.',
+            ],
+        ];
+
+        $catalog = [];
+        foreach ($rawTemplates as $tpl) {
+            $filteredIds = [];
+            $filteredFlow = [];
+            foreach ($tpl['signer_ids'] as $i => $sid) {
+                if (in_array((string) $sid, $selfIds, true)) {
+                    continue;
+                }
+                $filteredIds[] = $sid;
+                if (isset($tpl['flow'][$i])) {
+                    $filteredFlow[] = $tpl['flow'][$i];
+                }
+            }
+            if (empty($filteredIds)) {
+                $filteredIds = ['3', '4'];
+                $filteredFlow = ['Kaprodi', 'Kajur'];
+            }
+            $tpl['signer_ids'] = $filteredIds;
+            $tpl['flow'] = $filteredFlow;
+
+            $signersDetail = [];
+            foreach ($tpl['signer_ids'] as $sid) {
+                if (isset($directory[$sid])) {
+                    $signersDetail[] = [
+                        'stage'    => $directory[$sid]['stage'],
+                        'name'     => $directory[$sid]['name'],
+                        'role'     => $directory[$sid]['role'],
+                        'nip'      => $directory[$sid]['nip'] ?? '198001012005011001',
+                        'id_label' => $directory[$sid]['id_label'] ?? 'NIP',
+                    ];
+                }
+            }
+            $tpl['badge'] = $tpl['status'];
+            $tpl['version'] = $tpl['version_number'] . ' | Diperbarui ' . $tpl['updated_display'];
+            $tpl['signers_detail'] = $signersDetail;
+            $catalog[] = $tpl;
+        }
+
+        return $catalog;
+    }
+
+    private function filterTemplates(array $catalog, array $query): array
+    {
+        $allowedStatuses = ['Baru Diperbarui', 'Aktif'];
+        $statusRaw = $this->scalarInput($query, 'status');
+        $statusFilter = '';
+        foreach ($allowedStatuses as $allowed) {
+            if (strcasecmp($allowed, $statusRaw) === 0) {
+                $statusFilter = $allowed;
+                break;
+            }
+        }
+
+        $categoriesMap = [];
+        foreach ($catalog as $tpl) {
+            $cat = trim((string) ($tpl['category'] ?? ''));
+            if ($cat !== '') {
+                $categoriesMap[$cat] = true;
+            }
+        }
+        $categories = array_keys($categoriesMap);
+        sort($categories, SORT_NATURAL | SORT_FLAG_CASE);
+
+        $categoryRaw = $this->scalarInput($query, 'category');
+        $categoryFilter = '';
+        foreach ($categories as $cat) {
+            if (strcasecmp($cat, $categoryRaw) === 0) {
+                $categoryFilter = $cat;
+                break;
+            }
+        }
+
+        $parseDate = static function (string $val): string {
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $val)) {
+                return '';
+            }
+            $dt = \DateTimeImmutable::createFromFormat('!Y-m-d', $val);
+            if (!$dt || $dt->format('Y-m-d') !== $val) {
+                return '';
+            }
+            return $dt->format('Y-m-d');
+        };
+
+        $dateFrom = $parseDate($this->scalarInput($query, 'date_from'));
+        $dateTo = $parseDate($this->scalarInput($query, 'date_to'));
+        $searchQuery = $this->scalarInput($query, 'q');
+        $searchLower = mb_strtolower($searchQuery, 'UTF-8');
+
+        $items = array_values(array_filter($catalog, static function (array $tpl) use (
+            $statusFilter,
+            $categoryFilter,
+            $dateFrom,
+            $dateTo,
+            $searchLower
+        ): bool {
+            if ($statusFilter !== '' && strcasecmp((string) ($tpl['status'] ?? ''), $statusFilter) !== 0) {
+                return false;
+            }
+            if ($categoryFilter !== '' && strcasecmp((string) ($tpl['category'] ?? ''), $categoryFilter) !== 0) {
+                return false;
+            }
+            $iso = (string) ($tpl['updated_iso'] ?? '');
+            if ($dateFrom !== '' && ($iso === '' || $iso < $dateFrom)) {
+                return false;
+            }
+            if ($dateTo !== '' && ($iso === '' || $iso > $dateTo)) {
+                return false;
+            }
+            if ($searchLower !== '') {
+                $haystack = mb_strtolower(implode(' ', [
+                    (string) ($tpl['title'] ?? ''),
+                    (string) ($tpl['category'] ?? ''),
+                    (string) ($tpl['description'] ?? ''),
+                    (string) ($tpl['reviewer'] ?? ''),
+                    (string) ($tpl['version'] ?? ''),
+                    implode(' ', $tpl['flow'] ?? []),
+                ]), 'UTF-8');
+                if (!str_contains($haystack, $searchLower)) {
+                    return false;
+                }
+            }
+            return true;
+        }));
+
+        $hasFilters = ($statusFilter !== '' || $categoryFilter !== '' || $dateFrom !== '' || $dateTo !== '' || $searchQuery !== '');
+
+        return [
+            'items'       => $items,
+            'statuses'    => $allowedStatuses,
+            'categories'  => $categories,
+            'has_filters' => $hasFilters,
+            'filters'     => [
+                'status'    => $statusFilter,
+                'category'  => $categoryFilter,
+                'date_from' => $dateFrom,
+                'date_to'   => $dateTo,
+                'q'         => $searchQuery,
+            ],
+        ];
+    }
+
+    private function findTemplateBySlugOrTitle(string $slug, string $title, ?array $user = null): ?array
+    {
+        $catalog = $this->templateCatalog($user);
+        if ($slug !== '') {
+            foreach ($catalog as $tpl) {
+                if (strcasecmp($tpl['slug'], $slug) === 0) {
+                    if ($title !== '' && strcasecmp($tpl['title'], $title) !== 0) {
+                        return null;
+                    }
+                    return $tpl;
+                }
+            }
+            return null;
+        }
+        if ($title !== '') {
+            foreach ($catalog as $tpl) {
+                if (strcasecmp($tpl['title'], $title) === 0) {
+                    return $tpl;
+                }
+            }
+        }
+        return null;
+    }
+
+    private function studentProfileForUser(array $user): array
+    {
+        $email = strtolower(trim((string) ($user['email'] ?? '')));
+        $role = (string) ($user['role'] ?? 'mahasiswa');
+        $userName = (string) ($user['name'] ?? 'Pengguna');
+        $nim = $user['nim'] ?? ($role === 'dosen'
+            ? '197805122003121002'
+            : ($email === 'kahim@stu.pnj.ac.id' ? '2207411015' : '2307411082'));
+
+        return [
+            'role'        => $role,
+            'name'        => $userName,
+            'nim'         => (string) $nim,
+            'prodi'       => $role === 'dosen' ? 'Dosen Jurusan TIK' : 'D4 Teknik Informatika',
+            'jurusan'     => 'Jurusan Teknik Informatika & Komputer (TIK)',
+            'institution' => 'Politeknik Negeri Jakarta',
+            'semester'    => $role === 'dosen'
+                ? 'Dosen Pengajar'
+                : ($email === 'kahim@stu.pnj.ac.id' ? 'Semester V (Lima)' : 'Semester VII (Tujuh)'),
+            'date'        => date('d-m-Y'),
+        ];
+    }
+
+    private function scalarInput(array $source, string $key, string $default = ''): string
+    {
+        $val = $source[$key] ?? null;
+        if (is_string($val)) {
+            return trim($val);
+        }
+        if (is_int($val) || is_float($val)) {
+            return trim((string) $val);
+        }
+        return $default;
+    }
+
+    private function buildTemplatePdf(array $template, array $studentData): string
+    {
+        $escPdf = static function (string $text): string {
+            $ascii = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text);
+            if ($ascii === false) {
+                $ascii = $text;
+            }
+            $ascii = preg_replace('/[^\x20-\x7E]/', '', $ascii) ?? '';
+            return str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $ascii);
+        };
+
+        $estimateWidth = static function (string $text, float $fontSize): float {
+            $ascii = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text);
+            if ($ascii === false) {
+                $ascii = $text;
+            }
+            $len = strlen($ascii);
+            $units = 0.0;
+            for ($i = 0; $i < $len; $i++) {
+                $ch = $ascii[$i];
+                if (str_contains('il.,:;!|\' ()[]', $ch)) {
+                    $units += 0.29;
+                } elseif (str_contains('MWmw@%', $ch)) {
+                    $units += 0.80;
+                } elseif ($ch >= 'A' && $ch <= 'Z') {
+                    $units += 0.66;
+                } else {
+                    $units += 0.53;
+                }
+            }
+            return $units * $fontSize;
+        };
+
+        $drawText = static function (string $font, float $size, float $x, float $y, string $text) use ($escPdf): string {
+            $sizeStr = rtrim(rtrim(number_format($size, 2, '.', ''), '0'), '.');
+            $xStr = rtrim(rtrim(number_format($x, 2, '.', ''), '0'), '.');
+            $yStr = rtrim(rtrim(number_format($y, 2, '.', ''), '0'), '.');
+            return sprintf("/%s %s Tf 1 0 0 1 %s %s Tm (%s) Tj\n", $font, $sizeStr, $xStr, $yStr, $escPdf($text));
+        };
+
+        $drawCentered = static function (string $font, float $size, float $centerX, float $y, string $text, float $minX = 40.0, float $maxX = 555.0) use ($estimateWidth, $drawText): string {
+            $w = $estimateWidth($text, $size);
+            $x = max($minX, min($maxX - min($w, $maxX - $minX), $centerX - ($w / 2.0)));
+            return $drawText($font, $size, $x, $y, $text);
+        };
+
+        $isDosenSubmitter = (($studentData['role'] ?? '') === 'dosen');
+        $docTitle = (string) ($template['title'] ?? 'Surat Pengajuan');
+        $letterNo = (string) ($template['letter_number'] ?? '-');
+        $dateText = 'Depok, ' . (string) ($studentData['date'] ?? date('d-m-Y'));
+
+        // Wajib diawali "BT\n/F1 11 Tf\n" agar kompatibel penuh dengan ProsesKriptografi::applyFooterWatermarkIfSupported()
+        $stream = "BT\n/F1 11 Tf\n";
+
+        // Kop Surat Resmi Jurusan TIK PNJ
+        $stream .= $drawCentered('F1', 9.0, 297.5, 792.0, 'KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI');
+        $stream .= $drawCentered('F2', 13.0, 297.5, 776.0, 'POLITEKNIK NEGERI JAKARTA');
+        $stream .= $drawCentered('F2', 11.0, 297.5, 761.0, 'JURUSAN TEKNIK INFORMATIKA DAN KOMPUTER');
+        $stream .= $drawCentered('F1', 8.5, 297.5, 748.0, 'Jalan Prof. Dr. G.A. Siwabessy, Kampus UI Depok 16425 - Laman: www.pnj.ac.id');
+        $stream .= $drawText('F1', 9.0, 50.0, 736.0, str_repeat('=', 86));
+
+        // Nomor, Lampiran, Perihal, & Tanggal
+        $stream .= $drawText('F1', 10.5, 50.0, 714.0, 'Nomor');
+        $stream .= $drawText('F1', 10.5, 115.0, 714.0, ': ' . $letterNo);
+        $stream .= $drawText('F1', 10.5, 405.0, 714.0, $dateText);
+
+        $stream .= $drawText('F1', 10.5, 50.0, 699.0, 'Lampiran');
+        $stream .= $drawText('F1', 10.5, 115.0, 699.0, ': -');
+
+        $stream .= $drawText('F1', 10.5, 50.0, 684.0, 'Perihal');
+        $stream .= $drawText('F2', 10.5, 115.0, 684.0, ': ' . $docTitle);
+
+        // Judul Surat
+        $stream .= $drawCentered('F2', 12.0, 297.5, 654.0, strtoupper($docTitle));
+
+        // Pembuka & Tabel Identitas Pengaju
+        $stream .= $drawText('F1', 10.5, 50.0, 628.0, 'Yang bertanda tangan di bawah ini menerangkan dengan sebenarnya bahwa:');
+
+        $metaRows = [
+            [$isDosenSubmitter ? 'Nama Pengaju' : 'Nama Mahasiswa', (string) ($studentData['name'] ?? '-'), true],
+            [$isDosenSubmitter ? 'NIP' : 'NIM', (string) ($studentData['nim'] ?? '-'), false],
+            ['Program Studi', (string) ($studentData['prodi'] ?? '-'), false],
+            ['Jurusan', (string) ($studentData['jurusan'] ?? '-'), false],
+            [$isDosenSubmitter ? 'Status' : 'Semester', (string) ($studentData['semester'] ?? '-'), false],
+        ];
+
+        $y = 606.0;
+        foreach ($metaRows as [$label, $val, $boldVal]) {
+            $stream .= $drawText('F1', 10.5, 64.0, $y, $label);
+            $wrappedVal = explode("\n", wordwrap(': ' . $val, 58, "\n", true));
+            foreach ($wrappedVal as $vIdx => $vLine) {
+                $valFont = ($boldVal && $vIdx === 0) ? 'F2' : 'F1';
+                $stream .= $drawText($valFont, 10.5, 182.0, $y, $vLine);
+                $y -= 15.5;
+            }
+        }
+
+        // Paragraf Isi & Penutup
+        $y -= 8.0;
+        $bodyLines = explode("\n", wordwrap((string) ($template['body_paragraph'] ?? ''), 78, "\n", true));
+        foreach ($bodyLines as $bLine) {
+            if (trim($bLine) === '') {
+                continue;
+            }
+            $stream .= $drawText('F1', 10.5, 50.0, $y, $bLine);
+            $y -= 15.0;
+        }
+
+        $y -= 6.0;
+        $closingLines = explode("\n", wordwrap('Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.', 78, "\n", true));
+        foreach ($closingLines as $cLine) {
+            $stream .= $drawText('F1', 10.5, 50.0, $y, $cLine);
+            $y -= 15.0;
+        }
+
+        // Blok Kolom Tanda Tangan Resmi (Jabatan di atas -> Ruang Kosong TTD -> Nama & NIP/NIM di bawah)
+        $signers = array_values($template['signers_detail'] ?? []);
+        $signerCount = count($signers);
+
+        if ($signerCount > 0) {
+            $formatStageHeading = static function (array $s): string {
+                $rawStage = trim((string) ($s['stage'] ?? ''));
+                if (strcasecmp($rawStage, 'Pengesahan Kajur') === 0) {
+                    return 'Ketua Jurusan TIK';
+                }
+                if (strcasecmp($rawStage, 'Koordinator Prodi') === 0) {
+                    return 'Koordinator Program Studi';
+                }
+                if (strcasecmp($rawStage, 'Ketua Himpunan') === 0) {
+                    return 'Ketua Himpunan Mahasiswa TIK';
+                }
+                return $rawStage !== '' ? $rawStage : (string) ($s['role'] ?? 'Penandatangan');
+            };
+
+            $cleanPrintedName = static function (string $name): string {
+                $cleaned = trim((string) preg_replace('/\s*\([^)]*\)/', '', $name));
+                return $cleaned !== '' ? $cleaned : trim($name);
+            };
+
+            // Susun penempatan kolom (maks 2 kolom per baris agar ruang TTD lebar & tidak saling bertabrakan)
+            $blocks = [];
+            $minRow1TopY = $signerCount >= 3 ? 280.0 : 160.0;
+            $row1TopY = max($minRow1TopY, min($y - 18.0, $signerCount >= 3 ? 368.0 : 348.0));
+            $ttdGap = $signerCount >= 3 ? 68.0 : 72.0;
+
+            if ($signerCount === 1) {
+                $blocks[] = ['signer' => $signers[0], 'cx' => 430.0, 'minX' => 315.0, 'maxX' => 545.0, 'topY' => $row1TopY, 'salutation' => 'Mengetahui / Menyetujui,'];
+            } elseif ($signerCount === 2) {
+                $blocks[] = ['signer' => $signers[0], 'cx' => 165.0, 'minX' => 50.0, 'maxX' => 280.0, 'topY' => $row1TopY, 'salutation' => 'Menyetujui,'];
+                $blocks[] = ['signer' => $signers[1], 'cx' => 430.0, 'minX' => 315.0, 'maxX' => 545.0, 'topY' => $row1TopY, 'salutation' => 'Mengetahui,'];
+            } elseif ($signerCount === 3) {
+                $row2TopY = $row1TopY - ($ttdGap + 62.0);
+                $blocks[] = ['signer' => $signers[0], 'cx' => 165.0, 'minX' => 50.0, 'maxX' => 280.0, 'topY' => $row1TopY, 'salutation' => 'Menyetujui,'];
+                $blocks[] = ['signer' => $signers[1], 'cx' => 430.0, 'minX' => 315.0, 'maxX' => 545.0, 'topY' => $row1TopY, 'salutation' => 'Menyetujui,'];
+                $blocks[] = ['signer' => $signers[2], 'cx' => 297.5, 'minX' => 180.0, 'maxX' => 415.0, 'topY' => $row2TopY, 'salutation' => 'Mengesahkan,'];
+            } else {
+                $row2TopY = $row1TopY - ($ttdGap + 62.0);
+                $blocks[] = ['signer' => $signers[0], 'cx' => 165.0, 'minX' => 50.0, 'maxX' => 280.0, 'topY' => $row1TopY, 'salutation' => 'Menyetujui,'];
+                $blocks[] = ['signer' => $signers[1], 'cx' => 430.0, 'minX' => 315.0, 'maxX' => 545.0, 'topY' => $row1TopY, 'salutation' => 'Menyetujui,'];
+                $blocks[] = ['signer' => $signers[2], 'cx' => 165.0, 'minX' => 50.0, 'maxX' => 280.0, 'topY' => $row2TopY, 'salutation' => 'Mengetahui,'];
+                $blocks[] = ['signer' => $signers[3], 'cx' => 430.0, 'minX' => 315.0, 'maxX' => 545.0, 'topY' => $row2TopY, 'salutation' => 'Mengesahkan,'];
+            }
+
+            foreach ($blocks as $blk) {
+                $sInfo = $blk['signer'];
+                $cx = $blk['cx'];
+                $minX = $blk['minX'];
+                $maxX = $blk['maxX'];
+                $bTop = $blk['topY'];
+
+                $stageHeading = $formatStageHeading($sInfo);
+                $printedName = $cleanPrintedName((string) ($sInfo['name'] ?? '-'));
+                $idLabel = (string) ($sInfo['id_label'] ?? 'NIP');
+                $idNumber = (string) ($sInfo['nip'] ?? '-');
+
+                $stageY = $bTop - 14.0;
+                $nameY = $stageY - $ttdGap;
+                $nipY = $nameY - 13.5;
+
+                $stream .= $drawCentered('F1', 9.5, $cx, $bTop, $blk['salutation'], $minX, $maxX);
+                $stream .= $drawCentered('F2', 10.0, $cx, $stageY, $stageHeading, $minX, $maxX);
+                $stream .= $drawCentered('F2', 10.0, $cx, $nameY, $printedName, $minX, $maxX);
+                $stream .= $drawCentered('F1', 9.5, $cx, $nipY, $idLabel . '. ' . $idNumber, $minX, $maxX);
+            }
+        }
+
+        $stream .= "ET\n";
+
+        $objects = [];
+        $objects[] = "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+        $objects[] = "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n";
+        $objects[] = "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>\nendobj\n";
+        $objects[] = "4 0 obj\n<< /Length " . strlen($stream) . " >>\nstream\n" . $stream . "endstream\nendobj\n";
+        $objects[] = "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n";
+        $objects[] = "6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n";
+
+        $pdf = "%PDF-1.4\n";
+        $offsets = [0];
+        foreach ($objects as $obj) {
+            $offsets[] = strlen($pdf);
+            $pdf .= $obj;
+        }
+        $xrefPos = strlen($pdf);
+        $pdf .= "xref\n0 " . (count($objects) + 1) . "\n";
+        $pdf .= "0000000000 65535 f \n";
+        for ($i = 1; $i <= count($objects); $i++) {
+            $pdf .= sprintf("%010d 00000 n \n", $offsets[$i]);
+        }
+        $pdf .= "trailer\n<< /Size " . (count($objects) + 1) . " /Root 1 0 R >>\n";
+        $pdf .= "startxref\n{$xrefPos}\n%%EOF";
+
+        return $pdf;
+    }
+
+    private function buildReceiptPdf(array $doc, string $fileName): string
+    {
+        $lines = [
+            'TANDAKU - JURUSAN TIK POLITEKNIK NEGERI JAKARTA',
+            ['label' => 'ID Dokumen', 'value' => (string) ($doc['id'] ?? '-')],
+            ['label' => 'Judul', 'value' => (string) ($doc['title'] ?? '-')],
+            ['label' => 'Berkas', 'value' => $fileName],
+            ['label' => 'Pemilik', 'value' => (string) ($doc['owner'] ?? '-')],
+            ['label' => 'Tanggal', 'value' => (string) ($doc['submitted_at'] ?? '-')],
+            ['label' => 'Status', 'value' => (string) ($doc['status'] ?? '-')],
+        ];
+
+        return $this->buildSimplePdfFromLines($lines);
+    }
+
+    private function buildSimplePdfFromLines(array $lines): string
+    {
+        $escPdf = static function (string $text): string {
+            $ascii = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text);
+            if ($ascii === false) {
+                $ascii = $text;
+            }
+            return str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $ascii);
+        };
+
+        $stream = "BT\n/F1 11 Tf\n";
+        $y = 770;
+        $lineHeight = 16;
+
+        foreach ($lines as $entry) {
+            if ($y < 52) {
+                break;
+            }
+            if (is_array($entry)) {
+                $label = (string) ($entry['label'] ?? '');
+                $value = ': ' . (string) ($entry['value'] ?? '-');
+                $wrappedVal = explode("\n", wordwrap($value, 54, "\n", true));
+                $stream .= sprintf("1 0 0 1 50 %d Tm (%s) Tj\n", $y, $escPdf($label));
+                foreach ($wrappedVal as $valLine) {
+                    if ($y < 52) {
+                        break;
+                    }
+                    $stream .= sprintf("1 0 0 1 160 %d Tm (%s) Tj\n", $y, $escPdf($valLine));
+                    $y -= $lineHeight;
+                }
+            } else {
+                $wrapped = explode("\n", wordwrap((string) $entry, 74, "\n", true));
+                foreach ($wrapped as $textLine) {
+                    if ($y < 52) {
+                        break;
+                    }
+                    $stream .= sprintf("1 0 0 1 50 %d Tm (%s) Tj\n", $y, $escPdf($textLine));
+                    $y -= $lineHeight;
+                }
+            }
+        }
+        $stream .= "ET\n";
+
+        $objects = [];
+        $objects[] = "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+        $objects[] = "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n";
+        $objects[] = "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n";
+        $objects[] = "4 0 obj\n<< /Length " . strlen($stream) . " >>\nstream\n" . $stream . "endstream\nendobj\n";
+        $objects[] = "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n";
+
+        $pdf = "%PDF-1.4\n";
+        $offsets = [0];
+        foreach ($objects as $obj) {
+            $offsets[] = strlen($pdf);
+            $pdf .= $obj;
+        }
+        $xrefPos = strlen($pdf);
+        $pdf .= "xref\n0 " . (count($objects) + 1) . "\n";
+        $pdf .= "0000000000 65535 f \n";
+        for ($i = 1; $i <= count($objects); $i++) {
+            $pdf .= sprintf("%010d 00000 n \n", $offsets[$i]);
+        }
+        $pdf .= "trailer\n<< /Size " . (count($objects) + 1) . " /Root 1 0 R >>\n";
+        $pdf .= "startxref\n{$xrefPos}\n%%EOF";
+
+        return $pdf;
     }
 }

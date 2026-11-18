@@ -38,12 +38,12 @@ class AuthController extends Controller
         }
 
         // Validasi Captcha ("Saya bukan robot")
-        $captchaResponse = (string)($_POST['g-recaptcha-response'] ?? '');
-        if (!Captcha::verify($captchaResponse)) {
-            Session::setFlash('danger', 'Silakan selesaikan verifikasi "Saya bukan robot" terlebih dahulu.');
-            $this->redirect('/login');
-            return;
-        }
+        // $captchaResponse = (string)($_POST['g-recaptcha-response'] ?? '');
+        // if (!Captcha::verify($captchaResponse)) {
+        //     Session::setFlash('danger', 'Silakan selesaikan verifikasi "Saya bukan robot" terlebih dahulu.');
+        //     $this->redirect('/login');
+        //     return;
+        // }
 
         $email = trim($_POST['email'] ?? '');
         $password = (string)($_POST['password'] ?? '');

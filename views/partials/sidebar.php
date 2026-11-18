@@ -42,19 +42,32 @@ if ($currentRole === 'admin_jurusan') {
             'icon'  => 'fa-solid fa-table-columns',
         ],
         [
+            'id'    => 'dokumen',
+            'label' => 'Dokumen',
+            'url'   => '/dokumen',
+            'icon'  => 'fa-solid fa-folder-closed',
+        ],
+        [
+            'id'    => 'revisi',
+            'label' => 'Catatan Revisi',
+            'url'   => '/revisi',
+            'icon'  => 'fa-solid fa-file-pen',
+        ],
+        [
             'id'    => 'pengesahan',
             'label' => 'Pengesahan PDF',
             'url'   => '/pengesahan',
             'icon'  => 'fa-solid fa-signature',
         ],
         [
-            'id'    => 'dokumen',
-            'label' => 'Dokumen',
-            'url'   => '/dokumen',
-            'icon'  => 'fa-solid fa-folder-closed',
+            'id'    => 'master_ttd',
+            'label' => 'Master TTD & PIN',
+            'url'   => '/master-ttd',
+            'icon'  => 'fa-solid fa-gear',
         ],
     ];
 } elseif ($currentRole === 'mahasiswa_berpangkat') {
+    $sidebarUser = Auth::user() ?? ['role' => $currentRole];
     $menuItems = [
         [
             'id'    => 'dashboard',
@@ -74,12 +87,20 @@ if ($currentRole === 'admin_jurusan') {
             'url'   => '/revisi',
             'icon'  => 'fa-solid fa-file-pen',
         ],
-        [
+    ];
+    if (\App\Models\User::hasActiveSigningAuthority($sidebarUser)) {
+        $menuItems[] = [
             'id'    => 'pengesahan',
             'label' => 'Pengesahan',
             'url'   => '/pengesahan',
             'icon'  => 'fa-solid fa-signature',
-        ],
+        ];
+    }
+    $menuItems[] = [
+        'id'    => 'master_ttd',
+        'label' => 'Master TTD & PIN',
+        'url'   => '/master-ttd',
+        'icon'  => 'fa-solid fa-gear',
     ];
 } else {
     $menuItems = [

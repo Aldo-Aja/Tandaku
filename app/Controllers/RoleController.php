@@ -93,7 +93,7 @@ class RoleController extends Controller
             [
                 'task'      => 'Ajukan Dokumen Baru',
                 'mahasiswa' => true,
-                'dosen'     => false,
+                'dosen'     => true,
                 'admin'     => false,
             ],
             [
@@ -140,9 +140,9 @@ class RoleController extends Controller
             ],
             [
                 'task'      => 'Atur Master TTD & PIN',
-                'mahasiswa' => false,
+                'mahasiswa' => true,
                 'dosen'     => true,
-                'admin'     => true,
+                'admin'     => false,
             ],
         ];
 

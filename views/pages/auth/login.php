@@ -58,7 +58,7 @@
             </div>
 
             <!-- Dummy reCAPTCHA Verifikasi -->
-            <?php partial('captcha'); ?>
+            <!-- <?php partial('captcha'); ?>x` -->
 
             <!-- Tombol submit -->
             <button type="submit" class="btn-submit-custom" id="submitBtn">
@@ -67,6 +67,51 @@
                 <i class="fa-solid fa-arrow-right ms-1"></i>
             </button>
         </form>
+
+        <?php if (\App\Core\Env::get('APP_ENV', 'local') === 'local'):
+            $quickLoginAccounts = [
+                [
+                    'role'  => 'Dosen',
+                    'email' => 'dosen@stu.pnj.ac.id',
+                    'icon'  => 'fa-chalkboard-user',
+                ],
+                [
+                    'role'  => 'Mahasiswa Berpangkat',
+                    'email' => 'kahim@stu.pnj.ac.id',
+                    'icon'  => 'fa-award',
+                ],
+                [
+                    'role'  => 'Mahasiswa',
+                    'email' => 'mahasiswa@stu.pnj.ac.id',
+                    'icon'  => 'fa-user-graduate',
+                ],
+                [
+                    'role'  => 'Admin',
+                    'email' => 'admin@stu.pnj.ac.id',
+                    'icon'  => 'fa-user-shield',
+                ],
+            ];
+        ?>
+            <section class="auth-quick-login" aria-label="Quick Login Akun Demo Lokal">
+                <div class="auth-quick-login-header">
+                    <span class="auth-quick-login-title">Quick Login (Demo Lokal)</span>
+                </div>
+                <div class="auth-quick-login-grid">
+                    <?php foreach ($quickLoginAccounts as $acc): ?>
+                        <button
+                            type="button"
+                            class="btn-quick-login"
+                            data-quick-email="<?= e($acc['email']) ?>"
+                            data-quick-role="<?= e($acc['role']) ?>"
+                        >
+                            <i class="fa-solid <?= e($acc['icon']) ?>" aria-hidden="true"></i>
+                            <span><?= e($acc['role']) ?></span>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+                <p id="quickLoginHint" class="auth-quick-login-hint d-none" role="status" aria-live="polite"></p>
+            </section>
+        <?php endif; ?>
 
         <div class="auth-footer-note">
             <span>Ingin memeriksa keabsahan berkas?</span>

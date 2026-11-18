@@ -1,0 +1,6 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="17.7514" height="18" viewBox="0 0 17.7514 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+<mask id="stroke0_40_13301" fill="white">
+<path d="M14.7928 0H2.95856C1.32459 0 0 1.34315 0 3V15C0 16.6569 1.32459 18 2.95856 18H14.7928C16.4268 18 17.7514 16.6569 17.7514 15V3C17.7514 1.34315 16.4268 0 14.7928 0Z"/>
+</mask>
+<path id="Vector" d="M2.95856 0H14.7928C16.4268 0 17.7514 1.34315 17.7514 3V15C17.7514 16.6569 16.4268 18 14.7928 18H2.95856C1.32459 18 0 16.6569 0 15V3C0 1.34315 1.32459 0 2.95856 0Z" stroke-width="4" stroke="#5A6275" mask="url(#stroke0_40_13301)"/>
+</svg>

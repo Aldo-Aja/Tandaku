@@ -3,19 +3,59 @@ use App\Helpers\Auth;
 use App\Helpers\Session;
 
 $currentRole = $userRole ?? Auth::role() ?? Session::get('user_role', 'mahasiswa');
+$currentUser = Auth::user() ?? ['role' => $currentRole, 'email' => Session::get('user_email', '')];
+$currentEmail = strtolower(trim((string) ($currentUser['email'] ?? '')));
+$docOwnerEmail = strtolower(trim((string) ($doc['owner_email'] ?? '')));
 $isStudent = in_array($currentRole, ['mahasiswa', 'mahasiswa_berpangkat'], true);
-$statusUpper = strtoupper((string)($doc['status'] ?? ''));
+$isOwner = ($currentEmail !== '' && $docOwnerEmail !== '') ? ($currentEmail === $docOwnerEmail) : $isStudent;
+$statusUpper = strtoupper((string) ($doc['status'] ?? ''));
 $needsRevision = ($statusUpper === 'PERLU REVISI' || $statusUpper === 'REVISI');
-$canResubmit = $isStudent && $needsRevision;
+$isFinished = ($statusUpper === 'SELESAI');
+$canResubmit = $isStudent && $isOwner && $needsRevision;
+$canSignThisDoc = !$isOwner
+    && ($currentRole === 'dosen' || ($currentRole === 'mahasiswa_berpangkat' && \App\Models\User::hasActiveSigningAuthority($currentUser)))
+    && $statusUpper === 'MENUNGGU TTD'
+    && !empty($doc['is_active_signer']);
+$canDownload = $currentRole !== 'admin_jurusan';
 
 $backUrl = '/dokumen';
-$backText = 'Semua Dokumen';
+$backText = 'Semua pengajuan';
+
+// Hitung lebar pengisian progress bar kapsul secara dinamis sesuai jumlah tahap (Figma 241:1035 & 259:5609)
+$steps = $doc['steps'] ?? [];
+$stepCount = max(1, count($steps));
+$allCompleted = !empty($steps);
+$lastReachedIdx = -1;
+
+foreach ($steps as $idx => $stepItem) {
+    $stepStatus = $stepItem['status'] ?? 'pending';
+    if ($stepStatus !== 'completed') {
+        $allCompleted = false;
+    }
+    if (in_array($stepStatus, ['completed', 'active', 'revision'], true)) {
+        $lastReachedIdx = $idx;
+    }
+}
+
+if ($allCompleted) {
+    $fillWidthStyle = '100%';
+} elseif ($lastReachedIdx >= 0) {
+    $totalGapPx = max(0, $stepCount - 1) * 16;
+    $fillWidthStyle = sprintf(
+        'min(100%%, calc(%d * ((100%% - %dpx) / %d + 16px) + 40px))',
+        $lastReachedIdx,
+        $totalGapPx,
+        $stepCount
+    );
+} else {
+    $fillWidthStyle = '0%';
+}
 ?>
 <div class="tracking-page">
     <div class="tracking-header-section mb-4">
         <div class="mb-3">
             <a href="<?= e($backUrl) ?>" class="back-link d-inline-flex align-items-center">
-                <i class="fa-solid fa-chevron-left me-2"></i>
+                <i class="fa-solid fa-chevron-left me-2" aria-hidden="true"></i>
                 <span><?= e($backText) ?></span>
             </a>
         </div>
@@ -28,34 +68,46 @@ $backText = 'Semua Dokumen';
                 </div>
 
                 <h1 class="page-title mb-1"><?= e($doc['title']) ?></h1>
-                <p class="page-subtitle mb-0"><?= e($doc['author']) ?> | <?= e($doc['department']) ?></p>
+                <p class="page-subtitle mb-0"><?= e($doc['author'] ?? $doc['owner'] ?? 'Pengguna') ?> | <?= e($doc['department']) ?></p>
             </div>
 
             <?php if ($canResubmit): ?>
-            <div>
-                <a href="/revisi?id=<?= e($doc['id']) ?>" class="btn btn-action-topright">
-                    <i class="fa-solid fa-arrow-up-from-bracket me-2"></i>
-                    <span>Ajukan Ulang</span>
-                </a>
-            </div>
+                <div>
+                    <a href="/revisi?id=<?= e(rawurlencode($doc['id'])) ?>" class="btn btn-action-topright">
+                        <i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i>
+                        <span>Ajukan Ulang</span>
+                    </a>
+                </div>
+            <?php elseif ($canSignThisDoc): ?>
+                <div>
+                    <a href="/pengesahan?id=<?= e(rawurlencode($doc['id'])) ?>" class="btn btn-action-topright">
+                        <i class="fa-solid fa-signature" aria-hidden="true"></i>
+                        <span>Bubuhi Tanda Tangan</span>
+                    </a>
+                </div>
             <?php elseif ($currentRole === 'admin_jurusan' && ($statusUpper === 'MENUNGGU TTD' || $statusUpper === 'DIPROSES')): ?>
-            <div>
-                <form action="/pemantauan/ingatkan" method="POST" class="d-inline m-0">
-                    <?= \App\Helpers\Csrf::field() ?>
-                    <input type="hidden" name="doc_id" value="<?= e($doc['id']) ?>">
-                    <input type="hidden" name="doc_title" value="<?= e($doc['title']) ?>">
-                    <input type="hidden" name="signer_name" value="Pejabat / Dosen Penanggung Jawab">
-                    <button type="submit" class="btn btn-warning-soft px-3 py-2 d-inline-flex align-items-center gap-2" title="Kirim pengingat agar berkas segera disahkan">
-                        <i class="fa-solid fa-bell"></i>
-                        <span>Ingatkan Dosen Penanggung Jawab</span>
-                    </button>
-                </form>
-            </div>
+                <div>
+                    <form action="/pemantauan/ingatkan" method="POST" class="d-inline m-0">
+                        <?= \App\Helpers\Csrf::field() ?>
+                        <input type="hidden" name="doc_id" value="<?= e($doc['id']) ?>">
+                        <input type="hidden" name="doc_title" value="<?= e($doc['title']) ?>">
+                        <input type="hidden" name="signer_name" value="<?= e($doc['signer'] ?? 'Dosen Penanggung Jawab') ?>">
+                        <button type="submit" class="btn btn-warning-soft px-3 py-2 d-inline-flex align-items-center gap-2" title="Kirim pengingat agar berkas segera disahkan">
+                            <i class="fa-solid fa-bell" aria-hidden="true"></i>
+                            <span>Ingatkan Dosen Penanggung Jawab</span>
+                        </button>
+                    </form>
+                </div>
+            <?php elseif ($isFinished && $canDownload): ?>
+                <div>
+                    <a href="/dokumen/unduh?id=<?= e(rawurlencode($doc['id'])) ?>" class="btn btn-action-topright">
+                        <i class="fa-solid fa-download" aria-hidden="true"></i>
+                        <span>Unduh Dokumen Final</span>
+                    </a>
+                </div>
             <?php endif; ?>
         </div>
     </div>
-
-    <?php partial('alert'); ?>
 
     <!-- Metrik status dokumen -->
     <div class="tracking-metrics-strip mb-4">
@@ -75,42 +127,60 @@ $backText = 'Semua Dokumen';
         </div>
     </div>
 
-    <!-- Status timeline berjenjang -->
+    <!-- Status timeline berjenjang (dinamis untuk 3, 4, atau N tahap) -->
     <div class="tracking-timeline-card mb-4">
         <div class="timeline-header mb-4">
             <h2 class="card-title-main mb-1">Status timeline</h2>
             <p class="card-subtitle-main mb-0">Alur pengesahan berjenjang tanda tangan digital civitas akademika Jurusan TIK PNJ.</p>
         </div>
 
-        <div class="timeline-stepper-wrapper">
-            <div class="timeline-capsule-track">
-                <div class="timeline-capsule-fill" style="width: 78%;"></div>
+        <div class="timeline-stepper-wrapper" style="--step-count: <?= (int) $stepCount ?>;">
+            <div class="timeline-capsule-track d-none d-md-flex" aria-hidden="true">
+                <div class="timeline-capsule-fill" style="width: <?= e($fillWidthStyle) ?>;"></div>
 
-                <div class="timeline-markers-row">
-                    <?php foreach ($doc['steps'] as $step): 
-                        $isCompleted = ($step['status'] === 'completed');
-                        $isActive = ($step['status'] === 'active');
+                <div class="timeline-markers-grid">
+                    <?php foreach ($steps as $step):
+                        $stepState = $step['status'] ?? 'pending';
                     ?>
-                        <div class="timeline-marker <?= $step['status'] ?>">
-                            <div class="marker-circle">
-                                <?php if ($isCompleted): ?>
-                                    <i class="fa-solid fa-check"></i>
-                                <?php elseif ($isActive): ?>
-                                    <i class="fa-solid fa-hourglass-half"></i>
-                                <?php else: ?>
-                                    <span class="marker-dot"></span>
-                                <?php endif; ?>
+                        <div class="timeline-marker-slot">
+                            <div class="timeline-marker <?= e($stepState) ?>">
+                                <div class="marker-circle">
+                                    <?php if ($stepState === 'completed'): ?>
+                                        <i class="fa-solid fa-check"></i>
+                                    <?php elseif ($stepState === 'active'): ?>
+                                        <i class="fa-solid fa-hourglass-half"></i>
+                                    <?php elseif ($stepState === 'revision'): ?>
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                    <?php else: ?>
+                                        <span class="marker-dot"></span>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                         </div>
                     <?php endforeach; ?>
                 </div>
             </div>
 
-            <div class="timeline-labels-row mt-3">
-                <?php foreach ($doc['steps'] as $step): ?>
+            <div class="timeline-labels-grid mt-md-3">
+                <?php foreach ($steps as $step):
+                    $stepState = $step['status'] ?? 'pending';
+                ?>
                     <div class="timeline-label-col">
-                        <h4 class="step-title mb-1"><?= e($step['name']) ?></h4>
-                        <p class="step-detail mb-0"><?= e($step['note']) ?> | <?= e($step['actor']) ?></p>
+                        <div class="timeline-mobile-indicator d-md-none <?= e($stepState) ?>" aria-hidden="true">
+                            <?php if ($stepState === 'completed'): ?>
+                                <i class="fa-solid fa-check"></i>
+                            <?php elseif ($stepState === 'active'): ?>
+                                <i class="fa-solid fa-hourglass-half"></i>
+                            <?php elseif ($stepState === 'revision'): ?>
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            <?php else: ?>
+                                <span class="marker-dot"></span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="timeline-label-text">
+                            <h3 class="step-title mb-1"><?= e($step['name']) ?></h3>
+                            <p class="step-detail mb-0"><?= e($step['note']) ?> | <?= e($step['actor']) ?></p>
+                        </div>
                     </div>
                 <?php endforeach; ?>
             </div>
@@ -126,62 +196,86 @@ $backText = 'Semua Dokumen';
                 </div>
 
                 <div class="panel-card-body p-4">
-                    <div class="review-vertical-timeline">
-                        <?php foreach ($doc['revisions'] as $idx => $rev): ?>
-                            <div class="review-timeline-item">
-                                <div class="review-timeline-line"></div>
-                                <div class="review-index-badge badge-color-<?= $idx + 1 ?>">
-                                    <?= $idx + 1 ?>
-                                </div>
-
-                                <div class="review-content-box">
-                                    <div class="review-box-header d-flex flex-wrap align-items-center gap-2 mb-2">
-                                        <span class="rev-id-pill font-mono"><?= e($rev['rev_code']) ?></span>
-                                        <span class="status-badge <?= $rev['badge_class'] ?>">
-                                            <?= e($rev['badge_label']) ?>
-                                        </span>
-                                        <span class="review-actor-text"><?= e($rev['reviewer']) ?> <?= e($rev['action']) ?></span>
+                    <?php if (empty($doc['revisions'])): ?>
+                        <div class="text-center py-4 text-muted">
+                            <i class="fa-regular fa-comment-dots fs-3 d-block mb-2 text-faint" aria-hidden="true"></i>
+                            <p class="mb-0 small">Belum ada catatan review atau riwayat revisi untuk dokumen ini.</p>
+                        </div>
+                    <?php else: ?>
+                        <div class="review-vertical-timeline">
+                            <?php foreach ($doc['revisions'] as $idx => $rev):
+                                $badgeClassVariant = ($idx % 2 === 0) ? 'badge-color-1' : 'badge-color-2';
+                            ?>
+                                <div class="review-timeline-item">
+                                    <div class="review-timeline-line"></div>
+                                    <div class="review-index-badge <?= e($badgeClassVariant) ?>">
+                                        <?= (int) ($idx + 1) ?>
                                     </div>
 
-                                    <h4 class="review-topic-heading mb-1"><?= e($rev['title']) ?></h4>
-                                    <p class="review-topic-body mb-0"><?= e($rev['comment']) ?></p>
+                                    <div class="review-content-box">
+                                        <div class="review-box-header d-flex flex-wrap align-items-center gap-2 mb-2">
+                                            <span class="rev-id-pill font-mono"><?= e($rev['rev_code']) ?></span>
+                                            <?php partial('status-badge', ['status' => $rev['badge_label']]); ?>
+                                            <span class="review-actor-text"><?= e($rev['reviewer']) ?> <?= e($rev['action']) ?></span>
+                                        </div>
+
+                                        <h4 class="review-topic-heading mb-1"><?= e($rev['title']) ?></h4>
+                                        <p class="review-topic-body mb-0"><?= e($rev['comment']) ?></p>
+                                    </div>
                                 </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
 
-        <div class="col-12 col-lg-5">
+        <div class="col-12 col-lg-5" id="berkas-dokumen">
             <div class="tracking-panel-card">
                 <div class="panel-card-header">
                     <h3 class="panel-card-title mb-0">Dokumen</h3>
                 </div>
 
                 <div class="panel-card-body p-0">
-                    <div class="document-files-list">
-                        <?php foreach ($doc['files'] as $file): ?>
-                            <div class="document-file-item d-flex align-items-center justify-content-between p-3 border-bottom">
-                                <div class="d-flex align-items-center gap-3">
-                                    <div class="doc-icon-box" aria-hidden="true">
-                                        <i class="fa-regular fa-file-lines"></i>
+                    <?php if (empty($doc['files'])): ?>
+                        <div class="text-center py-4 text-muted">
+                            <p class="mb-0 small">Belum ada berkas versi terlampir.</p>
+                        </div>
+                    <?php else: ?>
+                        <div class="document-files-list">
+                            <?php foreach ($doc['files'] as $file):
+                                $downloadUrl = '/dokumen/unduh?' . http_build_query([
+                                    'id'   => $doc['id'],
+                                    'file' => $file['name'],
+                                ]);
+                            ?>
+                                <div class="document-file-item d-flex align-items-center justify-content-between p-3 border-bottom">
+                                    <div class="d-flex align-items-center gap-3 min-w-0">
+                                        <div class="doc-icon-box" aria-hidden="true">
+                                            <i class="fa-regular fa-file-lines"></i>
+                                        </div>
+                                        <div class="doc-file-info min-w-0">
+                                            <h4 class="doc-file-name mb-1 text-truncate" title="<?= e($file['name']) ?>">
+                                                <?= e($file['name']) ?>
+                                            </h4>
+                                            <p class="doc-file-meta mb-0 font-mono">
+                                                <?= e($file['version']) ?> | <?= e($file['size']) ?> | <?= e($file['date']) ?>
+                                            </p>
+                                        </div>
                                     </div>
-                                    <div class="doc-file-info">
-                                        <h5 class="doc-file-name mb-1" title="<?= e($file['name']) ?>">
-                                             <?= e($file['name']) ?>
-                                        </h5>
-                                        <p class="doc-file-meta mb-0 font-mono">
-                                            <?= e($file['version']) ?> | <?= e($file['size']) ?> | <?= e($file['date']) ?>
-                                        </p>
-                                    </div>
+                                    <?php if ($canDownload): ?>
+                                        <a href="<?= e($downloadUrl) ?>" class="btn-doc-download" title="Unduh <?= e($file['name']) ?>" aria-label="Unduh <?= e($file['name']) ?>">
+                                            <i class="fa-solid fa-download" aria-hidden="true"></i>
+                                        </a>
+                                    <?php else: ?>
+                                        <span class="btn-doc-download text-muted" title="Admin Jurusan hanya dapat melihat metadata dokumen" aria-label="Unduhan dinonaktifkan untuk Admin Jurusan">
+                                            <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                                        </span>
+                                    <?php endif; ?>
                                 </div>
-                                <a href="<?= e($file['download']) ?>" class="btn-doc-download" title="Unduh Berkas" aria-label="Unduh Berkas">
-                                    <i class="fa-solid fa-arrow-down-to-line"></i>
-                                </a>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
