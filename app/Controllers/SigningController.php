@@ -24,16 +24,25 @@ class SigningController extends Controller
         $userName = $user['name'] ?? 'Pengguna';
         $userRole = $user['role'] ?? 'mahasiswa';
 
-        if ($userRole === 'admin_jurusan') {
-            $pendingDocuments = Document::adminPendingQueue();
+        if (Document::isAdminRole($userRole)) {
+            $prodiScope = Document::resolveAdminProdiScope($user);
+            $monitoring = Document::adminMonitoringDocuments($_GET, $prodiScope);
 
             $this->render('signing/index', [
                 'pageTitle'        => 'Pemantauan Berkas Antrean - Tandaku',
                 'activeMenu'       => 'pemantauan',
+                'searchAction'     => '/pemantauan',
                 'userName'         => $userName,
                 'userRole'         => $userRole,
                 'isAdmin'          => true,
-                'pendingDocuments' => $pendingDocuments,
+                'pendingDocuments' => $monitoring['items'],
+                'pendingCount'     => $monitoring['pending_count'],
+                'categories'       => $monitoring['categories'],
+                'filters'          => $monitoring['filters'],
+                'hasFilters'       => $monitoring['has_filters'],
+                'pagination'       => $monitoring['pagination'],
+                'extraStyles'      => ['/assets/css/admin-monitoring.css'],
+                'extraScripts'     => ['/assets/js/admin-monitoring.js'],
             ], 'main');
             return;
         }
@@ -83,6 +92,9 @@ class SigningController extends Controller
             'pagination'   => $result['pagination'],
             'bulkMode'     => $bulkMode,
             'selectedIds'  => $selectedIds,
+            'pinLock'      => User::getPinLockStatus($user),
+            'extraStyles'  => ['/assets/css/dosen-signing.css'],
+            'extraScripts' => ['/assets/js/dosen-signing.js'],
         ], 'main');
     }
 
@@ -155,11 +167,16 @@ class SigningController extends Controller
 
         $existingStamps = [];
         foreach (Document::signatureStampsForDocument((int) ($doc['db_id'] ?? 0)) as $st) {
+            $stInfo = @getimagesizefromstring($st['image']);
+            $stAspect = (is_array($stInfo) && (int) ($stInfo[0] ?? 0) > 0 && (int) ($stInfo[1] ?? 0) > 0)
+                ? round(((int) $stInfo[1]) / ((int) $stInfo[0]), 6)
+                : 0.50;
             $existingStamps[] = [
                 'page'     => (int) $st['page'],
                 'x'        => (float) $st['x'],
                 'y'        => (float) $st['y'],
                 'w'        => (float) $st['w'],
+                'aspect'   => $stAspect,
                 'data_uri' => 'data:image/png;base64,' . base64_encode($st['image']),
             ];
         }
@@ -175,12 +192,15 @@ class SigningController extends Controller
             'doc'                => $doc,
             'totalPages'         => $totalPages,
             'pinState'           => $pinState,
+            'pinLock'            => User::getPinLockStatus($user),
             'oldRejectForm'      => $oldRejectForm,
             'pdfPreviewUrl'      => '/pengesahan/preview?id=' . rawurlencode($doc['id']),
             'activeSignatureSrc' => $activeSignatureSrc,
             'hasActiveSignature' => $hasActiveSignature,
             'existingStamps'     => $existingStamps,
             'anchorContext'      => $anchorContext,
+            'extraStyles'        => ['/assets/css/dosen-signing.css'],
+            'extraScripts'       => ['/assets/js/dosen-signing.js'],
         ], 'main');
     }
 
@@ -351,6 +371,7 @@ class SigningController extends Controller
                 "Tahap Anda pada dokumen '{$doc['title']}' ({$doc['id']}) berhasil disahkan dan diteruskan ke penandatangan berikutnya."
             );
         }
+        $this->notifyOwnerOnSigning($doc, $user, $isFinalStep);
         $this->redirect('/pengesahan');
     }
 
@@ -462,12 +483,14 @@ class SigningController extends Controller
             return;
         }
 
+        $bulkNaturalW = $this->computeNaturalSignatureWidth($sigPngBin);
+
         $defaultPlacement = [
             'image' => $sigDataUri,
             'page'  => 1,
             'x'     => 0.62,
             'y'     => 0.74,
-            'w'     => 0.24,
+            'w'     => $bulkNaturalW,
         ];
 
         $finalizedBatch = [];
@@ -511,6 +534,10 @@ class SigningController extends Controller
         }
 
         $countSigned = count($finalizedBatch);
+        foreach ($finalizedBatch as $batchEntry) {
+            $isFin = !empty($batchEntry['crypto']);
+            $this->notifyOwnerOnSigning($batchEntry['doc'], $user, $isFin);
+        }
         $bulkMsg = $finalizedCount > 0
             ? "{$countSigned} dokumen berhasil disahkan secara massal (Bulk Sign), termasuk {$finalizedCount} dokumen yang difinalisasi dengan enkripsi AES-256-GCM."
             : "{$countSigned} dokumen berhasil disahkan secara massal (Bulk Sign) dan diteruskan ke penandatangan tahap berikutnya.";
@@ -604,6 +631,8 @@ class SigningController extends Controller
             'revision_comment' => $revisionComment,
         ]);
 
+        $this->notifyOwnerOnReject($doc, $user, $revisionTitle);
+
         Session::setFlash(
             'success',
             "Catatan revisi untuk dokumen '{$doc['title']}' ({$doc['id']}) berhasil dikirimkan kepada mahasiswa pengaju."
@@ -611,7 +640,7 @@ class SigningController extends Controller
         $this->redirect('/pengesahan');
     }
 
-    // Kirim notifikasi pengingat ke dosen penanggung jawab tahap aktif (Admin Jurusan)
+    // Kirim notifikasi pengingat ke dosen penanggung jawab tahap aktif (Super Admin & Admin Prodi)
     public function sendReminder(): void
     {
         Auth::requireAuth();
@@ -619,8 +648,8 @@ class SigningController extends Controller
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
 
-        if ($userRole !== 'admin_jurusan') {
-            Session::setFlash('danger', 'Hanya Admin Jurusan yang memiliki wewenang mengirimkan notifikasi pengingat.');
+        if (!Document::isAdminRole($userRole)) {
+            Session::setFlash('danger', 'Hanya Admin yang memiliki wewenang mengirimkan notifikasi pengingat.');
             $this->redirect('/dashboard');
             return;
         }
@@ -632,9 +661,50 @@ class SigningController extends Controller
             return;
         }
 
-        $docId = $this->scalarInput($_POST, 'doc_id') ?: 'Dokumen';
+        $docId = $this->scalarInput($_POST, 'doc_id');
+        if ($docId === '' || Document::findForUser($docId, $user) === null) {
+            Session::setFlash('danger', 'Akses ditolak: dokumen tidak ditemukan atau berada di luar cakupan program studi Anda.');
+            $this->redirect('/pemantauan');
+            return;
+        }
+
         $signerName = $this->scalarInput($_POST, 'signer_name') ?: 'Dosen Penanggung Jawab';
         $docTitle = $this->scalarInput($_POST, 'doc_title');
+
+        Document::recordAdminReminderAudit($user, $docId, $signerName);
+
+        if (class_exists('\\App\\Models\\Notification') && class_exists('\\App\\Core\\Database')) {
+            try {
+                $pdo = \App\Core\Database::getConnection();
+                if ($pdo) {
+                    $stmt = $pdo->prepare(
+                        "SELECT d.id AS document_id, d.title, ss.assigned_user_id, ss.stage_name
+                         FROM documents d
+                         JOIN signing_steps ss ON ss.document_id = d.id
+                         WHERE d.doc_code = :code AND ss.status = 'active'
+                         ORDER BY ss.step_order ASC
+                         LIMIT 1"
+                    );
+                    $stmt->execute([':code' => $docId]);
+                    $stepRow = $stmt->fetch(\PDO::FETCH_ASSOC);
+                    if ($stepRow && (int) ($stepRow['assigned_user_id'] ?? 0) > 0) {
+                        $resolvedTitle = $docTitle !== '' ? $docTitle : (string) ($stepRow['title'] ?? $docId);
+                        $stageName = (string) ($stepRow['stage_name'] ?? 'Tahap Aktif');
+                        \App\Models\Notification::create(
+                            (int) $stepRow['assigned_user_id'],
+                            "Pengingat TTD SLA: {$docId}",
+                            "Admin Jurusan TIK mengirimkan pengingat pengesahan untuk berkas '{$resolvedTitle}' ({$docId}) pada tahap {$stageName}.",
+                            'warning',
+                            (int) $stepRow['document_id'],
+                            null,
+                            '/pengesahan/detail?id=' . rawurlencode($docId)
+                        );
+                    }
+                }
+            } catch (\Throwable) {
+                // Notification delivery failure must not interrupt reminder audit logging
+            }
+        }
 
         Session::setFlash('success', "Pengingat berhasil dikirimkan ke {$signerName} untuk segera menindaklanjuti berkas {$docId} ('{$docTitle}').");
 
@@ -786,6 +856,18 @@ class SigningController extends Controller
     }
 
     /**
+     * Hitung lebar proporsional alami tanda tangan (pecahan 0..1 dari lebar halaman A4) berdasarkan rasio aspek citra PNG.
+     */
+    private function computeNaturalSignatureWidth(?string $sigPngBin): float
+    {
+        $sigInfo = $sigPngBin !== null ? @getimagesizefromstring($sigPngBin) : false;
+        $aspect = (is_array($sigInfo) && (int) ($sigInfo[0] ?? 0) > 0 && (int) ($sigInfo[1] ?? 0) > 0)
+            ? (((int) $sigInfo[1]) / ((int) $sigInfo[0]))
+            : 0.50;
+        return max(0.06, min(0.24, round(0.050 / ((595.0 / 842.0) * max(0.15, $aspect)), 6)));
+    }
+
+    /**
      * Validasi dan clamp koordinat posisi bebas tanda tangan (dalam pecahan 0..1 dari halaman yang tampil).
      *
      * @return array{image: string, page: int, x: float, y: float, w: float}
@@ -795,12 +877,13 @@ class SigningController extends Controller
         $page = (int) ($this->scalarInput($post, 'sig_page') ?: 1);
         $page = max(1, min(max(1, $totalPages), $page));
 
+        $defaultW = $this->computeNaturalSignatureWidth(Document::decodePngDataUri($sigDataUri));
         $rawW = $this->scalarInput($post, 'sig_w');
-        $w = is_numeric($rawW) ? (float) $rawW : 0.24;
+        $w = is_numeric($rawW) ? (float) $rawW : $defaultW;
         if (!is_finite($w)) {
-            $w = 0.24;
+            $w = $defaultW;
         }
-        $w = max(0.08, min(0.65, $w));
+        $w = max(0.06, min(0.65, $w));
 
         $rawX = $this->scalarInput($post, 'sig_x');
         $x = is_numeric($rawX) ? (float) $rawX : 0.60;
@@ -823,5 +906,107 @@ class SigningController extends Controller
             'y'     => round($y, 6),
             'w'     => round($w, 6),
         ];
+    }
+
+    private function notifyOwnerOnSigning(array $doc, array $signer, bool $isFinalStep): void
+    {
+        if (!class_exists('\App\Models\Notification') || !method_exists('\App\Models\Notification', 'create')) {
+            return;
+        }
+
+        try {
+            $db = \App\Core\Database::getConnection();
+            $docDbId = (int) ($doc['db_id'] ?? 0);
+            $docCode = (string) ($doc['id'] ?? '');
+            $docTitle = (string) ($doc['title'] ?? 'Dokumen');
+            $signerName = (string) ($signer['name'] ?? 'Penandatangan');
+            if (!$db || $docDbId <= 0) {
+                return;
+            }
+
+            $ownerStmt = $db->prepare("SELECT owner_user_id FROM documents WHERE id = :id LIMIT 1");
+            $ownerStmt->execute([':id' => $docDbId]);
+            $ownerUid = (int) $ownerStmt->fetchColumn();
+            if ($ownerUid > 0) {
+                $title = $isFinalStep ? 'Dokumen Selesai Disahkan' : 'Tahap Tanda Tangan Disetujui';
+                $msg = $isFinalStep
+                    ? "Dokumen '{$docTitle}' ({$docCode}) telah selesai disahkan dan difinalisasi secara kriptografis oleh {$signerName}."
+                    : "{$signerName} telah menandatangani dokumen '{$docTitle}' ({$docCode}) dan meneruskan ke tahap berikutnya.";
+                \App\Models\Notification::create(
+                    $ownerUid,
+                    $title,
+                    $msg,
+                    $isFinalStep ? 'success' : 'signing',
+                    $docDbId,
+                    null,
+                    '/pelacakan/detail?id=' . rawurlencode($docCode)
+                );
+            }
+
+            if (!$isFinalStep) {
+                $nextStmt = $db->prepare("
+                    SELECT assigned_user_id
+                    FROM signing_steps
+                    WHERE document_id = :doc_id AND status = 'active'
+                    ORDER BY step_order ASC
+                    LIMIT 1
+                ");
+                $nextStmt->execute([':doc_id' => $docDbId]);
+                $nextSignerUid = (int) $nextStmt->fetchColumn();
+                if ($nextSignerUid > 0 && $nextSignerUid !== (int) ($signer['id'] ?? 0)) {
+                    \App\Models\Notification::create(
+                        $nextSignerUid,
+                        'Giliran Pengesahan Dokumen',
+                        "Dokumen '{$docTitle}' ({$docCode}) telah masuk ke giliran tahap tanda tangan Anda.",
+                        'signing',
+                        $docDbId,
+                        null,
+                        '/pengesahan/detail?id=' . rawurlencode($docCode)
+                    );
+                }
+            }
+        } catch (Throwable) {
+            // Abaikan error notifikasi agar transaksi tanda tangan tetap aman
+        }
+    }
+
+    private function notifyOwnerOnReject(array $doc, array $reviewer, string $revisionTitle): void
+    {
+        if (!class_exists('\App\Models\Notification') || !method_exists('\App\Models\Notification', 'create')) {
+            return;
+        }
+
+        try {
+            $db = \App\Core\Database::getConnection();
+            $docDbId = (int) ($doc['db_id'] ?? 0);
+            $docCode = (string) ($doc['id'] ?? '');
+            $docTitle = (string) ($doc['title'] ?? 'Dokumen');
+            $reviewerName = (string) ($reviewer['name'] ?? 'Peninjau');
+            if (!$db || $docDbId <= 0) {
+                return;
+            }
+
+            $ownerStmt = $db->prepare("SELECT owner_user_id FROM documents WHERE id = :id LIMIT 1");
+            $ownerStmt->execute([':id' => $docDbId]);
+            $ownerUid = (int) $ownerStmt->fetchColumn();
+
+            $revStmt = $db->prepare("SELECT rev_code FROM revision_notes WHERE document_id = :doc_id ORDER BY id DESC LIMIT 1");
+            $revStmt->execute([':doc_id' => $docDbId]);
+            $revCode = (string) ($revStmt->fetchColumn() ?: '');
+
+            if ($ownerUid > 0) {
+                \App\Models\Notification::create(
+                    $ownerUid,
+                    'Dokumen Perlu Revisi',
+                    "{$reviewerName} meminta perbaikan pada dokumen '{$docTitle}' ({$docCode}): {$revisionTitle}.",
+                    'revision',
+                    $docDbId,
+                    $revCode !== '' ? $revCode : null,
+                    $revCode !== '' ? ('/revisi?rev=' . rawurlencode($revCode)) : ('/revisi?id=' . rawurlencode($docCode))
+                );
+            }
+        } catch (Throwable) {
+            // Abaikan error notifikasi agar permintaan revisi tetap aman
+        }
     }
 }

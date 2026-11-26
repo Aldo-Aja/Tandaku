@@ -12,6 +12,20 @@ use App\Models\Document;
 
 class DocumentController extends Controller
 {
+    private const ALLOWED_SUBMISSION_CATEGORIES = [
+        'Administrasi Akademik',
+        'Kerjasama & Magang',
+        'Akademik / Tugas Akhir',
+        'Kegiatan & Lomba',
+        'Kemahasiswaan',
+        'Penelitian',
+    ];
+
+    private const ALLOWED_FLOW_MODES = [
+        'berjenjang' => 'Berjenjang (Sekuensial)',
+        'paralel'    => 'Paralel',
+    ];
+
     // Halaman arsip dan daftar dokumen
     public function index(): void
     {
@@ -21,15 +35,35 @@ class DocumentController extends Controller
         $userName = $user['name'] ?? 'Pengguna';
         $userRole = $user['role'] ?? 'mahasiswa';
 
+        if (Document::isAdminRole($userRole)) {
+            $prodiScope = Document::resolveAdminProdiScope($user);
+            $incoming = Document::adminIncomingDocuments($_GET, $prodiScope);
+
+            $this->render('document/admin_incoming', [
+                'pageTitle'          => 'Persetujuan Dokumen Masuk - Tandaku',
+                'activeMenu'         => 'dokumen',
+                'searchAction'       => '/dokumen',
+                'userName'           => $userName,
+                'userRole'           => $userRole,
+                'documents'          => $incoming['items'],
+                'pendingAcceptCount' => $incoming['pending_accept_count'],
+                'categories'         => $incoming['categories'],
+                'filters'            => $incoming['filters'],
+                'hasFilters'         => $incoming['has_filters'],
+                'pagination'         => $incoming['pagination'],
+                'extraStyles'        => ['/assets/css/admin-monitoring.css'],
+                'extraScripts'       => ['/assets/js/admin-monitoring.js'],
+            ], 'main');
+            return;
+        }
+
         $allDocuments = ($userRole === 'dosen')
             ? Document::ownDocumentsForUser($user)
             : Document::allForUser($user);
         $result = Document::filterAndPaginate($allDocuments, $_GET);
 
-        $pageTitle = ($userRole === 'admin_jurusan') ? 'Dokumen Jurusan - Tandaku' : 'Dokumen Saya - Tandaku';
-
         $this->render('document/index', [
-            'pageTitle'   => $pageTitle,
+            'pageTitle'   => 'Dokumen Saya - Tandaku',
             'activeMenu'  => 'dokumen',
             'userName'    => $userName,
             'userRole'    => $userRole,
@@ -39,6 +73,89 @@ class DocumentController extends Controller
             'hasFilters'  => $result['has_filters'],
             'pagination'  => $result['pagination'],
         ], 'main');
+    }
+
+    // Proses verifikasi penerimaan berkas masuk oleh Admin Jurusan (POST /dokumen/terima)
+    public function acceptIncoming(): void
+    {
+        Auth::requireAuth();
+
+        $user = Auth::user();
+        $userRole = $user['role'] ?? 'mahasiswa';
+
+        if (!Document::isAdminRole($userRole)) {
+            Session::setFlash('danger', 'Akses ditolak: hanya Admin yang memiliki wewenang menerima berkas masuk.');
+            $this->redirect('/dokumen');
+            return;
+        }
+
+        $csrfToken = $this->scalarInput($_POST, '_csrf_token');
+        if (!Csrf::validate($csrfToken)) {
+            Session::setFlash('danger', 'Sesi formulir kedaluwarsa. Silakan ulangi kembali.');
+            $this->redirect('/dokumen');
+            return;
+        }
+
+        $docId = $this->scalarInput($_POST, 'doc_id');
+        if ($docId === '') {
+            Session::setFlash('danger', 'Identitas dokumen pengajuan tidak valid.');
+            $this->redirect('/dokumen');
+            return;
+        }
+
+        try {
+            $result = Document::acceptIncomingByAdmin($user, $docId);
+            if (!empty($result['already_verified'])) {
+                Session::setFlash('info', "Dokumen '{$result['title']}' ({$result['doc_code']}) sudah diterima sebelumnya.");
+            } else {
+                Session::setFlash('success', "Dokumen '{$result['title']}' ({$result['doc_code']}) berhasil diterima dan dicatat ke log audit.");
+                if (class_exists('\\App\\Models\\Notification') && class_exists('\\App\\Core\\Database')) {
+                    try {
+                        $pdo = \App\Core\Database::getConnection();
+                        if ($pdo) {
+                            $stmt = $pdo->prepare('SELECT id, owner_user_id, title FROM documents WHERE doc_code = :code LIMIT 1');
+                            $stmt->execute([':code' => (string) ($result['doc_code'] ?? $docId)]);
+                            $docRow = $stmt->fetch(\PDO::FETCH_ASSOC);
+                            if ($docRow && (int) ($docRow['owner_user_id'] ?? 0) > 0) {
+                                $docCode = (string) ($result['doc_code'] ?? $docId);
+                                $docTitle = (string) ($docRow['title'] ?? $result['title'] ?? $docCode);
+                                \App\Models\Notification::create(
+                                    (int) $docRow['owner_user_id'],
+                                    'Berkas Masuk Diterima Admin',
+                                    "Berkas '{$docTitle}' ({$docCode}) telah diterima oleh Admin Jurusan TIK dan siap diproses penandatanganan berjenjang.",
+                                    'success',
+                                    (int) $docRow['id'],
+                                    null,
+                                    '/pelacakan/detail?id=' . rawurlencode($docCode)
+                                );
+                            }
+                        }
+                    } catch (\Throwable) {
+                        // Notification delivery failure must not fail incoming acceptance
+                    }
+                }
+            }
+        } catch (\RuntimeException $e) {
+            Session::setFlash('danger', $e->getMessage());
+        } catch (\Throwable) {
+            Session::setFlash('danger', 'Terjadi kesalahan saat menerima dokumen masuk. Silakan coba kembali.');
+        }
+
+        $redirectUrl = '/dokumen';
+        $referer = trim((string) ($_SERVER['HTTP_REFERER'] ?? ''));
+        if ($referer !== '') {
+            $parsed = parse_url($referer);
+            $currentHost = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+            $refHost = strtolower((string) ($parsed['host'] ?? ''));
+            $refPort = isset($parsed['port']) ? ':' . $parsed['port'] : '';
+            $isSameOrigin = ($refHost === '') || (($refHost . $refPort) === $currentHost) || ($refHost === $currentHost);
+            $refPath = (string) ($parsed['path'] ?? '');
+            if ($isSameOrigin && $refPath === '/dokumen' && !str_starts_with($refPath, '//')) {
+                $redirectUrl = $refPath . (!empty($parsed['query']) ? ('?' . $parsed['query']) : '');
+            }
+        }
+
+        $this->redirect($redirectUrl);
     }
 
     // Halaman ajukan tanda tangan (katalog template dokumen)
@@ -74,6 +191,8 @@ class DocumentController extends Controller
             'hasFilters'        => $filtered['has_filters'],
             'studentData'       => $studentData,
             'csrfToken'         => Csrf::getToken(),
+            'extraStyles'       => ['/assets/css/mahasiswa-submission-revision.css'],
+            'extraScripts'      => ['/assets/js/mahasiswa-submission-revision.js'],
         ], 'main');
     }
 
@@ -186,6 +305,8 @@ class DocumentController extends Controller
         ]);
         $docId = $doc['id'];
 
+        $this->notifyOnSubmission($user, $doc);
+
         Session::setFlash('success', "Dokumen '{$matchedTemplate['title']}' ({$docId}) berhasil diajukan otomatis atas nama {$userName} dan langsung diteruskan ke antrean tanda tangan.");
         $this->redirect('/dokumen');
     }
@@ -213,10 +334,18 @@ class DocumentController extends Controller
         Session::remove('_old_minta_form');
 
         $oldTitle = $this->scalarInput($_GET, 'title');
+        $oldCategory = 'Administrasi Akademik';
+        $oldFlowMode = 'berjenjang';
         $oldSigners = [];
         if (is_array($oldForm)) {
             if (isset($oldForm['title']) && is_string($oldForm['title'])) {
                 $oldTitle = trim($oldForm['title']);
+            }
+            if (isset($oldForm['category']) && is_string($oldForm['category']) && in_array($oldForm['category'], self::ALLOWED_SUBMISSION_CATEGORIES, true)) {
+                $oldCategory = $oldForm['category'];
+            }
+            if (isset($oldForm['flow_mode']) && is_string($oldForm['flow_mode']) && array_key_exists($oldForm['flow_mode'], self::ALLOWED_FLOW_MODES)) {
+                $oldFlowMode = $oldForm['flow_mode'];
             }
             if (isset($oldForm['signers']) && is_array($oldForm['signers'])) {
                 $allowedIds = array_column($signers, 'id');
@@ -238,12 +367,18 @@ class DocumentController extends Controller
             'userName'       => $userName,
             'userRole'       => $userRole,
             'signers'        => $signers,
+            'categories'     => self::ALLOWED_SUBMISSION_CATEGORIES,
+            'flowModes'      => self::ALLOWED_FLOW_MODES,
             'oldTitle'       => $oldTitle,
+            'oldCategory'    => $oldCategory,
+            'oldFlowMode'    => $oldFlowMode,
             'oldSigners'     => array_slice($oldSigners, 0, 4),
             'maxSigners'     => min(4, count($signers)),
             'maxUploadBytes' => $maxUploadBytes,
             'maxUploadLabel' => $maxUploadLabel,
             'csrfToken'      => Csrf::getToken(),
+            'extraStyles'    => ['/assets/css/mahasiswa-submission-revision.css'],
+            'extraScripts'   => ['/assets/js/mahasiswa-submission-revision.js'],
         ], 'main');
     }
 
@@ -279,6 +414,15 @@ class DocumentController extends Controller
         }
 
         $title = $this->scalarInput($_POST, 'title');
+        $rawCategory = $this->scalarInput($_POST, 'category');
+        $category = in_array($rawCategory, self::ALLOWED_SUBMISSION_CATEGORIES, true)
+            ? $rawCategory
+            : 'Administrasi Akademik';
+        $rawFlowMode = $this->scalarInput($_POST, 'flow_mode');
+        $flowMode = array_key_exists($rawFlowMode, self::ALLOWED_FLOW_MODES)
+            ? $rawFlowMode
+            : 'berjenjang';
+
         $allowedSigners = $this->signerCatalogForUser($user);
         $allowedSignerIds = array_column($allowedSigners, 'id');
         $selfSignerIds = $this->selfSignerIdsForUser($user);
@@ -336,10 +480,12 @@ class DocumentController extends Controller
             }
         }
 
-        $saveOldInput = static function () use ($title, $preservedSigners): void {
+        $saveOldInput = static function () use ($title, $category, $flowMode, $preservedSigners): void {
             Session::set('_old_minta_form', [
-                'title'   => $title,
-                'signers' => array_slice($preservedSigners, 0, 4),
+                'title'     => $title,
+                'category'  => $category,
+                'flow_mode' => $flowMode,
+                'signers'   => array_slice($preservedSigners, 0, 4),
             ]);
         };
 
@@ -486,13 +632,15 @@ class DocumentController extends Controller
 
         $doc = Document::recordSubmission($user, [
             'title'       => $title,
-            'category'    => 'Administrasi Akademik',
+            'category'    => $category,
             'signers'     => $signers,
             'size'        => $sizeLabel,
             'file_name'   => $uploadedName,
             'stored_file' => $storedName,
         ]);
         $docId = $doc['id'];
+
+        $this->notifyOnSubmission($user, $doc);
 
         Session::setFlash('success', "Dokumen '{$title}' ({$docId}) berhasil diajukan dan masuk ke antrean verifikasi.");
         $this->redirect('/dokumen');
@@ -576,6 +724,53 @@ class DocumentController extends Controller
         return $list;
     }
 
+    // Pratinjau berkas PDF inline setelah otorisasi pemilik / penandatangan terverifikasi (GET /dokumen/pratinjau?id=...)
+    public function preview(): void
+    {
+        Auth::requireAuth();
+
+        $user = Auth::user();
+        $userRole = $user['role'] ?? 'mahasiswa';
+
+        // Admin (Super Admin & Admin Prodi) hanya metadata & audit, tidak boleh melihat/mendekripsi isi dokumen
+        if (Document::isAdminRole($userRole)) {
+            http_response_code(403);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo 'Akses ditolak: Admin hanya dapat melihat metadata dokumen, bukan isi berkas.';
+            exit;
+        }
+
+        $docId = $this->scalarInput($_GET, 'id');
+        $doc = Document::findForUser($docId, $user);
+
+        if ($doc === null) {
+            http_response_code(403);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo 'Dokumen tidak ditemukan atau Anda tidak memiliki hak akses untuk melihat berkas ini.';
+            exit;
+        }
+
+        $requestedFile = $this->scalarInput($_GET, 'file');
+        $resolved = $this->resolveDocumentPdf($doc, $requestedFile);
+        if (!$resolved['ok']) {
+            http_response_code(422);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo $resolved['error'];
+            exit;
+        }
+
+        $pdfBytes = $resolved['bytes'];
+        $safeFilename = $resolved['filename'];
+
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="' . $safeFilename . '"');
+        header('Content-Length: ' . strlen($pdfBytes));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store, max-age=0');
+        echo $pdfBytes;
+        exit;
+    }
+
     // Unduh berkas PDF resmi setelah otorisasi dokumen terverifikasi
     public function download(): void
     {
@@ -584,9 +779,9 @@ class DocumentController extends Controller
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
 
-        // Sesuai AGENTS.md §2 & §6.4: Admin Jurusan hanya metadata dan audit, tidak boleh mengunduh isi dokumen
-        if ($userRole === 'admin_jurusan') {
-            Session::setFlash('danger', 'Akses ditolak: Admin Jurusan hanya dapat melihat metadata dokumen, bukan mengunduh isi berkas.');
+        // Sesuai AGENTS.md §2 & §6.4: Admin (Super Admin & Admin Prodi) hanya metadata dan audit, tidak boleh mengunduh isi dokumen
+        if (Document::isAdminRole($userRole)) {
+            Session::setFlash('danger', 'Akses ditolak: Admin hanya dapat melihat metadata dokumen, bukan mengunduh isi berkas.');
             $this->redirect('/dokumen');
             return;
         }
@@ -601,6 +796,32 @@ class DocumentController extends Controller
         }
 
         $requestedFile = $this->scalarInput($_GET, 'file');
+        $resolved = $this->resolveDocumentPdf($doc, $requestedFile);
+        if (!$resolved['ok']) {
+            Session::setFlash('danger', $resolved['error']);
+            $this->redirect('/dokumen');
+            return;
+        }
+
+        $pdfBytes = $resolved['bytes'];
+        $safeFilename = $resolved['filename'];
+
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
+        header('Content-Length: ' . strlen($pdfBytes));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store, max-age=0');
+        echo $pdfBytes;
+        exit;
+    }
+
+    /**
+     * Resolusi byte PDF dokumen secara aman di memori (dekripsi AES-256-GCM .enc jika final, atau berkas unggahan, atau receipt fallback).
+     *
+     * @return array{ok: bool, bytes: string, filename: string, error: string}
+     */
+    private function resolveDocumentPdf(array $doc, string $requestedFile = ''): array
+    {
         $selectedEntry = $doc['files'][0] ?? null;
         if ($requestedFile !== '') {
             foreach ($doc['files'] ?? [] as $f) {
@@ -613,11 +834,13 @@ class DocumentController extends Controller
 
         $selectedFile = (string) ($selectedEntry['name'] ?? ($doc['id'] . '.pdf'));
         $safeFilename = preg_replace('/[^A-Za-z0-9._\-]+/', '_', basename($selectedFile));
+        if (!is_string($safeFilename) || $safeFilename === '') {
+            $safeFilename = (string) ($doc['id'] ?? 'dokumen') . '.pdf';
+        }
         if (!str_ends_with(strtolower($safeFilename), '.pdf')) {
             $safeFilename .= '.pdf';
         }
 
-        $pdfBytes = null;
         if (
             !empty($doc['encrypted_file'])
             && !empty($doc['encrypted_key'])
@@ -632,14 +855,22 @@ class DocumentController extends Controller
                 (string) $doc['auth_tag']
             );
             if ($decrypted === null) {
-                Session::setFlash('danger', 'Integritas berkas terenkripsi (.enc) tidak valid atau gagal didekripsi.');
-                $this->redirect('/dokumen');
-                return;
+                return [
+                    'ok'       => false,
+                    'bytes'    => '',
+                    'filename' => $safeFilename,
+                    'error'    => 'Integritas berkas terenkripsi (.enc) tidak valid atau gagal didekripsi.',
+                ];
             }
-            $pdfBytes = $decrypted;
+            return [
+                'ok'       => true,
+                'bytes'    => $decrypted,
+                'filename' => $safeFilename,
+                'error'    => '',
+            ];
         }
 
-        if ($pdfBytes === null && is_array($selectedEntry) && !empty($selectedEntry['stored_file'])) {
+        if (is_array($selectedEntry) && !empty($selectedEntry['stored_file'])) {
             $storageDir = realpath(dirname(__DIR__, 2) . '/storage/uploads');
             $storedBase = basename((string) $selectedEntry['stored_file']);
             if ($storageDir !== false && preg_match('/^[a-f0-9]{32}\.pdf$/', $storedBase) === 1) {
@@ -647,22 +878,78 @@ class DocumentController extends Controller
                 if (is_file($storedPath) && is_readable($storedPath)) {
                     $raw = file_get_contents($storedPath);
                     if (is_string($raw) && str_starts_with($raw, '%PDF-')) {
-                        $pdfBytes = $raw;
+                        return [
+                            'ok'       => true,
+                            'bytes'    => $raw,
+                            'filename' => $safeFilename,
+                            'error'    => '',
+                        ];
                     }
                 }
             }
         }
 
-        if ($pdfBytes === null) {
-            $pdfBytes = $this->buildReceiptPdf($doc, $safeFilename);
+        return [
+            'ok'       => true,
+            'bytes'    => $this->buildReceiptPdf($doc, $safeFilename),
+            'filename' => $safeFilename,
+            'error'    => '',
+        ];
+    }
+
+    private function notifyOnSubmission(array $user, array $doc): void
+    {
+        if (!class_exists('\App\Models\Notification') || !method_exists('\App\Models\Notification', 'create')) {
+            return;
         }
 
-        header('Content-Type: application/pdf');
-        header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
-        header('Content-Length: ' . strlen($pdfBytes));
-        header('X-Content-Type-Options: nosniff');
-        echo $pdfBytes;
-        exit;
+        try {
+            $ownerUid = (int) ($user['id'] ?? 0);
+            $docDbId = !empty($doc['db_id']) ? (int) $doc['db_id'] : null;
+            $docCode = (string) ($doc['id'] ?? '');
+            $docTitle = (string) ($doc['title'] ?? 'Dokumen Pengajuan');
+            $ownerName = (string) ($user['name'] ?? 'Mahasiswa');
+
+            if ($ownerUid > 0 && $docCode !== '') {
+                \App\Models\Notification::create(
+                    $ownerUid,
+                    'Dokumen Berhasil Diajukan',
+                    "Pengajuan '{$docTitle}' ({$docCode}) telah terkirim ke antrean tanda tangan.",
+                    'info',
+                    $docDbId,
+                    null,
+                    '/pelacakan/detail?id=' . rawurlencode($docCode)
+                );
+            }
+
+            if ($docDbId !== null && $docDbId > 0) {
+                $db = \App\Core\Database::getConnection();
+                if ($db) {
+                    $stmt = $db->prepare("
+                        SELECT assigned_user_id
+                        FROM signing_steps
+                        WHERE document_id = :doc_id AND status = 'active'
+                        ORDER BY step_order ASC
+                        LIMIT 1
+                    ");
+                    $stmt->execute([':doc_id' => $docDbId]);
+                    $firstSignerUid = (int) $stmt->fetchColumn();
+                    if ($firstSignerUid > 0 && $firstSignerUid !== $ownerUid) {
+                        \App\Models\Notification::create(
+                            $firstSignerUid,
+                            'Permintaan Tanda Tangan Baru',
+                            "{$ownerName} mengajukan dokumen '{$docTitle}' ({$docCode}) untuk ditandatangani.",
+                            'signing',
+                            $docDbId,
+                            null,
+                            '/pengesahan?id=' . rawurlencode($docCode)
+                        );
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Jangan gagalkan pengajuan dokumen bila notifikasi tidak tersedia
+        }
     }
 
     private function templateCatalog(?array $user = null): array
@@ -682,7 +969,7 @@ class DocumentController extends Controller
                 'doc_category'    => 'Kerjasama & Magang',
                 'status'          => 'Baru Diperbarui',
                 'description'     => 'Pengantar resmi jurusan untuk permohonan magang industri atau PKL ke perusahaan mitra.',
-                'flow'            => ['Dosen Pembimbing', 'Kaprodi', 'Kajur'],
+                'flow'            => ['Dosbing', 'Kaprodi', 'Kajur'],
                 'signer_ids'      => ['1', '3', '4'],
                 'reviewer'        => 'Admin Prodi',
                 'version_number'  => 'Versi 2.1',
@@ -698,7 +985,7 @@ class DocumentController extends Controller
                 'doc_category'    => 'Kerjasama & Magang',
                 'status'          => 'Aktif',
                 'description'     => 'Rekomendasi resmi dari program studi untuk kebutuhan seleksi program magang mahasiswa.',
-                'flow'            => ['Dosen Pembimbing', 'Kaprodi'],
+                'flow'            => ['Dosbing', 'Kaprodi'],
                 'signer_ids'      => ['1', '3'],
                 'reviewer'        => 'Admin Prodi',
                 'version_number'  => 'Versi 1.4',
@@ -714,7 +1001,7 @@ class DocumentController extends Controller
                 'doc_category'    => 'Administrasi Akademik',
                 'status'          => 'Aktif',
                 'description'     => 'Bukti status mahasiswa aktif untuk keperluan beasiswa, instansi, atau administrasi resmi.',
-                'flow'            => ['Dosen Pembimbing', 'Kajur'],
+                'flow'            => ['Dosbing', 'Kajur'],
                 'signer_ids'      => ['1', '4'],
                 'reviewer'        => 'Bagian Akademik',
                 'version_number'  => 'Versi 3.0',
@@ -730,7 +1017,7 @@ class DocumentController extends Controller
                 'doc_category'    => 'Akademik / Tugas Akhir',
                 'status'          => 'Aktif',
                 'description'     => 'Keterangan kelulusan resmi setelah sidang tugas akhir sebelum ijazah diterbitkan.',
-                'flow'            => ['Dosen Pembimbing', 'Kaprodi', 'Kajur'],
+                'flow'            => ['Dosbing', 'Kaprodi', 'Kajur'],
                 'signer_ids'      => ['1', '3', '4'],
                 'reviewer'        => 'Kasubag Akademik',
                 'version_number'  => 'Versi 1.2',
@@ -746,7 +1033,7 @@ class DocumentController extends Controller
                 'doc_category'    => 'Kegiatan & Lomba',
                 'status'          => 'Aktif',
                 'description'     => 'Persetujuan jurusan untuk mengikuti program MBKM dan konversi SKS di luar kampus.',
-                'flow'            => ['Dosen Pembimbing', 'Kaprodi', 'Kajur'],
+                'flow'            => ['Dosbing', 'Kaprodi', 'Kajur'],
                 'signer_ids'      => ['1', '3', '4'],
                 'reviewer'        => 'Koordinator MBKM',
                 'version_number'  => 'Versi 2.0',
@@ -762,7 +1049,7 @@ class DocumentController extends Controller
                 'doc_category'    => 'Kegiatan & Lomba',
                 'status'          => 'Baru Diperbarui',
                 'description'     => 'Rekomendasi jurusan sebagai delegasi resmi PNJ dalam kompetisi tingkat nasional.',
-                'flow'            => ['Dosen Pembimbing', 'Kaprodi', 'Kajur'],
+                'flow'            => ['Dosbing', 'Kaprodi', 'Kajur'],
                 'signer_ids'      => ['1', '3', '4'],
                 'reviewer'        => 'Bagian Kemahasiswaan',
                 'version_number'  => 'Versi 1.1',
@@ -943,15 +1230,24 @@ class DocumentController extends Controller
         $email = strtolower(trim((string) ($user['email'] ?? '')));
         $role = (string) ($user['role'] ?? 'mahasiswa');
         $userName = (string) ($user['name'] ?? 'Pengguna');
-        $nim = $user['nim'] ?? ($role === 'dosen'
-            ? '197805122003121002'
-            : ($email === 'kahim@stu.pnj.ac.id' ? '2207411015' : '2307411082'));
+
+        $nim = trim((string) ($user['nim_nip'] ?? ($user['nim'] ?? '')));
+        if ($nim === '') {
+            $nim = $role === 'dosen'
+                ? '197805122003121002'
+                : ($email === 'kahim@stu.pnj.ac.id' ? '2207411015' : '2207411028');
+        }
+
+        $prodi = trim((string) ($user['prodi'] ?? ''));
+        if ($prodi === '') {
+            $prodi = $role === 'dosen' ? 'Dosen Jurusan TIK' : 'D4 Teknik Informatika';
+        }
 
         return [
             'role'        => $role,
             'name'        => $userName,
-            'nim'         => (string) $nim,
-            'prodi'       => $role === 'dosen' ? 'Dosen Jurusan TIK' : 'D4 Teknik Informatika',
+            'nim'         => $nim,
+            'prodi'       => $prodi,
             'jurusan'     => 'Jurusan Teknik Informatika & Komputer (TIK)',
             'institution' => 'Politeknik Negeri Jakarta',
             'semester'    => $role === 'dosen'

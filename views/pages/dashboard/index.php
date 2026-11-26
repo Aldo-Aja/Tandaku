@@ -6,8 +6,18 @@ $roleLabels = [
     'mahasiswa'            => 'Mahasiswa',
 ];
 $currentRole = $userRole ?? 'mahasiswa';
+$isDosenBranch = !empty($isDosen) || ($currentRole === 'dosen');
 $displayRole = $roleLabels[$currentRole] ?? 'Mahasiswa';
 $canSignDocs = $hasSigningAuthority ?? in_array($currentRole, ['dosen', 'mahasiswa_berpangkat'], true);
+
+$extraStyles = array_values(array_unique(array_merge(
+    is_array($extraStyles ?? null) ? $extraStyles : [],
+    ['/assets/css/mahasiswa-dashboard-docs.css']
+)));
+$extraScripts = array_values(array_unique(array_merge(
+    is_array($extraScripts ?? null) ? $extraScripts : [],
+    ['/assets/js/mahasiswa-dashboard-docs.js']
+)));
 
 $pag = $pagination ?? [
     'total'       => count($documents ?? []),
@@ -33,16 +43,21 @@ $nextSort = ($pag['sort'] ?? 'desc') === 'asc' ? 'desc' : 'asc';
 $sortUrl = $buildDashboardUrl(['sort' => $nextSort, 'page' => 1]);
 $sectionTitle = $tableTitle ?? 'Semua Pengajuan';
 $seeAllHref = $seeAllUrl ?? '/dokumen';
+$eyebrowLabel = $isDosenBranch ? 'DASBOR DOSEN' : ('DASBOR ' . strtoupper($displayRole));
+$emptySubtitle = $isDosenBranch
+    ? 'Belum ada pengajuan dokumen aktif.'
+    : 'Belum ada pengajuan dokumen aktif. Pilih AJUKAN atau MEMINTA untuk memulai.';
 ?>
-<div class="dashboard-page">
+<!-- Dasbor Mahasiswa & Dosen (Figma 61:2241 & 61:3713) -->
+<div class="dashboard-page mhs-dashboard-page">
     <div class="page-header-strip mb-4">
-        <span class="page-eyebrow">DASBOR <?= strtoupper(e($displayRole)) ?></span>
-        <h1 class="page-title">Selamat datang, <?= e($userName ?? 'Pengguna') ?></h1>
-        <p class="page-subtitle"><?= e($displayRole) ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
+        <span class="page-eyebrow"><?= e($eyebrowLabel) ?></span>
+        <h1 class="page-title mb-1">Selamat datang, <?= e($userName ?? 'Pengguna') ?></h1>
+        <p class="page-subtitle mb-0"><?= e($displayRole) ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
     </div>
 
-    <!-- Ringkasan metrik -->
-    <div class="dashboard-metrics-strip">
+    <!-- Ringkasan 4 metrik datar tanpa kotak border (Figma 61:2241 / 61:3713) -->
+    <section class="dashboard-metrics-strip" aria-label="Ringkasan status pengajuan">
         <div class="metric-item">
             <span class="metric-label"><?= e($metrics['total']['label'] ?? 'TOTAL PENGAJUAN') ?></span>
             <div class="metric-value"><?= e($metrics['total']['count'] ?? '0 Berkas') ?></div>
@@ -52,13 +67,13 @@ $seeAllHref = $seeAllUrl ?? '/dokumen';
         <div class="metric-item">
             <span class="metric-label"><?= e($metrics['waiting']['label'] ?? 'MENUNGGU TTD') ?></span>
             <div class="metric-value"><?= e($metrics['waiting']['count'] ?? '0 Berkas') ?></div>
-            <span class="metric-sub"><?= e($metrics['waiting']['sub'] ?? 'Dalam antrean verifikasi dosen') ?></span>
+            <span class="metric-sub"><?= e($metrics['waiting']['sub'] ?? 'Dalam antrean verifikasi penandatangan') ?></span>
         </div>
 
         <div class="metric-item">
             <span class="metric-label"><?= e($metrics['revision']['label'] ?? 'PERLU REVISI') ?></span>
             <div class="metric-value"><?= e($metrics['revision']['count'] ?? '0 Berkas') ?></div>
-            <span class="metric-sub"><?= e($metrics['revision']['sub'] ?? 'Perlu perbaikan berkas') ?></span>
+            <span class="metric-sub"><?= e($metrics['revision']['sub'] ?? 'Tidak ada catatan revisi tertunda') ?></span>
         </div>
 
         <div class="metric-item">
@@ -66,16 +81,16 @@ $seeAllHref = $seeAllUrl ?? '/dokumen';
             <div class="metric-value"><?= e($metrics['completed']['count'] ?? '0 Berkas') ?></div>
             <span class="metric-sub"><?= e($metrics['completed']['sub'] ?? 'Dokumen sah & terenkripsi') ?></span>
         </div>
-    </div>
+    </section>
 
-    <!-- Tombol aksi cepat sesuai role -->
-    <div class="dashboard-action-tiles-row">
-        <a href="/ajukan" class="action-tile-btn" title="Ajukan Dokumen Baru">
+    <!-- Action Tiles Interaktif (AJUKAN & MEMINTA, plus PENGESAHAN untuk Mahasiswa Berpangkat aktif) -->
+    <nav class="dashboard-action-tiles-row" aria-label="Aksi cepat pengajuan">
+        <a href="/ajukan" class="action-tile-btn" title="Ajukan Dokumen Baru dari Template">
             <img src="/assets/images/icon_ajukan.svg" alt="" width="56" height="63" class="action-tile-svg-ajukan" aria-hidden="true">
             <span class="action-tile-label">AJUKAN</span>
         </a>
 
-        <a href="/minta" class="action-tile-btn" title="Minta Pengesahan">
+        <a href="/minta" class="action-tile-btn" title="Unggah Berkas &amp; Minta Tanda Tangan">
             <img src="/assets/images/icon_meminta.svg" alt="" width="94" height="63" class="action-tile-svg-meminta" aria-hidden="true">
             <span class="action-tile-label">MEMINTA</span>
         </a>
@@ -86,21 +101,22 @@ $seeAllHref = $seeAllUrl ?? '/dokumen';
                 <span class="action-tile-label">PENGESAHAN</span>
             </a>
         <?php endif; ?>
+    </nav>
+
+    <!-- Header Bagian Tabel + CTA Lihat Semua -->
+    <div class="mhs-section-top-bar">
+        <h2 class="mhs-section-heading"><?= e($sectionTitle) ?></h2>
+        <a href="<?= e($seeAllHref) ?>" class="btn-dashboard-see-all">Lihat semua</a>
     </div>
 
-    <!-- Card Tabel Pengajuan / Antrean -->
+    <!-- Card Tabel Semua Pengajuan -->
     <div class="dashboard-table-card">
-        <div class="dashboard-table-header">
-            <h2 class="section-card-title mb-0"><?= e($sectionTitle) ?></h2>
-            <a href="<?= e($seeAllHref) ?>" class="btn-dashboard-see-all">Lihat semua</a>
-        </div>
-
         <div class="table-responsive">
             <table class="table document-table mb-0 align-middle">
                 <thead>
                     <tr>
                         <th scope="col" style="width: 32%;">DOKUMEN</th>
-                        <th scope="col" style="width: 14%;">
+                        <th scope="col" style="width: 14%;" aria-sort="<?= ($pag['sort'] ?? 'desc') === 'asc' ? 'ascending' : 'descending' ?>">
                             <a href="<?= e($sortUrl) ?>" class="table-sort-trigger" title="Urutkan berdasarkan tanggal pengajuan">
                                 <span>DIAJUKAN PADA</span>
                                 <i class="fa-solid fa-chevron-down table-sort-icon <?= ($pag['sort'] ?? 'desc') === 'asc' ? 'is-asc' : '' ?>" aria-hidden="true"></i>
@@ -117,7 +133,7 @@ $seeAllHref = $seeAllUrl ?? '/dokumen';
                             <td colspan="5" class="document-empty-cell">
                                 <?php partial('empty-state', [
                                     'title'    => 'Belum Ada File',
-                                    'subtitle' => 'Belum ada pengajuan dokumen aktif.',
+                                    'subtitle' => $emptySubtitle,
                                 ]); ?>
                             </td>
                         </tr>

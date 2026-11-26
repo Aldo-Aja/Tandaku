@@ -16,8 +16,9 @@
 
     <!-- Custom CSS (Design Tokens & Styles) -->
     <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="stylesheet" href="/assets/css/mahasiswa-prototype.css">
 </head>
-<body>
+<body class="bg-app">
 
     <main class="auth-wrapper">
         <?= $content ?? '' ?>
@@ -28,5 +29,27 @@
 
     <!-- App JS -->
     <script src="/assets/js/app.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        const ssoBtn = document.getElementById('btnSsoLogin');
+        const ssoFeedback = document.getElementById('ssoFeedback');
+        if (ssoBtn && ssoFeedback) {
+          ssoBtn.addEventListener('click', () => {
+            const isHidden = ssoFeedback.classList.contains('d-none');
+            ssoFeedback.classList.toggle('d-none', !isHidden);
+            ssoBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+          });
+        }
+
+        const toggleBtn = document.getElementById('togglePassword');
+        const pwdInput = document.getElementById('password');
+        if (toggleBtn && pwdInput) {
+          toggleBtn.addEventListener('click', () => {
+            const willShow = pwdInput.getAttribute('type') === 'text';
+            toggleBtn.setAttribute('aria-pressed', willShow ? 'true' : 'false');
+          });
+        }
+      });
+    </script>
 </body>
 </html>

@@ -2,6 +2,15 @@
 use App\Helpers\Auth;
 use App\Helpers\Session;
 
+$extraStyles = array_values(array_unique(array_merge(
+    is_array($extraStyles ?? null) ? $extraStyles : [],
+    ['/assets/css/mahasiswa-dashboard-docs.css']
+)));
+$extraScripts = array_values(array_unique(array_merge(
+    is_array($extraScripts ?? null) ? $extraScripts : [],
+    ['/assets/js/mahasiswa-dashboard-docs.js']
+)));
+
 $currentRole = $userRole ?? Auth::role() ?? Session::get('user_role', 'mahasiswa');
 $currentUser = Auth::user() ?? ['role' => $currentRole, 'email' => Session::get('user_email', '')];
 $currentEmail = strtolower(trim((string) ($currentUser['email'] ?? '')));
@@ -16,10 +25,15 @@ $canSignThisDoc = !$isOwner
     && ($currentRole === 'dosen' || ($currentRole === 'mahasiswa_berpangkat' && \App\Models\User::hasActiveSigningAuthority($currentUser)))
     && $statusUpper === 'MENUNGGU TTD'
     && !empty($doc['is_active_signer']);
-$canDownload = $currentRole !== 'admin_jurusan';
+$isAdminViewer = \App\Models\Document::isAdminRole((string) $currentRole);
+$canDownload = !$isAdminViewer;
 
-$backUrl = '/dokumen';
-$backText = 'Semua pengajuan';
+$fromParam = is_string($_GET['from'] ?? null) ? trim($_GET['from']) : '';
+$defaultBackUrl = ($isAdminViewer && $fromParam === 'pemantauan') ? '/pemantauan' : '/dokumen';
+$backUrl = isset($backUrl) && is_string($backUrl) && str_starts_with($backUrl, '/') && !str_starts_with($backUrl, '//')
+    ? $backUrl
+    : $defaultBackUrl;
+$backText = ($backUrl === '/pemantauan') ? 'Kembali ke Pemantauan Berkas' : 'Semua pengajuan';
 
 // Hitung lebar pengisian progress bar kapsul secara dinamis sesuai jumlah tahap (Figma 241:1035 & 259:5609)
 $steps = $doc['steps'] ?? [];
@@ -85,7 +99,7 @@ if ($allCompleted) {
                         <span>Bubuhi Tanda Tangan</span>
                     </a>
                 </div>
-            <?php elseif ($currentRole === 'admin_jurusan' && ($statusUpper === 'MENUNGGU TTD' || $statusUpper === 'DIPROSES')): ?>
+            <?php elseif ($isAdminViewer && ($statusUpper === 'MENUNGGU TTD' || $statusUpper === 'DIPROSES')): ?>
                 <div>
                     <form action="/pemantauan/ingatkan" method="POST" class="d-inline m-0">
                         <?= \App\Helpers\Csrf::field() ?>
@@ -99,7 +113,11 @@ if ($allCompleted) {
                     </form>
                 </div>
             <?php elseif ($isFinished && $canDownload): ?>
-                <div>
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <a href="/dokumen/pratinjau?id=<?= e(rawurlencode($doc['id'])) ?>" target="_blank" rel="noopener noreferrer" class="btn-doc-header-action">
+                        <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                        <span>Pratinjau PDF</span>
+                    </a>
                     <a href="/dokumen/unduh?id=<?= e(rawurlencode($doc['id'])) ?>" class="btn btn-action-topright">
                         <i class="fa-solid fa-download" aria-hidden="true"></i>
                         <span>Unduh Dokumen Final</span>
@@ -244,10 +262,12 @@ if ($allCompleted) {
                     <?php else: ?>
                         <div class="document-files-list">
                             <?php foreach ($doc['files'] as $file):
-                                $downloadUrl = '/dokumen/unduh?' . http_build_query([
-                                    'id'   => $doc['id'],
-                                    'file' => $file['name'],
-                                ]);
+                                $downloadUrl = $canDownload
+                                    ? ('/dokumen/unduh?' . http_build_query([
+                                        'id'   => $doc['id'],
+                                        'file' => $file['name'],
+                                    ]))
+                                    : '';
                             ?>
                                 <div class="document-file-item d-flex align-items-center justify-content-between p-3 border-bottom">
                                     <div class="d-flex align-items-center gap-3 min-w-0">

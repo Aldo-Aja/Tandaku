@@ -16,15 +16,44 @@
 
     <!-- Custom CSS (Design Tokens & Layout) -->
     <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="stylesheet" href="/assets/css/mahasiswa-prototype.css">
+    <link rel="stylesheet" href="/assets/css/admin-monitoring.css">
+    <link rel="stylesheet" href="/assets/css/admin-roles.css">
+    <link rel="stylesheet" href="/assets/css/public-verification.css">
+    <?php if (!empty($extraStyles) && is_array($extraStyles)): ?>
+        <?php foreach ($extraStyles as $stylePath): ?>
+            <?php if (is_string($stylePath) && $stylePath !== ''): ?>
+                <link rel="stylesheet" href="<?= e($stylePath) ?>">
+            <?php endif; ?>
+        <?php endforeach; ?>
+    <?php endif; ?>
 </head>
 <body class="bg-app">
 
+    <?php
+    if (!isset($unreadNotificationCount)) {
+        $unreadNotificationCount = 0;
+        $currentAuthUserId = \App\Helpers\Auth::id();
+        if (
+            $currentAuthUserId !== null
+            && class_exists('\\App\\Models\\Notification')
+            && method_exists('\\App\\Models\\Notification', 'countUnread')
+        ) {
+            try {
+                $unreadNotificationCount = max(0, (int) \App\Models\Notification::countUnread($currentAuthUserId));
+            } catch (\Throwable) {
+                $unreadNotificationCount = 0;
+            }
+        }
+    }
+    ?>
     <div class="app-layout">
         <!-- Sidebar Kiri 250px -->
         <?php partial('sidebar', [
-            'activeMenu' => $activeMenu ?? 'dashboard',
-            'userName'   => $userName ?? 'Pengguna',
-            'userRole'   => $userRole ?? null,
+            'activeMenu'              => $activeMenu ?? 'dashboard',
+            'userName'                => $userName ?? \App\Helpers\Session::get('user_name', 'Pengguna'),
+            'userRole'                => $userRole ?? \App\Helpers\Auth::role(),
+            'unreadNotificationCount' => (int) $unreadNotificationCount,
         ]); ?>
 
         <!-- Area Konten Utama -->
@@ -71,5 +100,12 @@
 
     <!-- App JS -->
     <script src="/assets/js/app.js"></script>
+    <?php if (!empty($extraScripts) && is_array($extraScripts)): ?>
+        <?php foreach ($extraScripts as $scriptPath): ?>
+            <?php if (is_string($scriptPath) && $scriptPath !== ''): ?>
+                <script src="<?= e($scriptPath) ?>"></script>
+            <?php endif; ?>
+        <?php endforeach; ?>
+    <?php endif; ?>
 </body>
 </html>

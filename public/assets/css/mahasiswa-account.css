@@ -1,0 +1,676 @@
+/* ==========================================================================
+   Pengaturan Profil (/profil) & Pesan Notifikasi (/notifikasi)
+   Mengikuti DESIGN.md (Figma nodes 61:3409, 61:3493 & interactive states)
+   ========================================================================== */
+
+.account-page,
+.notif-page {
+  width: 100%;
+}
+
+.account-header-row,
+.notif-header-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.account-role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-primary-text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.account-role-pill .font-mono {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* 2-Column Profile Layout (Figma 61:3409: 510px / 421px ratio) */
+.account-profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.account-card {
+  background-color: var(--color-bg-app);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.02);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.account-card:hover {
+  border-color: var(--color-primary);
+}
+
+.account-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.account-card-icon {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+
+.account-card-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0 0 2px;
+}
+
+.account-card-subtitle {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* Form Fields */
+.account-form-group {
+  margin-bottom: 18px;
+}
+
+.account-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.account-form-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.account-readonly-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background-color: var(--color-bg-app);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  padding: 2px 8px;
+}
+
+.account-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.account-form-control {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.account-form-control.has-toggle {
+  padding-right: 46px;
+}
+
+.account-form-control:hover:not(:disabled):not([readonly]) {
+  border-color: var(--color-primary);
+}
+
+.account-form-control:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+}
+
+.account-form-control[readonly],
+.account-form-control:disabled {
+  background-color: var(--color-surface-alt);
+  border-color: var(--color-border);
+  color: var(--color-text-body);
+  cursor: not-allowed;
+}
+
+.account-form-control.is-invalid {
+  border-color: var(--color-danger);
+  background-color: #FFFBFB;
+}
+
+.account-form-control.is-invalid:focus {
+  box-shadow: 0 0 0 3px rgba(222, 51, 80, 0.14);
+}
+
+.account-password-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.account-password-toggle:hover {
+  color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+.account-field-hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.account-field-hint.is-valid {
+  color: var(--color-success-text);
+}
+
+.account-field-hint.is-invalid {
+  color: var(--color-danger-text);
+}
+
+.account-field-error {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-danger-text);
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.account-info-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-primary-text);
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
+
+.account-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.btn-account-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 22px;
+  border: 1px solid var(--color-primary-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary-strong);
+  color: #FFFFFF;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 700;
+  box-shadow: var(--shadow-button);
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease;
+}
+
+.btn-account-primary:hover:not(:disabled) {
+  background-color: #432EE0;
+  border-color: #432EE0;
+  transform: translateY(-1px);
+}
+
+.btn-account-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-account-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   Pesan Notifikasi (/notifikasi — Figma 61:3493)
+   ========================================================================== */
+
+.btn-notif-mark-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  min-width: 172px;
+  padding: 8px 18px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-primary-border);
+  background-color: var(--color-bg-app);
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.btn-notif-mark-all:hover:not(:disabled) {
+  background-color: var(--color-primary-strong);
+  border-color: var(--color-primary-strong);
+  color: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+.btn-notif-mark-all:disabled {
+  background-color: var(--color-surface-alt);
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.notif-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.notif-filter-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.notif-filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface);
+  color: var(--color-text-body);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.notif-filter-tab:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+.notif-filter-tab.is-active {
+  background-color: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+  font-weight: 700;
+}
+
+.notif-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background-color: var(--color-bg-app);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-body);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.notif-filter-tab.is-active .notif-tab-count {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.notif-search-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-primary-text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.notif-search-clear {
+  color: var(--color-primary-text);
+  text-decoration: none;
+  font-weight: 700;
+  padding: 2px 4px;
+  border-radius: var(--radius-xs);
+}
+
+.notif-search-clear:hover {
+  background-color: rgba(94, 74, 227, 0.14);
+}
+
+.notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.notif-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-primary-border);
+  background-color: var(--color-surface);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.notif-card:hover {
+  border-color: var(--color-primary);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+
+.notif-card.is-unread {
+  background-color: var(--color-primary-soft);
+  border-color: var(--color-primary-border);
+  border-left: 4px solid var(--color-primary);
+}
+
+.notif-card-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.notif-icon-box {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  border: 1px solid transparent;
+}
+
+.notif-icon-info,
+.notif-icon-signing {
+  background-color: #EEF2FF;
+  border-color: var(--color-primary-border);
+  color: var(--color-primary-text);
+}
+
+.notif-icon-success {
+  background-color: #F0FDF4;
+  border-color: #BBF7D0;
+  color: var(--color-success-text);
+}
+
+.notif-icon-warning,
+.notif-icon-revision {
+  background-color: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning-text);
+}
+
+.notif-icon-danger {
+  background-color: #FEF2F2;
+  border-color: #FECACA;
+  color: var(--color-danger-text);
+}
+
+.notif-icon-security {
+  background-color: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #065F46;
+}
+
+.notif-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.notif-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.notif-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0;
+  line-height: 1.35;
+}
+
+.notif-state-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--radius-xs);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.notif-state-badge.is-unread {
+  background-color: #FFFFFF;
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-primary-text);
+}
+
+.notif-state-badge.is-read {
+  background-color: var(--color-bg-app);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.notif-card-message {
+  font-size: 13.5px;
+  color: var(--color-text-body);
+  line-height: 1.55;
+  margin: 0 0 12px;
+}
+
+.notif-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.notif-timestamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.notif-code-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  background-color: #FFFFFF;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-body);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.notif-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.btn-notif-doc-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  min-width: 152px;
+  padding: 7px 16px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-primary-border);
+  background-color: var(--color-bg-app);
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.btn-notif-doc-link:hover {
+  background-color: var(--color-primary-strong);
+  border-color: var(--color-primary-strong);
+  color: #FFFFFF;
+}
+
+.btn-notif-mark-one {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  background-color: #FFFFFF;
+  color: var(--color-text-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-notif-mark-one:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+  background-color: #FFFFFF;
+}
+
+/* Responsive Tablet & Mobile */
+@media (max-width: 991.98px) {
+  .account-profile-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .account-card {
+    padding: 20px;
+  }
+
+  .notif-card {
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .notif-card-actions {
+    width: 100%;
+    justify-content: flex-start;
+    padding-left: 60px;
+  }
+
+  .btn-notif-mark-all,
+  .btn-account-primary {
+    width: 100%;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .notif-card-main {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .notif-card-actions {
+    padding-left: 0;
+  }
+}

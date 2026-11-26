@@ -1,0 +1,200 @@
+/* ==========================================================================
+   Tandaku Mahasiswa Prototype Shared Styles (Figma 61:2148 & DESIGN.md)
+   ========================================================================== */
+
+/* Shared Surface & Card Utilities */
+.proto-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.proto-card-indigo {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+/* Typography Utilities */
+.proto-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.proto-mono-id {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary-text);
+  background-color: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-xs);
+  padding: 2px 8px;
+  display: inline-block;
+}
+
+/* Prototype Buttons (WCAG AA + >=44px Mobile Target) */
+.proto-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 18px;
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: var(--shadow-button);
+  transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.proto-btn-primary:hover,
+.proto-btn-primary:focus-visible {
+  background-color: var(--color-primary-hover);
+  color: #FFFFFF;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(94, 74, 227, 0.28);
+}
+
+.proto-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 18px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.proto-btn-secondary:hover,
+.proto-btn-secondary:focus-visible {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-text);
+}
+
+.proto-btn-lime {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 18px;
+  border: 1px solid #B8E635;
+  border-radius: var(--radius-md);
+  background-color: var(--color-accent-lime);
+  color: #0F172A;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.proto-btn-lime:hover,
+.proto-btn-lime:focus-visible {
+  filter: brightness(0.96);
+  color: #0F172A;
+  transform: translateY(-1px);
+}
+
+/* Shared Form Controls */
+.proto-form-control {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.proto-form-control:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+}
+
+/* Sidebar Unread Notification Badge & Mahasiswa Nav Grouping (Figma 61:2241) */
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-menu-list.is-mahasiswa-nav {
+  flex: 1 1 auto;
+}
+
+.sidebar-menu-item-bottom {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.sidebar-unread-badge {
+  margin-left: auto;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sidebar-menu-link.active .sidebar-unread-badge {
+  background-color: var(--color-primary-strong);
+}
+
+/* Status Badges (>= 12px text, icon + text, WCAG AA) */
+.status-badge {
+  font-size: 12px;
+  line-height: 1.3;
+  padding: 5px 10px;
+}
+
+.status-badge-icon {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+/* Responsive Mobile Touch Targets */
+@media (max-width: 767.98px) {
+  .proto-btn-primary,
+  .proto-btn-secondary,
+  .proto-btn-lime,
+  .sidebar-menu-link {
+    min-height: 44px;
+  }
+}

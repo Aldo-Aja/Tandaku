@@ -175,16 +175,177 @@ switch ($uri) {
         $documentController->index();
         break;
 
+    case '/dokumen/terima':
+        $documentController = new \App\Controllers\DocumentController();
+        if ($method === 'POST') {
+            $documentController->acceptIncoming();
+        } else {
+            header('Location: /dokumen');
+            exit;
+        }
+        break;
+
     case '/dokumen/unduh':
         $documentController = new \App\Controllers\DocumentController();
         $documentController->download();
         break;
 
+    case '/dokumen/pratinjau':
+        $documentController = new \App\Controllers\DocumentController();
+        if (method_exists($documentController, 'preview')) {
+            $documentController->preview();
+        } else {
+            $documentController->download();
+        }
+        break;
+
+    case '/profil':
+    case '/pengaturan-profil':
+        $profileController = new \App\Controllers\ProfileController();
+        $profileController->index();
+        break;
+
+    case '/profil/update':
+        $profileController = new \App\Controllers\ProfileController();
+        if ($method === 'POST') {
+            $profileController->updateProfile();
+        } else {
+            header('Location: /profil');
+            exit;
+        }
+        break;
+
+    case '/profil/password':
+        $profileController = new \App\Controllers\ProfileController();
+        if ($method === 'POST') {
+            $profileController->updatePassword();
+        } else {
+            header('Location: /profil');
+            exit;
+        }
+        break;
+
+    case '/notifikasi':
+    case '/pesan-notifikasi':
+        $notificationController = new \App\Controllers\NotificationController();
+        $notificationController->index();
+        break;
+
+    case '/notifikasi/baca':
+        $notificationController = new \App\Controllers\NotificationController();
+        if ($method === 'POST') {
+            $notificationController->markRead();
+        } else {
+            header('Location: /notifikasi');
+            exit;
+        }
+        break;
+
+    case '/notifikasi/baca-semua':
+        $notificationController = new \App\Controllers\NotificationController();
+        if ($method === 'POST') {
+            $notificationController->markAllRead();
+        } else {
+            header('Location: /notifikasi');
+            exit;
+        }
+        break;
+
     case '/peran':
     case '/roles':
     case '/role-management':
+    case '/manajemen-user':
         $roleController = new \App\Controllers\RoleController();
         $roleController->index();
+        break;
+
+    case '/peran/mahasiswa':
+        $roleController = new \App\Controllers\RoleController();
+        $roleController->mahasiswa();
+        break;
+
+    case '/peran/mahasiswa/tambah':
+        $roleController = new \App\Controllers\RoleController();
+        if ($method === 'POST') {
+            $roleController->storeMahasiswa();
+        } else {
+            $roleController->createMahasiswa();
+        }
+        break;
+
+    case '/peran/mahasiswa/edit':
+        $roleController = new \App\Controllers\RoleController();
+        if ($method === 'POST') {
+            $roleController->updateMahasiswa();
+        } else {
+            $roleController->editMahasiswa();
+        }
+        break;
+
+    case '/peran/dosen':
+        $roleController = new \App\Controllers\RoleController();
+        $roleController->dosen();
+        break;
+
+    case '/peran/dosen/tambah':
+        $roleController = new \App\Controllers\RoleController();
+        if ($method === 'POST') {
+            $roleController->storeDosen();
+        } else {
+            $roleController->createDosen();
+        }
+        break;
+
+    case '/peran/dosen/edit':
+        $roleController = new \App\Controllers\RoleController();
+        if ($method === 'POST') {
+            $roleController->updateDosen();
+        } else {
+            $roleController->editDosen();
+        }
+        break;
+
+    case '/peran/admin':
+        $roleController = new \App\Controllers\RoleController();
+        $roleController->admins();
+        break;
+
+    case '/peran/admin/tambah':
+        $roleController = new \App\Controllers\RoleController();
+        if ($method === 'POST') {
+            $roleController->storeAdmin();
+        } else {
+            $roleController->createAdmin();
+        }
+        break;
+
+    case '/peran/admin/edit':
+        $roleController = new \App\Controllers\RoleController();
+        if ($method === 'POST') {
+            $roleController->updateAdmin();
+        } else {
+            $roleController->editAdmin();
+        }
+        break;
+
+    case '/peran/status':
+        $roleController = new \App\Controllers\RoleController();
+        if ($method === 'POST') {
+            $roleController->updateStatus();
+        } else {
+            header('Location: /peran');
+            exit;
+        }
+        break;
+
+    case '/peran/hak-akses':
+        $roleController = new \App\Controllers\RoleController();
+        if ($method === 'POST') {
+            $roleController->updatePermissions();
+        } else {
+            header('Location: /peran');
+            exit;
+        }
         break;
 
     case '/master-ttd':
@@ -244,6 +405,16 @@ switch ($uri) {
             $documentController->store();
         } else {
             $documentController->create();
+        }
+        break;
+
+    case '/verifikasi':
+    case '/verifikasi-publik':
+        $verificationController = new \App\Controllers\VerificationController();
+        if ($method === 'POST') {
+            $verificationController->verify();
+        } else {
+            $verificationController->index();
         }
         break;
 

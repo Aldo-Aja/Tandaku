@@ -3,10 +3,18 @@ CREATE TABLE IF NOT EXISTS users (
     name VARCHAR(255) NOT NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
-    role VARCHAR(50) NOT NULL CHECK (role IN ('admin_jurusan', 'dosen', 'mahasiswa_berpangkat', 'mahasiswa')),
+    role VARCHAR(50) NOT NULL CHECK (role IN ('super_admin', 'admin_prodi', 'admin_jurusan', 'dosen', 'mahasiswa_berpangkat', 'mahasiswa')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS nim_nip VARCHAR(50) NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS prodi VARCHAR(120) NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS kelas VARCHAR(32) NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'active';
+
+CREATE INDEX IF NOT EXISTS idx_users_role_status ON users(role, status);
+CREATE INDEX IF NOT EXISTS idx_users_prodi_kelas ON users(prodi, kelas);
 
 CREATE TABLE IF NOT EXISTS user_positions (
     id SERIAL PRIMARY KEY,
@@ -25,9 +33,16 @@ CREATE TABLE IF NOT EXISTS user_pins (
     id SERIAL PRIMARY KEY,
     user_id INT UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     pin_hash VARCHAR(255) NOT NULL,
+    failed_attempts INT NOT NULL DEFAULT 0,
+    first_failed_at TIMESTAMPTZ NULL,
+    locked_until TIMESTAMPTZ NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE user_pins ADD COLUMN IF NOT EXISTS failed_attempts INT NOT NULL DEFAULT 0;
+ALTER TABLE user_pins ADD COLUMN IF NOT EXISTS first_failed_at TIMESTAMPTZ NULL;
+ALTER TABLE user_pins ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ NULL;
 
 CREATE TABLE IF NOT EXISTS user_signatures (
     id SERIAL PRIMARY KEY,
@@ -61,6 +76,9 @@ CREATE TABLE IF NOT EXISTS documents (
 CREATE INDEX IF NOT EXISTS idx_documents_owner ON documents(owner_user_id);
 CREATE INDEX IF NOT EXISTS idx_documents_status ON documents(status);
 CREATE INDEX IF NOT EXISTS idx_documents_submitted_at ON documents(submitted_at DESC);
+
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS admin_verified_at TIMESTAMPTZ NULL;
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS admin_verified_by INT NULL REFERENCES users(id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS document_versions (
     id SERIAL PRIMARY KEY,
@@ -169,3 +187,36 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(id DESC);
+
+CREATE TABLE IF NOT EXISTS role_permissions (
+    id SERIAL PRIMARY KEY,
+    task_key VARCHAR(64) UNIQUE NOT NULL,
+    task_label VARCHAR(160) NOT NULL,
+    sort_order INT NOT NULL DEFAULT 1,
+    allow_mahasiswa BOOLEAN NOT NULL DEFAULT FALSE,
+    allow_dosen BOOLEAN NOT NULL DEFAULT FALSE,
+    allow_admin BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    document_id INT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    rev_code VARCHAR(32) NULL,
+    type VARCHAR(50) NOT NULL DEFAULT 'info',
+    title VARCHAR(200) NOT NULL,
+    message TEXT NOT NULL,
+    target_url VARCHAR(255) NULL,
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_user_read_created
+    ON notifications (user_id, is_read, created_at DESC);
+
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check
+    CHECK (role IN ('super_admin', 'admin_prodi', 'admin_jurusan', 'dosen', 'mahasiswa_berpangkat', 'mahasiswa'));
+
+ALTER TABLE role_permissions ADD COLUMN IF NOT EXISTS allow_admin_prodi BOOLEAN NOT NULL DEFAULT FALSE;

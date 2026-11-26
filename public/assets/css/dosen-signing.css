@@ -1,0 +1,381 @@
+/* ==========================================================================
+   Tandaku — Dosen Antrean Dokumen, Bulk Sign, Modal PIN 6-Digit, & Pengesahan PDF
+   Aligned 1:1 with Figma frames 61:5149, 61:5449, 61:5355, 61:5939
+   ========================================================================== */
+
+/* Header Antrean Dokumen */
+.antrean-dosen-page .antrean-header-strip {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--color-primary-border);
+}
+
+.antrean-dosen-page .antrean-page-title {
+  font-size: 26px !important;
+  font-weight: 700 !important;
+  color: var(--color-text) !important;
+  letter-spacing: -0.015em;
+}
+
+.antrean-dosen-page .antrean-list-card {
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+/* Tombol Bulk Sign Pill (Mode Normal Outline -> Mode Bulk Solid #5E4AE3) */
+.dosen-bulk-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 126px;
+  min-height: 38px;
+  padding: 7px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dosen-bulk-pill-btn.is-mode-standard {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-primary);
+}
+
+.dosen-bulk-pill-btn.is-mode-standard .bulk-sign-btn-icon {
+  filter: brightness(0) saturate(100%) invert(27%) sepia(69%) saturate(2756%) hue-rotate(234deg) brightness(94%) contrast(93%);
+}
+
+.dosen-bulk-pill-btn.is-mode-standard:hover {
+  background-color: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-strong);
+}
+
+.dosen-bulk-pill-btn.is-mode-bulk-idle,
+.dosen-bulk-pill-btn.is-mode-bulk-ready {
+  background-color: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  color: var(--color-surface);
+  box-shadow: var(--shadow-button);
+}
+
+.dosen-bulk-pill-btn.is-mode-bulk-idle .bulk-sign-btn-icon,
+.dosen-bulk-pill-btn.is-mode-bulk-ready .bulk-sign-btn-icon {
+  filter: brightness(0) invert(1);
+}
+
+.dosen-bulk-pill-btn.is-mode-bulk-idle:hover,
+.dosen-bulk-pill-btn.is-mode-bulk-ready:hover {
+  background-color: var(--color-primary-strong);
+  border-color: var(--color-primary-strong);
+}
+
+.bulk-header-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.22);
+  color: var(--color-surface);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Filter Bar 1 Baris Antrean Dokumen */
+.dosen-queue-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+@media (min-width: 1200px) {
+  .dosen-queue-filter-bar {
+    flex-wrap: nowrap;
+  }
+}
+
+.dosen-queue-filter-bar .doc-filter-label {
+  text-transform: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: 0;
+}
+
+/* Tombol Bubuhi / Lihat Outline Bersih */
+.antrean-table .btn-table-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  min-height: 32px;
+  padding: 4px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--color-primary-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.antrean-table .btn-table-action:hover {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-surface);
+}
+
+/* Bulk Action Bar (Strip Konfirmasi Bawah/Atas saat Memilih Dokumen) */
+.dosen-bulk-bar {
+  background-color: var(--color-primary-soft);
+  border-top: 1px solid var(--color-primary-border);
+  border-bottom: 1px solid var(--color-primary-border);
+  padding: 12px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.btn-open-bulk-pin-modal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--color-primary);
+  color: var(--color-surface);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-button);
+  transition: background-color 0.15s ease;
+}
+
+.btn-open-bulk-pin-modal .bulk-sign-btn-icon {
+  filter: brightness(0) invert(1);
+}
+
+.btn-open-bulk-pin-modal:hover:not(:disabled) {
+  background-color: var(--color-primary-strong);
+}
+
+/* Modal Masukkan PIN 6-Digit (Figma 61:5939) */
+.dosen-pin-modal-dialog {
+  max-width: 468px;
+}
+
+.dosen-pin-modal-content {
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  padding: 24px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.20);
+}
+
+.dosen-pin-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.dosen-pin-modal-body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Pengesahan PDF — Header, Cards, PIN Boxes & Mode Visual Dropdown (Figma 61:5355) */
+.signing-detail-page .signing-header-divider {
+  background-color: var(--color-primary-border);
+}
+
+.signing-detail-page .signing-pdf-viewer-panel,
+.signing-detail-page .signing-card {
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.signing-detail-page .signing-pin-card,
+.signing-detail-page .signing-reject-card {
+  padding: 20px;
+}
+
+.signing-detail-page .signing-card-title,
+.dosen-pin-modal-content .signing-card-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.signing-detail-page .signing-card-subtitle,
+.dosen-pin-modal-content .signing-card-subtitle {
+  font-size: 12.5px;
+  color: var(--color-text-body);
+  line-height: 1.45;
+}
+
+/* 6 Kotak PIN Persegi */
+.signing-pin-boxes-wrap .pin-boxes-row,
+.dosen-pin-modal-content .pin-boxes-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(42px, 1fr));
+  gap: 10px;
+}
+
+.signing-pin-boxes-wrap .pin-digit-box,
+.dosen-pin-modal-content .pin-digit-box {
+  width: 100%;
+  height: 50px;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-text);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.signing-pin-boxes-wrap .pin-digit-box:focus,
+.signing-pin-boxes-wrap .pin-digit-box.is-active-box,
+.dosen-pin-modal-content .pin-digit-box:focus,
+.dosen-pin-modal-content .pin-digit-box.is-active-box {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+  outline: none;
+}
+
+.signing-pin-boxes-wrap .pin-digit-box.is-pin-complete,
+.dosen-pin-modal-content .pin-digit-box.is-pin-complete {
+  border-color: var(--color-success);
+  background-color: #F0FDF4;
+}
+
+/* Dropdown Mode Visual Tanda Tangan */
+.dosen-visual-mode-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+  margin-bottom: 16px;
+}
+
+.dosen-visual-mode-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.dosen-visual-select-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.dosen-visual-select {
+  height: 40px;
+  border: 1px solid var(--color-primary-border) !important;
+  border-radius: var(--radius-sm) !important;
+  background-color: var(--color-surface) !important;
+  background-image: none !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--color-text) !important;
+  padding: 0 36px 0 12px !important;
+  cursor: pointer;
+}
+
+.dosen-visual-select:focus {
+  border-color: var(--color-primary) !important;
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14) !important;
+}
+
+.dosen-visual-chevron {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* Tombol Konfirmasi TTD (#5E4AE3) & Kirim Catatan Revisi (Outline #C21313) */
+.signing-detail-page .btn-confirm-ttd,
+.dosen-pin-modal-content .btn-confirm-ttd {
+  width: 100%;
+  min-height: 42px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary);
+  color: var(--color-surface);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-button);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.signing-detail-page .btn-confirm-ttd:hover:not(:disabled),
+.dosen-pin-modal-content .btn-confirm-ttd:hover:not(:disabled) {
+  background-color: var(--color-primary-strong);
+}
+
+.signing-detail-page .signing-reject-input,
+.signing-detail-page .signing-reject-textarea {
+  border: 1px solid var(--color-primary-border) !important;
+  border-radius: var(--radius-sm) !important;
+  font-size: 13px !important;
+}
+
+.signing-detail-page .dosen-btn-reject-outline {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid #C21313;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: #C21313;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.signing-detail-page .dosen-btn-reject-outline:hover:not(:disabled) {
+  background-color: #C21313;
+  color: var(--color-surface);
+}
+
+@media (max-width: 767.98px) {
+  .dosen-bulk-pill-btn,
+  .btn-open-bulk-pin-modal,
+  .signing-detail-page .btn-confirm-ttd,
+  .signing-detail-page .dosen-btn-reject-outline,
+  .dosen-visual-select {
+    min-height: 44px;
+  }
+
+  .signing-pin-boxes-wrap .pin-boxes-row,
+  .dosen-pin-modal-content .pin-boxes-row {
+    gap: 6px;
+  }
+
+  .signing-pin-boxes-wrap .pin-digit-box,
+  .dosen-pin-modal-content .pin-digit-box {
+    height: 44px;
+    font-size: 18px;
+  }
+}

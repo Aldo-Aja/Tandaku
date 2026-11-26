@@ -32,6 +32,11 @@ class Auth
         }
 
         if (self::$currentUser !== null) {
+            $cachedStatus = strtolower(trim((string) (self::$currentUser['status'] ?? 'active')));
+            if (in_array($cachedStatus, ['inactive', 'suspended'], true)) {
+                self::logout();
+                return null;
+            }
             return self::$currentUser;
         }
 
@@ -46,15 +51,74 @@ class Auth
             return null;
         }
 
+        $status = strtolower(trim((string) ($user['status'] ?? 'active')));
+        if (in_array($status, ['inactive', 'suspended'], true)) {
+            self::logout();
+            return null;
+        }
+
+        // Sinkronkan role & identitas sesi dengan database (AGENTS.md §6.4)
+        if (Session::get('user_role') !== ($user['role'] ?? null)) {
+            Session::set('user_role', $user['role']);
+        }
+        if (!empty($user['name']) && Session::get('user_name') !== $user['name']) {
+            Session::set('user_name', $user['name']);
+        }
+        if (!empty($user['email']) && Session::get('user_email') !== $user['email']) {
+            Session::set('user_email', $user['email']);
+        }
+
         self::$currentUser = $user;
         return self::$currentUser;
+    }
+
+    // Bersihkan cache user dalam satu request
+    public static function clearUserCache(): void
+    {
+        self::$currentUser = null;
     }
 
     // Ambil role pengguna saat ini
     public static function role(): ?string
     {
         $user = self::user();
+        if ($user === null) {
+            return null;
+        }
         return $user['role'] ?? Session::get('user_role');
+    }
+
+    // Cek apakah pengguna adalah Super Admin (termasuk role warisan admin_jurusan)
+    public static function isSuperAdmin(): bool
+    {
+        return in_array(self::role(), ['super_admin', 'admin_jurusan'], true);
+    }
+
+    // Cek apakah pengguna adalah Admin Prodi
+    public static function isAdminProdi(): bool
+    {
+        return self::role() === 'admin_prodi';
+    }
+
+    // Cek apakah pengguna memiliki peran Admin (Super Admin atau Admin Prodi)
+    public static function isAdmin(): bool
+    {
+        return self::isSuperAdmin() || self::isAdminProdi();
+    }
+
+    // Ambil cakupan prodi admin: null untuk Super Admin, string prodi untuk Admin Prodi (fail-closed '' jika kosong)
+    public static function adminProdiScope(): ?string
+    {
+        if (self::isSuperAdmin()) {
+            return null;
+        }
+
+        if (self::isAdminProdi()) {
+            $user = self::user();
+            return trim((string) ($user['prodi'] ?? ''));
+        }
+
+        return '';
     }
 
     // Ambil jabatan aktif pengguna
@@ -87,8 +151,9 @@ class Auth
             return false;
         }
 
-        // Cek status aktif akun
-        if (isset($user['status']) && in_array($user['status'], ['inactive', 'suspended'], true)) {
+        // Tolak login bila akun berstatus nonaktif atau ditangguhkan
+        $status = strtolower(trim((string) ($user['status'] ?? 'active')));
+        if (in_array($status, ['inactive', 'suspended'], true)) {
             return false;
         }
 

@@ -19,6 +19,8 @@ use RuntimeException;
  */
 final class PdfSignatureStamper
 {
+    public const TRIMMED_MARKER = "Tandaku\x00trimmed-v1";
+
     private string $pdf;
     /** @var array<int, array{t:int, off?:int, gen?:int, stm?:int}> */
     private array $xref = [];
@@ -558,11 +560,187 @@ final class PdfSignatureStamper
         return [$llx, $lly, $urx, $ury];
     }
 
+    /**
+     * Pangkas ruang kosong transparan di sekeliling goresan tanda tangan pada citra PNG
+     * dan tambahkan margin transparan simetris agar tanda tangan tepat berada di tengah
+     * serta ukuran kotak pembungkus sesuai dengan panjang/tinggi goresan asli.
+     *
+     * @return array{png: string, has_ink: bool, width: int, height: int}
+     */
+    public static function inspectAndTrimPng(string $pngBytes, int $padding = 6, int $alphaThreshold = 8): array
+    {
+        if (!str_starts_with($pngBytes, "\x89PNG\r\n\x1a\n") || strlen($pngBytes) < 33) {
+            return ['png' => $pngBytes, 'has_ink' => false, 'width' => 0, 'height' => 0];
+        }
+
+        $hdr = unpack('Nw/Nh/Cbd/Cct/Ccm/Cfm/Cil', substr($pngBytes, 16, 13));
+        $initW = is_array($hdr) ? (int) ($hdr['w'] ?? 0) : 0;
+        $initH = is_array($hdr) ? (int) ($hdr['h'] ?? 0) : 0;
+
+        if ($initW <= 0 || $initH <= 0 || $initW > 4096 || $initH > 4096 || ($initW * $initH) > 2500000) {
+            return ['png' => $pngBytes, 'has_ink' => false, 'width' => $initW, 'height' => $initH];
+        }
+
+        if (str_contains($pngBytes, self::TRIMMED_MARKER)) {
+            return [
+                'png'     => $pngBytes,
+                'has_ink' => true,
+                'width'   => $initW,
+                'height'  => $initH,
+            ];
+        }
+
+        try {
+            $self = new self('');
+            $img = $self->decodePng($pngBytes);
+            $w = $img['w'];
+            $h = $img['h'];
+            $alpha = $img['alpha'];
+            $pixels = $img['pixels'];
+            $cs = $img['cs'];
+
+            if ($alpha === null) {
+                return [
+                    'png'     => $pngBytes,
+                    'has_ink' => true,
+                    'width'   => $w,
+                    'height'  => $h,
+                ];
+            }
+
+            $minX = $w;
+            $minY = $h;
+            $maxX = -1;
+            $maxY = -1;
+
+            for ($y = 0; $y < $h; $y++) {
+                $aRow = substr($alpha, $y * $w, $w);
+                if (strspn($aRow, "\x00") === $w) {
+                    continue;
+                }
+                $rowHasInk = false;
+                for ($x = 0; $x < $w; $x++) {
+                    if (ord($aRow[$x]) > $alphaThreshold) {
+                        if (!$rowHasInk) {
+                            $rowHasInk = true;
+                            if ($y < $minY) {
+                                $minY = $y;
+                            }
+                            if ($y > $maxY) {
+                                $maxY = $y;
+                            }
+                        }
+                        if ($x < $minX) {
+                            $minX = $x;
+                        }
+                        if ($x > $maxX) {
+                            $maxX = $x;
+                        }
+                    }
+                }
+            }
+
+            if ($maxX < $minX || $maxY < $minY) {
+                return [
+                    'png'     => $pngBytes,
+                    'has_ink' => false,
+                    'width'   => $w,
+                    'height'  => $h,
+                ];
+            }
+
+            $chunk = static fn(string $t, string $d): string => pack('N', strlen($d)) . $t . $d . pack('N', crc32($t . $d));
+
+            // Jika seluruh kanvas penuh piksel opak (mis. citra uji solid), tidak perlu menambah padding transparan
+            if ($minX === 0 && $minY === 0 && $maxX === ($w - 1) && $maxY === ($h - 1)) {
+                return [
+                    'png'     => $pngBytes,
+                    'has_ink' => true,
+                    'width'   => $w,
+                    'height'  => $h,
+                ];
+            }
+
+            $inkW = $maxX - $minX + 1;
+            $inkH = $maxY - $minY + 1;
+            $pad = max(2, min($padding, (int) floor(min($inkW, $inkH) * 0.20)));
+            $newW = min(4096, $inkW + ($pad * 2));
+            $newH = min(4096, $inkH + ($pad * 2));
+            $padX = (int) floor(($newW - $inkW) / 2);
+            $padY = (int) floor(($newH - $inkH) / 2);
+
+            $emptyRow = "\x00" . str_repeat("\x00\x00\x00\x00", $newW);
+            $padLeftBytes = str_repeat("\x00\x00\x00\x00", $padX);
+            $padRightBytes = str_repeat("\x00\x00\x00\x00", max(0, $newW - $inkW - $padX));
+
+            $scanlines = [];
+            for ($py = 0; $py < $padY; $py++) {
+                $scanlines[] = $emptyRow;
+            }
+
+            $isGray = ($cs === 'DeviceGray');
+            for ($y = $minY; $y <= $maxY; $y++) {
+                $line = "\x00" . $padLeftBytes;
+                $rowPixelBase = $y * $w;
+                for ($x = $minX; $x <= $maxX; $x++) {
+                    $idx = $rowPixelBase + $x;
+                    $aByte = $alpha[$idx];
+                    if (ord($aByte) <= $alphaThreshold) {
+                        $line .= "\x00\x00\x00\x00";
+                    } elseif ($isGray) {
+                        $g = $pixels[$idx];
+                        $line .= $g . $g . $g . $aByte;
+                    } else {
+                        $line .= substr($pixels, $idx * 3, 3) . $aByte;
+                    }
+                }
+                $line .= $padRightBytes;
+                $scanlines[] = $line;
+            }
+
+            $bottomPadCount = max(0, $newH - $inkH - $padY);
+            for ($py = 0; $py < $bottomPadCount; $py++) {
+                $scanlines[] = $emptyRow;
+            }
+
+            $idat = gzcompress(implode('', $scanlines), 6);
+            if ($idat === false) {
+                return ['png' => $pngBytes, 'has_ink' => true, 'width' => $w, 'height' => $h];
+            }
+
+            $outPng = "\x89PNG\r\n\x1a\n"
+                . $chunk('IHDR', pack('NNCCCCC', $newW, $newH, 8, 6, 0, 0, 0))
+                . $chunk('tEXt', self::TRIMMED_MARKER)
+                . $chunk('IDAT', $idat)
+                . $chunk('IEND', '');
+
+            return [
+                'png'     => $outPng,
+                'has_ink' => true,
+                'width'   => $newW,
+                'height'  => $newH,
+            ];
+        } catch (\Throwable) {
+            return [
+                'png'     => $pngBytes,
+                'has_ink' => ($initW > 0 && $initH > 0),
+                'width'   => $initW,
+                'height'  => $initH,
+            ];
+        }
+    }
+
+    public static function trimTransparentPng(string $pngBytes, int $padding = 6, int $alphaThreshold = 8): string
+    {
+        return self::inspectAndTrimPng($pngBytes, $padding, $alphaThreshold)['png'];
+    }
+
     // ------------------------------------------------------------------ gambar PNG -> XObject
 
     /** @return array{obj: int, w: int, h: int} */
     private function buildImageObjects(string $png, callable $alloc, array &$newObjects): array
     {
+        $png = self::trimTransparentPng($png);
         $img = $this->decodePng($png);
         $smaskRef = '';
         if ($img['alpha'] !== null) {
@@ -630,6 +808,9 @@ final class PdfSignatureStamper
             throw new RuntimeException('Tipe warna PNG tidak didukung.');
         }
         $raw = @gzuncompress($idat);
+        if ($raw === false) {
+            $raw = @zlib_decode($idat);
+        }
         if ($raw === false) {
             throw new RuntimeException('Dekompresi PNG gagal.');
         }

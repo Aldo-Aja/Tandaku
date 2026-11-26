@@ -1,0 +1,911 @@
+/* ==========================================================================
+   Admin Jurusan: Dashboard (Audit Trail Hash), Pemantauan Berkas, & Dokumen Masuk
+   Menggunakan DESIGN.md tokens — seluruh teks bermakna >= 12px.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Dashboard (Audit Trail Hash) [Figma 54:3799]
+   -------------------------------------------------------------------------- */
+.audit-trail-page .audit-category-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.audit-trail-page .page-title {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.audit-trail-page .page-subtitle {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.audit-summary-card.audit-metric-clean {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border, #C7D2FE);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 88px;
+}
+
+.audit-metric-clean .summary-card-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.audit-metric-clean .summary-card-val {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.15;
+}
+
+.audit-metric-clean .summary-card-val.audit-metric-stuck {
+  color: var(--color-warning-text, #92400E);
+}
+
+.audit-panel-card.audit-stage-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border, #C7D2FE);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  box-shadow: var(--shadow-card);
+}
+
+.audit-stage-card .panel-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.audit-stage-card .panel-subtitle {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+
+.audit-stage-card .stage-duration-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.audit-stage-card .stage-duration-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.audit-stage-card .stage-name-col {
+  width: 168px;
+  min-width: 168px;
+}
+
+.audit-stage-card .stage-name-text {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-text-body);
+}
+
+.audit-stage-card .stage-meter-track {
+  height: 8px;
+  background-color: #F1F5F9;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.audit-stage-card .stage-meter-fill {
+  height: 8px;
+  border-radius: 4px;
+  transition: width 0.35s ease;
+}
+
+.audit-stage-card .stage-val-col {
+  width: 78px;
+  min-width: 78px;
+}
+
+.audit-stage-card .stage-val-text {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.audit-log-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border, #C7D2FE);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.audit-log-card .card-title-main {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.audit-log-caption {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.audit-hash-table thead th {
+  background-color: var(--color-bg-app);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 10px 20px;
+}
+
+.audit-hash-table tbody td {
+  padding: 18px 20px;
+  border-bottom: 1px solid #F1F5F9;
+  font-size: 12.5px;
+  color: var(--color-text-body);
+}
+
+.audit-hash-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.audit-hash-table .log-id-code {
+  font-size: 12.5px;
+  color: var(--color-text);
+}
+
+.audit-hash-table .log-timestamp,
+.audit-hash-table .log-user-role {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.audit-hash-table .log-user-name {
+  font-size: 12.5px;
+  color: var(--color-text);
+}
+
+.audit-hash-table .log-activity-text {
+  font-size: 12.5px;
+  color: var(--color-text-body);
+}
+
+.audit-hash-table .chain-hash-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-app);
+  color: var(--color-text-body);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.audit-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 84px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.audit-status-pill.is-success {
+  background-color: var(--color-success-bg, #F0FDF4);
+  border-color: var(--color-success, #14A35C);
+  color: var(--color-success-text, #166534);
+}
+
+.audit-status-pill.is-warning {
+  background-color: var(--color-warning-bg, #FFFBEB);
+  border-color: var(--color-warning-border, #FCD34D);
+  color: var(--color-warning-text, #92400E);
+}
+
+.audit-status-pill.is-processing {
+  background-color: var(--color-primary-soft, #F5F3FF);
+  border-color: var(--color-primary-border, #C7D2FE);
+  color: var(--color-primary-text, #4338CA);
+}
+
+.audit-status-pill.is-danger {
+  background-color: var(--color-danger-bg, #FEF2F2);
+  border-color: var(--color-danger-border, #FECACA);
+  color: var(--color-danger-text, #991B1B);
+}
+
+/* --------------------------------------------------------------------------
+   2. Pemantauan Berkas Antrean & Persetujuan Dokumen Masuk [61:6175 / 61:6664]
+   -------------------------------------------------------------------------- */
+.admin-monitoring-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border, #C7D2FE);
+  border-radius: var(--radius-lg);
+}
+
+.admin-queue-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background-color: var(--color-warning-bg, #FFFBEB);
+  border: 1px solid var(--color-warning-border, #FCD34D);
+  color: var(--color-warning-text, #92400E);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-monitoring-table thead th {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background-color: var(--color-bg-app, #F8FAFC);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  padding: 12px 16px;
+}
+
+.admin-monitoring-table tbody td {
+  padding: 15px 16px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 12.5px;
+}
+
+.admin-cell-primary {
+  font-size: 12.5px;
+  color: var(--color-text-body);
+  line-height: 1.35;
+}
+
+.admin-cell-secondary {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 3px;
+}
+
+.admin-sla-subtext {
+  font-size: 12px;
+  color: var(--color-text-body);
+  margin-top: 4px;
+}
+
+.admin-sla-subtext.is-overdue {
+  color: var(--color-danger-text);
+  font-weight: 600;
+}
+
+.btn-admin-row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  height: 28px;
+  padding: 0 14px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-admin-row-action:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+.btn-admin-row-action.is-disabled,
+.btn-admin-row-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background-color: var(--color-bg-app);
+  color: var(--color-text-muted);
+}
+
+.btn-admin-eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-admin-eye:hover {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+.admin-accepted-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 4px;
+  background-color: var(--color-success-bg, #F0FDF4);
+  border: 1px solid var(--color-success, #14A35C);
+  color: var(--color-success-text, #166534);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   3. Modal Pratinjau Dokumen Pengajuan [Figma 61:7731]
+   -------------------------------------------------------------------------- */
+.admin-preview-dialog {
+  max-width: 788px;
+}
+
+.admin-preview-modal-content {
+  border: 1px solid var(--color-primary-border, #C7D2FE);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);
+  overflow: hidden;
+}
+
+.admin-preview-modal-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.admin-preview-modal-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.admin-modal-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-modal-close-btn:hover {
+  background-color: var(--color-bg-app);
+  border-color: var(--color-border);
+}
+
+.admin-preview-modal-body {
+  background-color: #F1F5F9;
+  padding: 24px;
+  display: flex;
+  justify-content: center;
+}
+
+.admin-preview-sheet {
+  width: 100%;
+  max-width: 616px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.12);
+  padding: 36px 40px;
+  color: var(--color-text);
+  text-align: center;
+}
+
+.admin-sheet-doc-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--color-text);
+  margin: 0 0 6px;
+}
+
+.admin-sheet-doc-meta {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin: 0 0 24px;
+}
+
+.admin-sheet-crest {
+  margin: 0 auto 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-sheet-logo {
+  display: block;
+  object-fit: contain;
+}
+
+.admin-sheet-inst-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-text);
+}
+
+.admin-sheet-inst-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary-text);
+}
+
+.admin-sheet-section {
+  margin-bottom: 20px;
+}
+
+.admin-sheet-caption {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0 0 6px;
+}
+
+.admin-sheet-desc {
+  font-size: 12.5px;
+  color: var(--color-text-body);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.admin-sheet-block {
+  text-align: left;
+  background-color: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+
+.admin-sheet-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  margin-bottom: 4px;
+}
+
+.admin-sheet-value {
+  font-size: 13.5px;
+  color: var(--color-text);
+}
+
+.admin-sheet-subvalue {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.admin-sheet-signers-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--color-text-body);
+}
+
+.admin-sheet-signers-list li {
+  margin-bottom: 4px;
+}
+
+.admin-sheet-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 18px 0 24px;
+}
+
+.admin-sheet-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  background-color: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning-text);
+}
+
+.admin-sheet-status-pill.is-verified {
+  background-color: var(--color-success-bg, #F0FDF4);
+  border-color: var(--color-success, #14A35C);
+  color: var(--color-success-text, #166534);
+}
+
+.admin-sheet-status-pill.is-secondary {
+  background-color: var(--color-primary-soft, #F5F3FF);
+  border-color: var(--color-primary-border, #C7D2FE);
+  color: var(--color-primary-text, #4338CA);
+}
+
+.admin-sheet-footer {
+  border-top: 1px solid var(--color-border);
+  padding-top: 18px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.admin-preview-modal-footer {
+  padding: 16px 24px;
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.btn-admin-modal-accept {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 220px;
+  height: 42px;
+  padding: 0 20px;
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary, #5E4AE3);
+  color: var(--color-surface);
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: var(--shadow-button);
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.btn-admin-modal-accept:hover {
+  background-color: var(--color-primary-hover, #6C5AFB);
+  transform: translateY(-1px);
+}
+
+/* --------------------------------------------------------------------------
+   4. Single-Row Filter Bar & Custom Indonesian Calendar Datepicker [61:6175 / 61:6664]
+   -------------------------------------------------------------------------- */
+.admin-doc-filter-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  background-color: var(--color-bg-app, #F8FAFC);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.admin-doc-filter-bar .doc-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.admin-doc-filter-bar .doc-filter-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  margin-bottom: 0;
+}
+
+.admin-doc-filter-bar .doc-filter-select {
+  height: 36px;
+  min-width: 140px;
+  font-size: 12.5px;
+  border-color: var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+}
+
+.admin-doc-filter-bar .doc-filter-select:focus {
+  border-color: var(--color-primary, #5E4AE3);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+  outline: none;
+}
+
+.admin-doc-filter-bar .doc-filter-actions {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.admin-dp {
+  position: relative;
+  display: inline-block;
+}
+
+.admin-dp-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 146px;
+  height: 36px;
+  padding: 0 12px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+
+.admin-dp-trigger.has-value {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.admin-dp-trigger:hover,
+.admin-dp.is-open .admin-dp-trigger {
+  border-color: var(--color-primary, #5E4AE3);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+}
+
+.admin-dp-icon {
+  color: var(--color-primary, #5E4AE3);
+  font-size: 13px;
+}
+
+.admin-dp-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1055;
+  width: 276px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border, #C7D2FE);
+  border-radius: var(--radius-md);
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.14);
+  overflow: hidden;
+}
+
+.admin-dp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background-color: var(--color-primary, #5E4AE3);
+  color: #FFFFFF;
+}
+
+.admin-dp-month-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.admin-dp-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.admin-dp-nav-btn:hover {
+  background-color: rgba(255, 255, 255, 0.28);
+}
+
+.admin-dp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  padding: 8px 10px 4px;
+  text-align: center;
+  background-color: var(--color-bg-app, #F8FAFC);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.admin-dp-weekday {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.admin-dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  padding: 8px 10px;
+}
+
+.admin-dp-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-text-body);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.admin-dp-day:hover:not(.is-outside) {
+  background-color: var(--color-primary-soft, #F5F3FF);
+  color: var(--color-primary, #5E4AE3);
+}
+
+.admin-dp-day.is-outside {
+  color: #94A3B8;
+  cursor: default;
+}
+
+.admin-dp-day.is-today {
+  border: 1px solid var(--color-primary-border, #C7D2FE);
+  font-weight: 700;
+  color: var(--color-primary-text, #4338CA);
+}
+
+.admin-dp-day.is-selected {
+  background-color: var(--color-primary, #5E4AE3);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.admin-dp-day.is-selected:hover {
+  background-color: var(--color-primary-hover, #6C5AFB);
+  color: #FFFFFF;
+}
+
+.admin-dp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-bg-app, #F8FAFC);
+}
+
+.admin-dp-action-btn {
+  border: none;
+  background: transparent;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-dp-action-btn.is-muted {
+  color: var(--color-text-muted);
+}
+
+.admin-dp-action-btn.is-muted:hover {
+  color: var(--color-danger-text, #991B1B);
+  background-color: var(--color-danger-bg, #FEF2F2);
+}
+
+.admin-dp-action-btn.is-primary {
+  color: var(--color-primary, #5E4AE3);
+}
+
+.admin-dp-action-btn.is-primary:hover {
+  background-color: var(--color-primary-soft, #F5F3FF);
+}
+
+/* --------------------------------------------------------------------------
+   5. Responsive Adjustments
+   -------------------------------------------------------------------------- */
+@media (max-width: 1199.98px) {
+  .admin-doc-filter-bar {
+    flex-wrap: wrap;
+  }
+
+  .admin-doc-filter-bar .doc-filter-actions {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .admin-doc-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-doc-filter-bar .doc-filter-group {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .admin-dp,
+  .admin-dp-trigger {
+    width: 100%;
+  }
+
+  .admin-dp-popover {
+    width: 100%;
+    min-width: 260px;
+  }
+  .audit-stage-card .stage-duration-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .audit-stage-card .stage-name-col,
+  .audit-stage-card .stage-meter-track,
+  .audit-stage-card .stage-val-col {
+    width: 100%;
+    min-width: 0;
+    text-align: left !important;
+  }
+
+  .btn-admin-row-action,
+  .btn-admin-eye,
+  .btn-admin-modal-accept {
+    min-height: 44px;
+  }
+
+  .btn-admin-eye {
+    min-width: 44px;
+  }
+
+  .admin-preview-sheet {
+    padding: 24px 20px;
+  }
+
+  .admin-preview-modal-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .btn-admin-modal-accept {
+    width: 100%;
+    min-width: 0;
+  }
+}

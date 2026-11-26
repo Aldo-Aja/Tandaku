@@ -1,4 +1,13 @@
 <?php
+$extraStyles = array_values(array_unique(array_merge(
+    is_array($extraStyles ?? null) ? $extraStyles : [],
+    ['/assets/css/mahasiswa-dashboard-docs.css']
+)));
+$extraScripts = array_values(array_unique(array_merge(
+    is_array($extraScripts ?? null) ? $extraScripts : [],
+    ['/assets/vendor/pdfjs/pdf.min.js', '/assets/js/mahasiswa-dashboard-docs.js']
+)));
+
 $pag = $pagination ?? [
     'total'       => count($documents ?? []),
     'total_all'   => count($documents ?? []),
@@ -44,6 +53,14 @@ $buildDocumentUrl = static function (array $overrides) use ($pag, $preservedPara
     return '/dokumen?' . http_build_query($clean);
 };
 
+$formatIsoToDisplay = static function (string $iso): string {
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $iso)) {
+        return '';
+    }
+    $dt = \DateTimeImmutable::createFromFormat('!Y-m-d', $iso);
+    return ($dt && $dt->format('Y-m-d') === $iso) ? $dt->format('d-m-Y') : '';
+};
+
 $nextSort = ($pag['sort'] ?? 'desc') === 'asc' ? 'desc' : 'asc';
 $sortUrl = $buildDocumentUrl(['sort' => $nextSort, 'page' => 1]);
 $resetUrl = ((int) ($pag['per_page'] ?? 10) !== 10)
@@ -62,9 +79,12 @@ $statusOptions = [
     'DIPROSES'     => 'Diproses',
     'SELESAI'      => 'Selesai',
 ];
+
+$dateFromDisplay = $formatIsoToDisplay((string) ($activeFilters['date_from'] ?? ''));
+$dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''));
 ?>
 <div class="document-page">
-    <!-- Header Halaman Dokumen (Figma 241:498 / 241:756 / 260:1566) -->
+    <!-- Header Halaman Dokumen (Figma 61:2418) -->
     <div class="page-header-strip d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
         <div>
             <span class="page-eyebrow">REPOSITORI DOKUMEN DIGITAL</span>
@@ -75,106 +95,130 @@ $statusOptions = [
         <?php if ($canSubmitDocs): ?>
         <div class="d-flex align-items-center flex-wrap gap-2">
             <a href="/ajukan" class="btn-doc-header-action" title="Katalog Template Surat">
-                <img src="/assets/images/icon_ajukan.svg" alt="" width="16" height="18" class="btn-doc-header-icon">
+                <img src="/assets/images/icon_ajukan.svg" alt="" width="16" height="18" class="btn-doc-header-icon" aria-hidden="true">
                 <span>Ajukan TTD</span>
             </a>
             <a href="/minta" class="btn-doc-header-action" title="Unggah dan Minta Tanda Tangan Mandiri">
-                <img src="/assets/images/icon_meminta.svg" alt="" width="22" height="16" class="btn-doc-header-icon">
+                <img src="/assets/images/icon_meminta.svg" alt="" width="22" height="16" class="btn-doc-header-icon" aria-hidden="true">
                 <span>Minta TTD</span>
             </a>
         </div>
         <?php endif; ?>
     </div>
 
-    <!-- Card Tabel Semua Dokumen Terdaftar -->
-    <div class="dashboard-table-card document-list-card">
-        <div class="dashboard-table-header document-table-header">
-            <div class="d-flex align-items-center flex-wrap gap-2">
-                <h2 class="section-card-title mb-0">Semua Dokumen Terdaftar</h2>
-                <?php if (($activeFilters['q'] ?? '') !== ''): ?>
-                    <a href="<?= e($clearSearchUrl) ?>" class="doc-search-chip" title="Hapus kata kunci pencarian">
-                        <span>Pencarian: &ldquo;<?= e($activeFilters['q']) ?>&rdquo;</span>
-                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                    </a>
-                <?php endif; ?>
-            </div>
+    <!-- Bar Filter Status, Kategori, Datepicker Kalender (61:8304), & Reset langsung di bawah garis header (Figma 61:2418) -->
+    <form method="get" action="/dokumen" class="document-filter-bar mhs-doc-filter-bar" aria-label="Filter daftar dokumen">
+        <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
+        <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 10) ?>">
+        <?php if (($activeFilters['q'] ?? '') !== ''): ?>
+            <input type="hidden" name="q" value="<?= e($activeFilters['q']) ?>">
+        <?php endif; ?>
+
+        <div class="doc-filter-group">
+            <label for="filterStatus" class="doc-filter-label">Status</label>
+            <select name="status" id="filterStatus" class="doc-filter-select" onchange="this.form.submit()">
+                <option value="">Semua Status</option>
+                <?php foreach ($statusOptions as $val => $label): ?>
+                    <option value="<?= e($val) ?>" <?= ($activeFilters['status'] ?? '') === $val ? 'selected' : '' ?>>
+                        <?= e($label) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
         </div>
 
-        <!-- Bar Filter Status, Kategori, Rentang Tanggal, & Reset -->
-        <form method="get" action="/dokumen" class="document-filter-bar" aria-label="Filter daftar dokumen">
-            <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
-            <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 10) ?>">
-            <?php if (($activeFilters['q'] ?? '') !== ''): ?>
-                <input type="hidden" name="q" value="<?= e($activeFilters['q']) ?>">
-            <?php endif; ?>
+        <div class="doc-filter-group">
+            <label for="filterCategory" class="doc-filter-label">Kategori</label>
+            <select name="category" id="filterCategory" class="doc-filter-select doc-filter-select-wide" onchange="this.form.submit()">
+                <option value="">Semua Kategori</option>
+                <?php foreach ($categories ?? [] as $cat): ?>
+                    <option value="<?= e($cat) ?>" <?= ($activeFilters['category'] ?? '') === $cat ? 'selected' : '' ?>>
+                        <?= e($cat) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
 
-            <div class="doc-filter-group">
-                <label for="filterStatus" class="doc-filter-label">STATUS</label>
-                <select name="status" id="filterStatus" class="doc-filter-select" onchange="this.form.submit()">
-                    <option value="">Semua Status</option>
-                    <?php foreach ($statusOptions as $val => $label): ?>
-                        <option value="<?= e($val) ?>" <?= ($activeFilters['status'] ?? '') === $val ? 'selected' : '' ?>>
-                            <?= e($label) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
+        <div class="doc-filter-group mhs-datepicker-wrap" data-mhs-datepicker>
+            <label for="filterDateFromTrigger" class="doc-filter-label">Dari Tanggal</label>
+            <input
+                type="hidden"
+                name="date_from"
+                id="filterDateFrom"
+                data-dp-input
+                value="<?= e($activeFilters['date_from'] ?? '') ?>"
+            >
+            <button
+                type="button"
+                id="filterDateFromTrigger"
+                class="mhs-datepicker-trigger"
+                data-dp-trigger
+                aria-haspopup="dialog"
+                aria-expanded="false"
+            >
+                <span class="mhs-datepicker-value <?= $dateFromDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
+                    <?= $dateFromDisplay !== '' ? e($dateFromDisplay) : 'dd / mm / yyyy' ?>
+                </span>
+                <i class="fa-regular fa-calendar mhs-datepicker-icon" aria-hidden="true"></i>
+            </button>
+            <div class="mhs-datepicker-popover d-none" data-dp-popover role="dialog" aria-label="Pilih tanggal awal"></div>
+        </div>
+
+        <div class="doc-filter-group mhs-datepicker-wrap" data-mhs-datepicker>
+            <label for="filterDateToTrigger" class="doc-filter-label">Sampai Tanggal</label>
+            <input
+                type="hidden"
+                name="date_to"
+                id="filterDateTo"
+                data-dp-input
+                value="<?= e($activeFilters['date_to'] ?? '') ?>"
+            >
+            <button
+                type="button"
+                id="filterDateToTrigger"
+                class="mhs-datepicker-trigger"
+                data-dp-trigger
+                aria-haspopup="dialog"
+                aria-expanded="false"
+            >
+                <span class="mhs-datepicker-value <?= $dateToDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
+                    <?= $dateToDisplay !== '' ? e($dateToDisplay) : 'dd / mm / yyyy' ?>
+                </span>
+                <i class="fa-regular fa-calendar mhs-datepicker-icon" aria-hidden="true"></i>
+            </button>
+            <div class="mhs-datepicker-popover d-none" data-dp-popover role="dialog" aria-label="Pilih tanggal akhir"></div>
+        </div>
+
+        <div class="doc-filter-actions">
+            <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Reset</a>
+        </div>
+
+        <?php if (($activeFilters['q'] ?? '') !== ''): ?>
+            <div class="doc-filter-search-chip-wrap">
+                <a href="<?= e($clearSearchUrl) ?>" class="doc-search-chip" title="Hapus kata kunci pencarian">
+                    <span>Pencarian: &ldquo;<?= e($activeFilters['q']) ?>&rdquo;</span>
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </a>
             </div>
+        <?php endif; ?>
+    </form>
 
-            <div class="doc-filter-group">
-                <label for="filterCategory" class="doc-filter-label">Kategori</label>
-                <select name="category" id="filterCategory" class="doc-filter-select doc-filter-select-wide" onchange="this.form.submit()">
-                    <option value="">Semua Kategori</option>
-                    <?php foreach ($categories ?? [] as $cat): ?>
-                        <option value="<?= e($cat) ?>" <?= ($activeFilters['category'] ?? '') === $cat ? 'selected' : '' ?>>
-                            <?= e($cat) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-
-            <div class="doc-filter-group">
-                <label for="filterDateFrom" class="doc-filter-label">Dari Tanggal</label>
-                <input
-                    type="date"
-                    name="date_from"
-                    id="filterDateFrom"
-                    class="doc-filter-date"
-                    value="<?= e($activeFilters['date_from'] ?? '') ?>"
-                    onchange="this.form.submit()"
-                >
-            </div>
-
-            <div class="doc-filter-group">
-                <label for="filterDateTo" class="doc-filter-label">Sampai Tanggal</label>
-                <input
-                    type="date"
-                    name="date_to"
-                    id="filterDateTo"
-                    class="doc-filter-date"
-                    value="<?= e($activeFilters['date_to'] ?? '') ?>"
-                    onchange="this.form.submit()"
-                >
-            </div>
-
-            <div class="doc-filter-actions">
-                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Reset</a>
-            </div>
-        </form>
-
+    <!-- Card Tabel & Paginasi Dokumen (Figma 61:2476) -->
+    <div class="dashboard-table-card document-list-card">
         <div class="table-responsive document-table-responsive">
             <table class="table document-table <?= $isTableFilled ? 'is-table-filled' : '' ?> mb-0 align-middle">
+                <caption class="visually-hidden">Semua Dokumen Terdaftar</caption>
                 <thead>
                     <tr>
-                        <th scope="col" style="width: 32%;">DOKUMEN</th>
+                        <th scope="col" style="width: 31%;">DOKUMEN</th>
                         <th scope="col" style="width: 14%;" aria-sort="<?= ($pag['sort'] ?? 'desc') === 'asc' ? 'ascending' : 'descending' ?>">
                             <a href="<?= e($sortUrl) ?>" class="table-sort-trigger" title="Urutkan berdasarkan tanggal pengajuan">
                                 <span>DIAJUKAN PADA</span>
                                 <i class="fa-solid fa-chevron-down table-sort-icon <?= ($pag['sort'] ?? 'desc') === 'asc' ? 'is-asc' : '' ?>" aria-hidden="true"></i>
                             </a>
                         </th>
-                        <th scope="col" style="width: 26%;">TAHAP SAAT INI</th>
+                        <th scope="col" style="width: 24%;">TAHAP SAAT INI</th>
                         <th scope="col" class="text-center" style="width: 15%;">STATUS</th>
-                        <th scope="col" class="text-center" style="width: 13%;">AKSI</th>
+                        <th scope="col" class="text-center" style="width: 16%;">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -195,14 +239,23 @@ $statusOptions = [
                             </td>
                         </tr>
                     <?php else: ?>
-                        <?php foreach ($documents as $doc): ?>
+                        <?php foreach ($documents as $doc):
+                            $docId = (string) ($doc['id'] ?? '');
+                            $docStatusUpper = strtoupper((string) ($doc['status'] ?? ''));
+                            $isCompletedRow = ($docStatusUpper === 'SELESAI' && $currentDocRole !== 'admin_jurusan');
+                            $trackingHref = '/pelacakan/detail?id=' . rawurlencode($docId);
+                            $previewHref = '/dokumen/pratinjau?id=' . rawurlencode($docId);
+                            $downloadHref = '/dokumen/unduh?id=' . rawurlencode($docId);
+                            $actionLabel = (string) ($doc['action_label'] ?? 'Lihat');
+                            $actionUrl = (string) ($doc['action_url'] ?? $trackingHref);
+                        ?>
                             <tr>
                                 <td>
-                                    <a href="/pelacakan/detail?id=<?= e(rawurlencode($doc['id'])) ?>" class="doc-title doc-title-link">
+                                    <a href="<?= e($trackingHref) ?>" class="doc-title doc-title-link">
                                         <?= e($doc['title']) ?>
                                     </a>
                                     <div class="doc-meta font-mono">
-                                        <?= e($doc['id']) ?> | <?= e($doc['version']) ?>
+                                        <?= e($docId) ?> | <?= e($doc['version']) ?>
                                     </div>
                                 </td>
 
@@ -222,9 +275,31 @@ $statusOptions = [
                                 </td>
 
                                 <td class="text-center">
-                                    <a href="<?= e($doc['action_url']) ?>" class="btn-table-action">
-                                        <?= e($doc['action_label']) ?>
-                                    </a>
+                                    <?php if ($isCompletedRow): ?>
+                                        <div class="doc-action-group">
+                                            <button
+                                                type="button"
+                                                class="btn-table-action-preview btn-doc-preview-completed"
+                                                data-doc-id="<?= e($docId) ?>"
+                                                data-doc-title="<?= e($doc['title']) ?>"
+                                                data-doc-version="<?= e($doc['version']) ?>"
+                                                data-preview-url="<?= e($previewHref) ?>"
+                                                data-download-url="<?= e($downloadHref) ?>"
+                                                data-tracking-url="<?= e($trackingHref) ?>"
+                                                title="Pratinjau dokumen PDF selesai <?= e($doc['title']) ?>"
+                                            >
+                                                <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                                                <span>Pratinjau</span>
+                                            </button>
+                                            <a href="<?= e($downloadHref) ?>" class="btn-table-action" title="Unduh dokumen final <?= e($doc['title']) ?>">
+                                                Unduh
+                                            </a>
+                                        </div>
+                                    <?php else: ?>
+                                        <a href="<?= e($actionUrl) ?>" class="btn-table-action">
+                                            <?= e($actionLabel) ?>
+                                        </a>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -240,5 +315,69 @@ $statusOptions = [
             'selectId'    => 'documentPerPage',
             'ariaLabel'   => 'Navigasi halaman dokumen',
         ]); ?>
+    </div>
+</div>
+
+<!-- Modal Pratinjau Dokumen Pengajuan Selesai (Figma 61:3598) -->
+<div class="modal fade" id="completedDocPreviewModal" tabindex="-1" aria-labelledby="completedPreviewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable mhs-preview-modal-dialog">
+        <div class="modal-content mhs-preview-modal-content">
+            <div class="mhs-preview-modal-header">
+                <div class="mhs-preview-header-left">
+                    <h2 class="mhs-preview-title" id="completedPreviewModalLabel">Pratinjau Dokumen Pengajuan</h2>
+                    <div class="mhs-preview-meta-row">
+                        <?php partial('status-badge', ['status' => 'SELESAI']); ?>
+                        <span class="mhs-preview-doc-id font-mono" id="completedPreviewDocMeta">DOC-2026-00001</span>
+                        <span class="text-muted small text-truncate" id="completedPreviewDocTitle">Dokumen Final</span>
+                    </div>
+                </div>
+
+                <div class="mhs-preview-header-actions">
+                    <a href="/pelacakan/detail" id="completedPreviewTrackingLink" class="btn-mhs-modal-secondary">
+                        <i class="fa-solid fa-route" aria-hidden="true"></i>
+                        <span>Pelacakan Berkas</span>
+                    </a>
+                    <a href="/dokumen/unduh" id="completedPreviewDownloadLink" class="btn-mhs-modal-primary">
+                        <i class="fa-solid fa-download" aria-hidden="true"></i>
+                        <span>Unduh PDF</span>
+                    </a>
+                    <button type="button" class="mhs-preview-close-btn" data-bs-dismiss="modal" aria-label="Tutup pratinjau">
+                        <img src="/assets/images/icon_modal_close.svg" alt="" width="15" height="15" aria-hidden="true">
+                    </button>
+                </div>
+            </div>
+
+            <div class="mhs-preview-toolbar">
+                <div class="mhs-preview-toolbar-group" role="group" aria-label="Navigasi halaman PDF">
+                    <button type="button" class="btn-mhs-pdf-ctrl" id="btnCompletedPrevPage" aria-label="Halaman sebelumnya" disabled>
+                        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                    </button>
+                    <span class="mhs-preview-page-badge" id="completedPreviewPageBadge">HALAMAN 1 / 1</span>
+                    <button type="button" class="btn-mhs-pdf-ctrl" id="btnCompletedNextPage" aria-label="Halaman berikutnya" disabled>
+                        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                <div class="mhs-preview-toolbar-group" role="group" aria-label="Kontrol perbesaran PDF">
+                    <button type="button" class="btn-mhs-pdf-ctrl" id="btnCompletedZoomOut" aria-label="Perkecil pratinjau" disabled>
+                        <i class="fa-solid fa-minus" aria-hidden="true"></i>
+                    </button>
+                    <span class="mhs-preview-zoom-badge" id="completedPreviewZoomBadge">ZOOM 100%</span>
+                    <button type="button" class="btn-mhs-pdf-ctrl" id="btnCompletedZoomIn" aria-label="Perbesar pratinjau" disabled>
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="modal-body mhs-preview-modal-body">
+                <div class="mhs-preview-canvas-stage">
+                    <div class="mhs-preview-status-box" id="completedPreviewStatusBox" role="status" aria-live="polite">
+                        <i class="fa-solid fa-spinner fa-spin fs-3 text-primary" id="completedPreviewStatusIcon" aria-hidden="true"></i>
+                        <span id="completedPreviewStatusText">Memuat pratinjau dokumen PDF terenkripsi…</span>
+                    </div>
+                    <canvas id="completedPreviewPdfCanvas" class="mhs-preview-pdf-canvas d-none" aria-label="Pratinjau dokumen PDF selesai"></canvas>
+                </div>
+            </div>
+        </div>
     </div>
 </div>

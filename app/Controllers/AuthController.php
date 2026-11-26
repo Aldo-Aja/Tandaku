@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\Env;
 use App\Helpers\Auth;
 use App\Helpers\Captcha;
 use App\Helpers\Csrf;
@@ -20,9 +21,14 @@ class AuthController extends Controller
             return;
         }
 
+        $ssoUrl = trim((string) Env::get('SSO_LOGIN_URL', ''));
+        $captchaEnabled = filter_var(Env::get('RECAPTCHA_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN);
+
         $this->render('auth/login', [
-            'pageTitle' => 'Masuk - Tandaku',
-            'csrfToken' => Csrf::getToken(),
+            'pageTitle'      => 'Masuk - Tandaku',
+            'csrfToken'      => Csrf::getToken(),
+            'ssoUrl'         => $ssoUrl,
+            'captchaEnabled' => $captchaEnabled,
         ], 'auth');
     }
 
@@ -37,13 +43,16 @@ class AuthController extends Controller
             return;
         }
 
-        // Validasi Captcha ("Saya bukan robot")
-        // $captchaResponse = (string)($_POST['g-recaptcha-response'] ?? '');
-        // if (!Captcha::verify($captchaResponse)) {
-        //     Session::setFlash('danger', 'Silakan selesaikan verifikasi "Saya bukan robot" terlebih dahulu.');
-        //     $this->redirect('/login');
-        //     return;
-        // }
+        // Validasi Captcha ("Saya bukan robot") bila diaktifkan di konfigurasi
+        $captchaEnabled = filter_var(Env::get('RECAPTCHA_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN);
+        if ($captchaEnabled) {
+            $captchaResponse = (string) ($_POST['g-recaptcha-response'] ?? '');
+            if (!Captcha::verify($captchaResponse)) {
+                Session::setFlash('danger', 'Silakan selesaikan verifikasi "Saya bukan robot" terlebih dahulu.');
+                $this->redirect('/login');
+                return;
+            }
+        }
 
         $email = trim($_POST['email'] ?? '');
         $password = (string)($_POST['password'] ?? '');

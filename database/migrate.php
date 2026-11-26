@@ -68,9 +68,9 @@ try {
     $hasUsers = $appPdo->query("SELECT 1 FROM information_schema.tables WHERE table_name = 'users'")->fetch();
     if ($hasUsers) {
         $appPdo->exec("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check");
-        $appPdo->exec("UPDATE users SET role = 'admin_jurusan' WHERE role = 'admin'");
+        $appPdo->exec("UPDATE users SET role = 'super_admin' WHERE role = 'admin'");
         $appPdo->exec("UPDATE users SET role = 'mahasiswa_berpangkat' WHERE role = 'ketua'");
-        $appPdo->exec("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin_jurusan', 'dosen', 'mahasiswa_berpangkat', 'mahasiswa'))");
+        $appPdo->exec("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('super_admin', 'admin_prodi', 'admin_jurusan', 'dosen', 'mahasiswa_berpangkat', 'mahasiswa'))");
     }
 
     // Eksekusi schema.sql

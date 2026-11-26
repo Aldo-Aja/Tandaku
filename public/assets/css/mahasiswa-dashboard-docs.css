@@ -1,0 +1,836 @@
+/* ==========================================================================
+   Tandaku Mahasiswa: Dashboard, Dokumen Saya, Modal Pratinjau & Pelacakan
+   Figma Nodes: 61:2241, 61:8103, 61:8116, 61:2418, 61:8304, 61:3598, 61:2628
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Dasbor Mahasiswa (61:2241 + 61:8103 / 61:8116)
+   -------------------------------------------------------------------------- */
+.mhs-dashboard-page .page-header-strip {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--color-primary-border);
+}
+
+.mhs-dashboard-page .page-eyebrow {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.mhs-dashboard-page .page-title {
+  font-size: clamp(24px, 2.2vw, 28px);
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.25;
+}
+
+.mhs-dashboard-page .page-subtitle {
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+}
+
+.mhs-dashboard-page .dashboard-metrics-strip {
+  padding-top: 8px;
+  gap: clamp(20px, 3vw, 48px);
+}
+
+.mhs-dashboard-page .metric-item {
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 6px 0;
+  box-shadow: none;
+}
+
+.mhs-dashboard-page .metric-item:hover {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.mhs-dashboard-page .metric-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.mhs-dashboard-page .metric-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.15;
+  margin-bottom: 8px;
+}
+
+.mhs-dashboard-page .metric-sub {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
+
+/* Interactive Action Tiles (AJUKAN & MEMINTA - Figma 61:8103 & 61:8116) */
+.mhs-dashboard-page .dashboard-action-tiles-row {
+  margin: 34px 0;
+  gap: clamp(32px, 7vw, 108px);
+  flex-wrap: wrap;
+}
+
+.mhs-dashboard-page .action-tile-btn {
+  width: 148px;
+  height: 148px;
+  border: 2.5px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-primary);
+  box-shadow: 0 4px 12px rgba(94, 74, 227, 0.06);
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.mhs-dashboard-page .action-tile-btn:hover,
+.mhs-dashboard-page .action-tile-btn:focus-visible {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #FFFFFF;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(94, 74, 227, 0.28);
+}
+
+.mhs-dashboard-page .action-tile-btn:active {
+  background-color: var(--color-primary-strong);
+  border-color: var(--color-primary-strong);
+  color: #FFFFFF;
+  transform: translateY(0);
+}
+
+.mhs-dashboard-page .action-tile-label {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+/* Section header above table matching Figma 61:2315 */
+.mhs-section-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.mhs-section-heading {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0;
+}
+
+.mhs-dashboard-page .dashboard-table-card,
+.document-page .dashboard-table-card {
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.mhs-dashboard-page .btn-dashboard-see-all {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  border-radius: var(--radius-sm);
+  min-width: 128px;
+  height: 36px;
+  padding: 0 18px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: var(--shadow-button);
+}
+
+.mhs-dashboard-page .btn-dashboard-see-all:hover,
+.mhs-dashboard-page .btn-dashboard-see-all:focus-visible {
+  background-color: var(--color-primary-hover);
+  color: #FFFFFF;
+}
+
+/* --------------------------------------------------------------------------
+   2. Dokumen Saya (61:2418) + Interactive Search & Datepicker (61:8304)
+   -------------------------------------------------------------------------- */
+.document-page .page-header-strip {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--color-primary-border);
+}
+
+.document-page .page-eyebrow {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.document-page .page-title {
+  font-size: clamp(24px, 2.2vw, 28px);
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.25;
+}
+
+.document-page .page-subtitle {
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+}
+
+.document-page .btn-doc-header-action {
+  border: 1px solid var(--color-primary-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  border-radius: var(--radius-sm);
+  height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.document-page .btn-doc-header-action:hover,
+.document-page .btn-doc-header-action:focus-visible {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-text);
+}
+
+.document-filter-bar.mhs-doc-filter-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 0 0 18px 0;
+  background-color: transparent;
+  border-bottom: none;
+}
+
+.doc-filter-search-chip-wrap {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding-bottom: 4px;
+}
+
+.document-page .doc-filter-select {
+  height: 36px;
+  min-width: 156px;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  padding: 0 12px;
+}
+
+.document-page .doc-filter-select-wide {
+  min-width: 186px;
+}
+
+.document-page .doc-filter-select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+}
+
+.document-page .btn-doc-filter-reset {
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+@media (max-width: 1199.98px) {
+  .document-filter-bar.mhs-doc-filter-bar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .doc-filter-search-chip-wrap {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+}
+
+/* Custom Calendar Datepicker (Figma 61:8304) */
+.mhs-datepicker-wrap {
+  position: relative;
+}
+
+.mhs-datepicker-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 148px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.mhs-datepicker-trigger:hover {
+  border-color: var(--color-primary);
+}
+
+.mhs-datepicker-trigger[aria-expanded="true"] {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+}
+
+.mhs-datepicker-value.is-placeholder {
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.mhs-datepicker-icon {
+  color: var(--color-text);
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.mhs-datepicker-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1060;
+  width: 280px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16);
+  padding: 12px;
+}
+
+.mhs-dp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.mhs-dp-month-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-align: center;
+  flex: 1 1 auto;
+}
+
+.mhs-dp-nav-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  transition: background-color 0.15s ease;
+}
+
+.mhs-dp-nav-btn:hover,
+.mhs-dp-nav-btn:focus-visible {
+  background-color: rgba(255, 255, 255, 0.32);
+}
+
+.mhs-dp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.mhs-dp-weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: 0.02em;
+}
+
+.mhs-dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.mhs-dp-day {
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.mhs-dp-day:hover:not(:disabled) {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-text);
+}
+
+.mhs-dp-day.is-today {
+  border: 1px solid var(--color-primary-border);
+}
+
+.mhs-dp-day.is-selected {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.mhs-dp-day.is-outside {
+  color: var(--color-text-faint);
+  font-weight: 400;
+}
+
+.mhs-dp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.mhs-dp-footer-btn {
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text-body);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mhs-dp-footer-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+  background-color: var(--color-primary-soft);
+}
+
+.mhs-dp-footer-btn.is-today-btn {
+  color: var(--color-primary-text);
+  border-color: var(--color-primary-border);
+  background-color: var(--color-primary-soft);
+}
+
+/* Action cell buttons */
+.doc-action-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.btn-table-action-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 1px solid var(--color-primary-border);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.btn-table-action-preview:hover,
+.btn-table-action-preview:focus-visible {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.document-page .btn-table-action,
+.mhs-dashboard-page .btn-table-action {
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.document-page .btn-table-action:hover,
+.mhs-dashboard-page .btn-table-action:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+  background-color: var(--color-primary-soft);
+}
+
+/* --------------------------------------------------------------------------
+   3. Modal Pratinjau Dokumen Selesai (Figma 61:3598)
+   -------------------------------------------------------------------------- */
+.mhs-preview-modal-dialog {
+  max-width: 860px;
+}
+
+.mhs-preview-modal-content {
+  background-color: var(--color-bg-app);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 56px rgba(15, 23, 42, 0.24);
+  overflow: hidden;
+}
+
+.mhs-preview-modal-header {
+  background-color: var(--color-surface);
+  border-bottom: 1.5px solid var(--color-primary-border);
+  padding: 18px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.mhs-preview-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mhs-preview-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0;
+  line-height: 1.25;
+}
+
+.mhs-preview-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mhs-preview-doc-id {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.mhs-preview-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-mhs-modal-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-mhs-modal-secondary:hover {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-text);
+}
+
+.btn-mhs-modal-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow-button);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.btn-mhs-modal-primary:hover {
+  background-color: var(--color-primary-hover);
+  color: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+.mhs-preview-close-btn {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.mhs-preview-close-btn:hover {
+  background-color: var(--color-bg-app);
+  border-color: var(--color-primary-border);
+}
+
+.mhs-preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 24px;
+  background-color: var(--color-surface-alt);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.mhs-preview-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mhs-preview-page-badge,
+.mhs-preview-zoom-badge {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-body);
+}
+
+.btn-mhs-pdf-ctrl {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all 0.15s ease;
+}
+
+.btn-mhs-pdf-ctrl:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+.btn-mhs-pdf-ctrl:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mhs-preview-modal-body {
+  padding: 24px;
+  background-color: #EEF2F7;
+  min-height: 460px;
+  max-height: 70vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.mhs-preview-canvas-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.mhs-preview-pdf-canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background-color: #FFFFFF;
+  border: 1px solid var(--color-primary-border);
+  border-radius: 6px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+}
+
+.mhs-preview-status-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 48px 24px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  width: 100%;
+  max-width: 520px;
+  color: var(--color-text-body);
+  font-size: 13.5px;
+}
+
+/* --------------------------------------------------------------------------
+   4. Pelacakan Berkas Refinements (Figma 61:2628 & DESIGN.md §8)
+   -------------------------------------------------------------------------- */
+.tracking-page .tracking-header-section {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--color-primary-border);
+}
+
+.tracking-page .back-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.tracking-page .back-link:hover {
+  color: var(--color-primary);
+}
+
+.tracking-page .tracking-metrics-strip {
+  border-top: none;
+  border-bottom: 1px solid var(--color-primary-border);
+  padding: 14px 0 22px 0;
+}
+
+.tracking-page .tracking-metric-col .metric-label {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.tracking-page .tracking-metric-col .metric-value {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.tracking-page .timeline-capsule-track {
+  background-color: #E0E7FF;
+}
+
+.tracking-page .timeline-label-col .step-detail,
+.tracking-page .review-actor-text,
+.tracking-page .review-topic-body,
+.tracking-page .doc-file-meta {
+  font-size: 12px;
+}
+
+.tracking-page .review-index-badge {
+  font-size: 12px;
+}
+
+.tracking-page .rev-id-pill {
+  font-size: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   5. Responsive Mobile & Tablet Adjustments (>= 44px touch targets)
+   -------------------------------------------------------------------------- */
+@media (max-width: 767.98px) {
+  .mhs-dashboard-page .dashboard-metrics-strip {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .mhs-section-top-bar {
+    flex-wrap: wrap;
+  }
+
+  .document-filter-bar.mhs-doc-filter-bar {
+    padding: 0 0 16px 0;
+  }
+
+  .mhs-datepicker-trigger {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .mhs-datepicker-popover {
+    width: min(296px, calc(100vw - 48px));
+  }
+
+  .btn-table-action-preview,
+  .document-page .btn-table-action,
+  .mhs-dashboard-page .btn-table-action {
+    min-height: 36px;
+    padding: 0 12px;
+  }
+
+  .mhs-preview-modal-header,
+  .mhs-preview-toolbar,
+  .mhs-preview-modal-body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .btn-mhs-modal-primary,
+  .btn-mhs-modal-secondary,
+  .mhs-preview-close-btn {
+    min-height: 44px;
+  }
+}

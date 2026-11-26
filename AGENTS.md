@@ -16,11 +16,12 @@ Stack:
 Tandaku memproses pengajuan dokumen mahasiswa Jurusan TIK (PNJ) yang harus ditandatangani secara berjenjang, difinalisasi secara kriptografis, lalu dapat diverifikasi publik.
 
 ### Role akun (login)
-Empat role akun. Role disimpan di server dan hanya Admin Jurusan yang dapat mengubahnya.
+Lima role akun utama (`super_admin`, `admin_prodi`, `dosen`, `mahasiswa_berpangkat`, `mahasiswa`), dengan kompatibilitas `admin_jurusan` diperlakukan setara `super_admin` untuk data warisan. Role dan status aktif disimpan di server dan hanya Admin berwenang yang dapat mengubahnya sesuai tingkatannya.
 
 | Role | Fungsi |
 |---|---|
-| Admin Jurusan | Kelola pengguna, role, dan jabatan; melihat audit trail hash dan metrik (total dokumen, durasi, dokumen nyangkut); menyetujui konfigurasi rantai tanda tangan per jenis dokumen (bila diputuskan PM). **Tidak menandatangani** dan tidak mengubah dokumen atau audit log |
+| Super Admin (`super_admin` / kompatibel `admin_jurusan`) | Mengelola seluruh program studi: pengguna, role, jabatan, aktivasi/`Deactive` akun, dan hak akses (termasuk akun `super_admin` dan `admin_prodi`); melihat audit trail hash dan metrik lintas prodi; menyetujui konfigurasi rantai tanda tangan per jenis dokumen (bila diputuskan PM). **Tidak menandatangani**, tidak mendekripsi/mengunduh isi PDF, dan tidak mengubah/menghapus audit log |
+| Admin Prodi (`admin_prodi`) | Mengelola akun `Mahasiswa` dan `Dosen` (termasuk tambah, edit, aktivasi/`Deactive`, dan penugasan jabatan), serta memantau metadata dokumen, antrean, dan audit trail **hanya pada `prodi` miliknya**. **Dilarang** mengelola akun Admin (`super_admin` / `admin_prodi`), melihat/mengubah data prodi lain, menandatangani dokumen, mendekripsi/mengunduh isi PDF, atau mengubah/menghapus audit log |
 | Dosen | Autentikasi, mengelola tanda tangan digital dan PIN, menandatangani / menolak / meminta revisi pada tahap aktifnya. Jabatan tahap berjenjang: Dosen Pembimbing, Koordinator Prodi, Kajur (lihat Keputusan Terbuka #2) |
 | Mahasiswa Berpangkat | Mahasiswa dengan jabatan organisasi kemahasiswaan aktif (mis. Ketua Himpunan, Ketua KSM). Semua kemampuan Mahasiswa biasa, ditambah menandatangani pada tahap yang memang mensyaratkan jabatannya (jenis dokumen kemahasiswaan), selama jabatan masih berlaku |
 | Mahasiswa | Mahasiswa biasa: mengajukan dokumen PDF, mengelola tanda tangan pengaju, memantau tahap, mengunggah revisi, mengunduh hasil, memverifikasi |
@@ -32,18 +33,24 @@ Empat role akun. Role disimpan di server dan hanya Admin Jurusan yang dapat meng
 | Sistem | Aktor otomatis untuk Pemrosesan Kriptografi & Finalisasi |
 
 ### Matriks hak akses (usulan; ✓ = boleh, ✗ = tidak, "…" = bersyarat)
-| Kemampuan | Admin Jurusan | Dosen | Mhs Berpangkat | Mahasiswa |
-|---|---|---|---|---|
-| Login, kelola TTD & PIN sendiri | ✗ | ✓ | ✓ | ✓ (TTD pengaju) |
-| Mengajukan dokumen, revisi v2/v3 | ✗ | ✗ | ✓ | ✓ |
-| Memantau dan mengunduh dokumen | metadata saja | … yang ditugaskan | … miliknya | … miliknya |
-| Menandatangani, menolak, minta revisi | ✗ | … tahap aktifnya | … tahap aktif + jabatan berlaku | ✗ |
-| Antrean Dokumen + Bulk Sign | ✗ | ✓ | … bila punya tahap | ✗ |
-| Audit Trail Hash dan metrik | ✓ (baca saja) | ✗ | ✗ | ✗ |
-| Kelola pengguna, role, jabatan | ✓ | ✗ | ✗ | ✗ |
-| Verifikasi keaslian dokumen | ✓ | ✓ | ✓ | ✓ (Guest juga) |
+| Kemampuan | Super Admin | Admin Prodi | Dosen | Mhs Berpangkat | Mahasiswa |
+|---|---|---|---|---|---|
+| Login, kelola TTD & PIN sendiri | ✗ (profil/password saja) | ✗ (profil/password saja) | ✓ | ✓ | ✓ (TTD pengaju) |
+| Mengajukan dokumen, revisi v2/v3 | ✗ | ✗ | ✗ | ✓ | ✓ |
+| Memantau dan mengunduh dokumen | metadata saja (semua prodi) | metadata saja (prodi sendiri) | … yang ditugaskan | … miliknya | … miliknya |
+| Menandatangani, menolak, minta revisi | ✗ | ✗ | … tahap aktifnya | … tahap aktif + jabatan berlaku | ✗ |
+| Antrean Dokumen + Bulk Sign | ✗ | ✗ | ✓ | … bila punya tahap | ✗ |
+| Audit Trail Hash dan metrik | ✓ (baca saja, semua prodi) | ✓ (baca saja, prodi sendiri) | ✗ | ✗ | ✗ |
+| Kelola pengguna, role, jabatan, Deactive/Aktifkan | ✓ (semua role & prodi) | … Mhs & Dosen prodi sendiri saja | ✗ | ✗ | ✗ |
+| Verifikasi keaslian dokumen | ✓ | ✓ | ✓ | ✓ | ✓ (Guest juga) |
 
-Matriks ini adalah usulan sampai PM mengonfirmasi (Keputusan Terbuka #9 dan #10). Dokumen yang tidak ditugaskan kepada seorang pengguna tidak dapat dibuka, diunduh, atau didekripsi oleh pengguna itu, apa pun rolenya (termasuk Admin Jurusan).
+Matriks ini adalah usulan sampai PM mengonfirmasi (Keputusan Terbuka #9 dan #10). Dokumen yang tidak ditugaskan kepada seorang pengguna tidak dapat dibuka, diunduh, atau didekripsi oleh pengguna itu, apa pun rolenya (termasuk Super Admin dan Admin Prodi).
+
+### Status akun (`Deactive` & Aktivasi Ulang)
+- Akun pengguna memiliki status `active`, `inactive` (`Deactive`), atau `suspended`.
+- `Super Admin` dapat menonaktifkan (`Deactive`) atau mengaktifkan kembali akun Mahasiswa, Dosen, maupun Admin lain; `Admin Prodi` hanya dapat menonaktifkan/mengaktifkan kembali akun Mahasiswa dan Dosen pada `prodi` miliknya. Admin tidak dapat menonaktifkan dirinya sendiri.
+- Setiap perubahan status akun wajib dicatat ke `audit_logs` (pelaku, target, status lama, status baru).
+- Akun berstatus `inactive` atau `suspended` ditolak saat login (`Auth::attempt()`) dan sesi yang sedang berjalan otomatis diakhiri (`Auth::user()`).
 
 ### Use case (sesuai EAP)
 1. Autentikasi Pengguna
@@ -105,7 +112,7 @@ Prioritas, scope, acceptance criteria, dependency, Definition of Done. Menjaga b
 ### Database Manager
 - Skema PostgreSQL, constraint, index, migration SQL yang dapat diulang, transaksi, integritas.
 - Tabel inti (usulan): users, user_positions (jabatan, masa mulai dan berakhir), documents, document_versions, signing_steps (urutan tahap per dokumen, memuat `required_role`, `required_position`, dan penandatangan yang ditugaskan), signatures, revision_notes, verification_codes, audit_logs, user_pins (hash), **document_page_hashes**.
-- `users.role` memakai CHECK constraint / enum: `admin_jurusan`, `dosen`, `mahasiswa_berpangkat`, `mahasiswa`. `user_positions` menyimpan jabatan (Ketua Himpunan, Ketua KSM, Koordinator Prodi, dst.) dengan `valid_from` / `valid_until`; status Mahasiswa Berpangkat diturunkan dari jabatan aktif, bukan dari flag manual yang bisa basi. Perubahan role dan jabatan dicatat di audit log.
+- `users.role` memakai CHECK constraint / enum: `super_admin`, `admin_prodi`, `admin_jurusan` (kompatibilitas warisan setara `super_admin`), `dosen`, `mahasiswa_berpangkat`, `mahasiswa`. `user_positions` menyimpan jabatan (Ketua Himpunan, Ketua KSM, Koordinator Prodi, dst.) dengan `valid_from` / `valid_until`; status Mahasiswa Berpangkat diturunkan dari jabatan aktif, bukan dari flag manual yang bisa basi. Perubahan role, jabatan, dan status aktif/`Deactive` akun dicatat di audit log.
 - `document_versions` menyimpan: `document_hash` (kepala chain, hex SHA-256), `page_count`, path `.enc`, `encrypted_key` (kunci AES terbungkus), `iv`, `auth_tag`. Tidak ada kolom kunci AES plaintext.
 - `document_page_hashes`: `document_version_id`, `page_no`, `page_hash`, `chain_hash`; unik pada (`document_version_id`, `page_no`); append-only.
 - Status & tahap memakai CHECK constraint / enum; timestamp `timestamptz`; FK dengan perilaku eksplisit.
@@ -215,8 +222,8 @@ Dihitung atas **PDF final** (setelah tanda tangan terakhir), **sebelum** enkrips
 
 - Satu role guard dan satu document authorization helper; tidak ada pengecekan role ad hoc per halaman.
 - Default deny: aksi tanpa aturan eksplisit ditolak.
-- Hanya Admin Jurusan yang dapat mengubah role atau jabatan, dan setiap perubahan dicatat di audit log dengan pelaku, target, nilai lama, dan nilai baru.
-- Pemisahan tugas: Admin Jurusan tidak dapat menandatangani, tidak dapat mengubah atau menghapus audit log, dan tidak dapat mendekripsi dokumen yang tidak ditugaskan kepadanya. Tidak ada pengguna yang dapat mengubah role atau jabatannya sendiri.
+- Hanya `Super Admin` (atau `Admin Prodi` terbatas pada Mahasiswa & Dosen di `prodi` miliknya) yang dapat mengubah role, jabatan, atau status aktif/`Deactive` akun, dan setiap perubahan dicatat di audit log dengan pelaku, target, nilai lama, dan nilai baru.
+- Pemisahan tugas: `Super Admin` maupun `Admin Prodi` (serta role warisan `admin_jurusan`) tidak dapat menandatangani, tidak dapat mengubah atau menghapus audit log, dan tidak dapat mendekripsi dokumen yang tidak ditugaskan kepadanya. `Admin Prodi` tidak dapat mengelola akun Admin maupun mengakses/mengubah data `prodi` lain. Tidak ada pengguna yang dapat mengubah role, jabatan, atau status aktifnya sendiri.
 - Penandatangan tahap diverifikasi ulang di server saat submit (role + jabatan berlaku + tahap aktif + PIN), tidak cukup dengan tombol di UI.
 - Sesi pengguna yang rolenya atau jabatannya diubah harus memuat ulang haknya (invalidasi sesi atau cek ke database tiap aksi sensitif).
 - Mahasiswa Berpangkat tidak boleh menandatangani dokumen yang ia ajukan sendiri.

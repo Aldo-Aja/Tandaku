@@ -15,8 +15,20 @@ $docTitle = isset($documentTitle) && is_string($documentTitle) && trim($document
 $pageCount = isset($totalPages) && (int) $totalPages > 0 ? (int) $totalPages : 1;
 $initialPage = isset($currentPage) && (int) $currentPage > 0 ? min($pageCount, (int) $currentPage) : 1;
 $previewUrl = isset($pdfPreviewUrl) && is_string($pdfPreviewUrl) ? trim($pdfPreviewUrl) : '';
-$sigSrc = isset($activeSignatureSrc) && is_string($activeSignatureSrc) ? trim($activeSignatureSrc) : '';
+$sigSrc = isset($activeSignatureSrc) && is_string($activeSignatureSrc)
+    ? \App\Models\User::normalizeSignatureDataUri(trim($activeSignatureSrc))
+    : '';
 $canPlaceSig = !empty($hasActiveSignature) && $sigSrc !== '';
+$sigAspectRatio = 0.50;
+if ($sigSrc !== '') {
+    $sigBin = \App\Models\Document::decodePngDataUri($sigSrc);
+    $sigInfo = $sigBin !== null ? @getimagesizefromstring($sigBin) : false;
+    if (is_array($sigInfo) && (int) ($sigInfo[0] ?? 0) > 0 && (int) ($sigInfo[1] ?? 0) > 0) {
+        $sigAspectRatio = round(((int) $sigInfo[1]) / ((int) $sigInfo[0]), 6);
+    }
+}
+$initialSigWFrac = max(0.06, min(0.24, round(0.050 / ((595.0 / 842.0) * max(0.15, $sigAspectRatio)), 6)));
+$initialSigWPct = number_format($initialSigWFrac * 100, 4, '.', '');
 $stampsList = isset($existingStamps) && is_array($existingStamps) ? $existingStamps : [];
 $stampsJson = (string) json_encode($stampsList, JSON_UNESCAPED_SLASHES);
 
@@ -146,6 +158,7 @@ $anchorJson = (string) json_encode($resolvedAnchor, JSON_UNESCAPED_SLASHES | JSO
             id="pdfSheetFrame"
             data-pdf-url="<?= e($previewUrl) ?>"
             data-sig-src="<?= e($sigSrc) ?>"
+            data-sig-aspect="<?= e((string) $sigAspectRatio) ?>"
             data-can-place="<?= $canPlaceSig ? '1' : '0' ?>"
             data-existing-stamps="<?= e($stampsJson) ?>"
             data-anchor-context="<?= e($anchorJson) ?>"
@@ -166,6 +179,7 @@ $anchorJson = (string) json_encode($resolvedAnchor, JSON_UNESCAPED_SLASHES | JSO
                         <div
                             class="signing-sig-draggable"
                             id="draggableSigBox"
+                            style="left: 62.0000%; top: 72.0000%; width: <?= e($initialSigWPct) ?>%;"
                             tabindex="0"
                             role="application"
                             aria-label="Kotak posisi tanda tangan digital. Geser dengan mouse atau gunakan tombol panah untuk memindahkan."

@@ -156,6 +156,8 @@ class RevisionController extends Controller
             'maxUploadBytes' => $maxUploadBytes,
             'maxUploadLabel' => $maxUploadLabel,
             'csrfToken'      => Csrf::getToken(),
+            'extraStyles'    => ['/assets/css/mahasiswa-submission-revision.css'],
+            'extraScripts'   => ['/assets/js/mahasiswa-submission-revision.js'],
         ], 'main');
     }
 
@@ -333,11 +335,51 @@ class RevisionController extends Controller
             'student_note' => $finalNote,
         ]);
 
+        $this->notifyOnRevisionSubmit($user, $targetRev);
+
         Session::setFlash(
             'success',
             "Berkas perbaikan '{$uploadedName}' untuk {$targetRev['id']} ({$targetRev['title']}) berhasil diajukan ulang kepada {$targetRev['reviewer']}."
         );
         $this->redirect($targetUrl);
+    }
+
+    private function notifyOnRevisionSubmit(array $user, array $targetRev): void
+    {
+        if (!class_exists('\App\Models\Notification') || !method_exists('\App\Models\Notification', 'create')) {
+            return;
+        }
+
+        try {
+            $db = \App\Core\Database::getConnection();
+            if (!$db) {
+                return;
+            }
+            $stmt = $db->prepare("SELECT reviewer_user_id FROM revision_notes WHERE rev_code = :rev_code LIMIT 1");
+            $stmt->execute([':rev_code' => (string) ($targetRev['id'] ?? '')]);
+            $reviewerUserId = (int) $stmt->fetchColumn();
+            if ($reviewerUserId <= 0) {
+                return;
+            }
+
+            $studentName = (string) ($user['name'] ?? 'Mahasiswa');
+            $docCode = (string) ($targetRev['doc_id'] ?? '');
+            $revCode = (string) ($targetRev['id'] ?? '');
+            $docTitle = (string) ($targetRev['title'] ?? 'Dokumen');
+            $docDbId = !empty($targetRev['document_db_id']) ? (int) $targetRev['document_db_id'] : null;
+
+            \App\Models\Notification::create(
+                $reviewerUserId,
+                'Berkas Revisi Diajukan Ulang',
+                "{$studentName} telah mengunggah berkas perbaikan untuk {$docCode} ({$revCode} · {$docTitle}).",
+                'revision',
+                $docDbId,
+                $revCode !== '' ? $revCode : null,
+                '/pengesahan?id=' . rawurlencode($docCode)
+            );
+        } catch (\Throwable) {
+            // Jangan gagalkan pengajuan revisi bila notifikasi tidak tersedia
+        }
     }
 
     private function scalarInput(array $source, string $key): string

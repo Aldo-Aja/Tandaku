@@ -19,8 +19,8 @@ class DashboardController extends Controller
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
 
-        // Admin jurusan diarahkan ke audit trail hash
-        if ($userRole === 'admin_jurusan') {
+        // Admin (Super Admin, Admin Prodi, atau alias Admin Jurusan) diarahkan ke audit trail hash
+        if (Document::isAdminRole($userRole)) {
             $auditController = new AuditController();
             $auditController->index();
             return;
@@ -102,6 +102,8 @@ class DashboardController extends Controller
             'metrics'             => $metrics,
             'documents'           => $result['items'],
             'pagination'          => $result['pagination'],
+            'extraStyles'         => ['/assets/css/mahasiswa-dashboard-docs.css'],
+            'extraScripts'        => ['/assets/js/mahasiswa-dashboard-docs.js'],
         ], 'main');
     }
 }

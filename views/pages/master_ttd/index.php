@@ -2,8 +2,17 @@
 declare(strict_types=1);
 
 /**
- * Halaman Master TTD & PIN (Figma Section 34:11024 — Frames 1, 2, 3).
+ * Halaman Master TTD & PIN (Figma Nodes 61:5688, 61:5918, 61:5949).
  */
+$extraStyles = array_values(array_unique(array_merge(
+    is_array($extraStyles ?? null) ? $extraStyles : [],
+    ['/assets/css/dosen-master-ttd.css']
+)));
+$extraScripts = array_values(array_unique(array_merge(
+    is_array($extraScripts ?? null) ? $extraScripts : [],
+    ['/assets/js/dosen-master-ttd.js']
+)));
+
 $sigState = $signatureState ?? [
     'preview_src' => '',
     'is_default'  => false,
@@ -60,6 +69,14 @@ $buildMasterUrl = static function (array $overrides) use ($pag, $preservedParams
     return '/master-ttd?' . http_build_query($clean);
 };
 
+$formatIsoToDisplay = static function (string $iso): string {
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $iso)) {
+        return '';
+    }
+    $dt = \DateTimeImmutable::createFromFormat('!Y-m-d', $iso);
+    return ($dt && $dt->format('Y-m-d') === $iso) ? $dt->format('d-m-Y') : '';
+};
+
 $nextSort = ($pag['sort'] ?? 'desc') === 'asc' ? 'desc' : 'asc';
 $sortUrl = $buildMasterUrl(['sort' => $nextSort, 'page' => 1]);
 $resetUrl = ((int) ($pag['per_page'] ?? 10) !== 10)
@@ -80,20 +97,39 @@ $maxValidUntilIso = date('Y-m-d', strtotime('+1825 days'));
 $defaultValidUntil = isset($oldValidUntil) && is_string($oldValidUntil) && $oldValidUntil !== ''
     ? $oldValidUntil
     : (string) ($activeCert['valid_until'] ?? date('Y-m-d', strtotime('+180 days')));
+$defaultValidUntilDisplay = $formatIsoToDisplay($defaultValidUntil);
+
+$dateFromDisplay = $formatIsoToDisplay((string) ($activeFilters['date_from'] ?? ''));
+$dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''));
 
 $activeModal = isset($openModal) && is_string($openModal) ? $openModal : '';
 $activeModalError = isset($modalError) && is_string($modalError) ? $modalError : '';
+$preservedSigData = ($activeModal === 'ttd' && isset($oldSignatureData) && is_string($oldSignatureData) && str_starts_with($oldSignatureData, 'data:image/png;base64,'))
+    ? $oldSignatureData
+    : '';
+$pinLockInfo = isset($pinLock) && is_array($pinLock) ? $pinLock : [];
+$isPinLocked = !empty($pinLockInfo['locked']);
+$pinLockSeconds = max(0, (int) ($pinLockInfo['remaining_seconds'] ?? 0));
+$pinLockMsg = $isPinLocked
+    ? ((string) ($pinLockInfo['error'] ?? '') !== '' ? (string) $pinLockInfo['error'] : 'Terlalu banyak percobaan PIN yang gagal. Input PIN dikunci sementara selama 15 menit demi keamanan.')
+    : '';
+$ttdErrorDisplay = ($activeModal === 'ttd' && $activeModalError !== '') ? $activeModalError : $pinLockMsg;
+$pinErrorDisplay = ($activeModal === 'pin' && $activeModalError !== '') ? $activeModalError : $pinLockMsg;
+$formatCountdown = static function (int $secs): string {
+    $m = (int) floor(max(0, $secs) / 60);
+    $s = max(0, $secs) % 60;
+    return sprintf('%02d:%02d', $m, $s);
+};
 ?>
-<div class="master-ttd-page" data-open-modal="<?= e($activeModal) ?>">
-    <!-- Header Halaman Master TTD & PIN (Figma 34:11520) -->
-    <header class="master-ttd-header mb-4">
-        <span class="page-eyebrow">PENGELOLAAN TANDA TANGAN DIGITAL &amp; KEAMANAN</span>
+<div class="master-ttd-page" data-open-modal="<?= e($activeModal) ?>" data-pin-locked="<?= $isPinLocked ? '1' : '0' ?>" data-pin-lockout-seconds="<?= $pinLockSeconds ?>">
+    <!-- Header Halaman Master TTD & PIN (Figma 61:5693) -->
+    <header class="page-header-strip mb-4">
+        <span class="page-eyebrow">PENGELOLAAN TANDA TANGAN DIGITAL</span>
         <h1 class="page-title mb-1">Master TTD &amp; PIN</h1>
         <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
-        <div class="master-ttd-divider" aria-hidden="true"></div>
     </header>
 
-    <!-- 3 Kartu Atas: Tanda Tangan, PIN, Masa Aktif TTD (Figma 34:11527) -->
+    <!-- 3 Kartu Atas: Tanda Tangan, PIN, Masa Aktif TTD (Figma 61:5699) -->
     <section class="master-ttd-cards-grid mb-4" aria-label="Ringkasan Tanda Tangan, PIN, dan Masa Aktif">
         <!-- Kartu 1: Tanda Tangan -->
         <article class="master-ttd-card">
@@ -209,9 +245,9 @@ $activeModalError = isset($modalError) && is_string($modalError) ? $modalError :
         </article>
     </section>
 
-    <!-- Tabel Bawah: Riwayat Pembubuhan (Figma 34:11578) -->
-    <section class="dashboard-table-card document-list-card" aria-labelledby="riwayatPembubuhanTitle">
-        <div class="dashboard-table-header document-table-header">
+    <!-- Tabel Bawah: Riwayat Pembubuhan (Figma 61:5750) -->
+    <section class="dashboard-table-card master-ttd-history-card" aria-labelledby="riwayatPembubuhanTitle">
+        <div class="dashboard-table-header">
             <div class="d-flex align-items-center flex-wrap gap-2">
                 <h2 class="section-card-title mb-0" id="riwayatPembubuhanTitle">Riwayat Pembubuhan</h2>
                 <?php if (($activeFilters['q'] ?? '') !== ''): ?>
@@ -223,8 +259,8 @@ $activeModalError = isset($modalError) && is_string($modalError) ? $modalError :
             </div>
         </div>
 
-        <!-- Bar Filter: STATUS, Kategori, Dari Tanggal, Sampai Tanggal, Reset -->
-        <form method="get" action="/master-ttd" class="document-filter-bar" aria-label="Filter riwayat pembubuhan">
+        <!-- Bar Filter 1 Baris: Status, Kategori, Dari Tanggal, Sampai Tanggal, Reset -->
+        <form method="get" action="/master-ttd" class="master-ttd-filter-bar" aria-label="Filter riwayat pembubuhan">
             <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
             <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 10) ?>">
             <?php if (($activeFilters['q'] ?? '') !== ''): ?>
@@ -232,7 +268,7 @@ $activeModalError = isset($modalError) && is_string($modalError) ? $modalError :
             <?php endif; ?>
 
             <div class="doc-filter-group">
-                <label for="filterStatus" class="doc-filter-label">STATUS</label>
+                <label for="filterStatus" class="doc-filter-label">Status</label>
                 <select name="status" id="filterStatus" class="doc-filter-select" onchange="this.form.submit()">
                     <option value="">Semua Status</option>
                     <?php foreach ($statusOptions as $val => $label): ?>
@@ -255,28 +291,54 @@ $activeModalError = isset($modalError) && is_string($modalError) ? $modalError :
                 </select>
             </div>
 
-            <div class="doc-filter-group">
-                <label for="filterDateFrom" class="doc-filter-label">Dari Tanggal</label>
+            <div class="doc-filter-group dosen-datepicker-wrap" data-dosen-datepicker data-dp-autosubmit="1">
+                <label for="filterDateFromTrigger" class="doc-filter-label">Dari Tanggal</label>
                 <input
-                    type="date"
+                    type="hidden"
                     name="date_from"
                     id="filterDateFrom"
-                    class="doc-filter-date"
+                    data-dp-input
                     value="<?= e($activeFilters['date_from'] ?? '') ?>"
-                    onchange="this.form.submit()"
                 >
+                <button
+                    type="button"
+                    id="filterDateFromTrigger"
+                    class="dosen-datepicker-trigger"
+                    data-dp-trigger
+                    aria-haspopup="dialog"
+                    aria-expanded="false"
+                >
+                    <span class="dosen-datepicker-value <?= $dateFromDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
+                        <?= $dateFromDisplay !== '' ? e($dateFromDisplay) : 'dd / mm / yy' ?>
+                    </span>
+                    <i class="fa-regular fa-calendar dosen-datepicker-icon" aria-hidden="true"></i>
+                </button>
+                <div class="dosen-datepicker-popover d-none" data-dp-popover role="dialog" aria-label="Pilih tanggal mulai"></div>
             </div>
 
-            <div class="doc-filter-group">
-                <label for="filterDateTo" class="doc-filter-label">Sampai Tanggal</label>
+            <div class="doc-filter-group dosen-datepicker-wrap" data-dosen-datepicker data-dp-autosubmit="1">
+                <label for="filterDateToTrigger" class="doc-filter-label">Sampai Tanggal</label>
                 <input
-                    type="date"
+                    type="hidden"
                     name="date_to"
                     id="filterDateTo"
-                    class="doc-filter-date"
+                    data-dp-input
                     value="<?= e($activeFilters['date_to'] ?? '') ?>"
-                    onchange="this.form.submit()"
                 >
+                <button
+                    type="button"
+                    id="filterDateToTrigger"
+                    class="dosen-datepicker-trigger"
+                    data-dp-trigger
+                    aria-haspopup="dialog"
+                    aria-expanded="false"
+                >
+                    <span class="dosen-datepicker-value <?= $dateToDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
+                        <?= $dateToDisplay !== '' ? e($dateToDisplay) : 'dd / mm / yy' ?>
+                    </span>
+                    <i class="fa-regular fa-calendar dosen-datepicker-icon" aria-hidden="true"></i>
+                </button>
+                <div class="dosen-datepicker-popover d-none" data-dp-popover role="dialog" aria-label="Pilih tanggal selesai"></div>
             </div>
 
             <div class="doc-filter-actions">
@@ -351,13 +413,13 @@ $activeModalError = isset($modalError) && is_string($modalError) ? $modalError :
     </section>
 </div>
 
-<!-- Modal Update TTD (Figma 34:11229) -->
+<!-- Modal Update TTD (Figma 61:5918) -->
 <div class="modal fade" id="updateTtdModal" tabindex="-1" aria-labelledby="updateTtdModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered master-ttd-modal-dialog">
         <div class="modal-content master-modal-content">
             <form action="/master-ttd/ttd" method="POST" id="updateTtdForm" novalidate>
                 <?= \App\Helpers\Csrf::field() ?>
-                <input type="hidden" name="signature_data" id="ttdSignatureData" value="">
+                <input type="hidden" name="signature_data" id="ttdSignatureData" value="<?= e($preservedSigData) ?>">
 
                 <div class="master-modal-body">
                     <div class="master-modal-head">
@@ -380,19 +442,38 @@ $activeModalError = isset($modalError) && is_string($modalError) ? $modalError :
                         </div>
                     </div>
 
-                    <div class="master-modal-field-group">
-                        <label for="ttdValidUntil" class="master-modal-field-label">Berlaku Sampai Tanggal</label>
+                    <div
+                        class="master-modal-field-group dosen-datepicker-wrap"
+                        data-dosen-datepicker
+                        data-dp-min="<?= e($todayIso) ?>"
+                        data-dp-max="<?= e($maxValidUntilIso) ?>"
+                        data-dp-allow-clear="0"
+                    >
+                        <label for="ttdValidUntilTrigger" class="master-modal-field-label">Berlaku Sampai Tanggal</label>
                         <input
-                            type="date"
+                            type="hidden"
                             name="valid_until"
                             id="ttdValidUntil"
-                            class="form-control master-ttd-date-input"
-                            min="<?= e($todayIso) ?>"
-                            max="<?= e($maxValidUntilIso) ?>"
+                            data-dp-input
                             value="<?= e($defaultValidUntil) ?>"
-                            aria-describedby="ttdModalError"
-                            required
                         >
+                        <div>
+                            <button
+                                type="button"
+                                id="ttdValidUntilTrigger"
+                                class="dosen-datepicker-trigger dosen-datepicker-trigger-modal"
+                                data-dp-trigger
+                                aria-haspopup="dialog"
+                                aria-expanded="false"
+                                aria-describedby="ttdModalError"
+                            >
+                                <span class="dosen-datepicker-value <?= $defaultValidUntilDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
+                                    <?= $defaultValidUntilDisplay !== '' ? e($defaultValidUntilDisplay) : 'dd / mm / yy' ?>
+                                </span>
+                                <i class="fa-regular fa-calendar dosen-datepicker-icon" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <div class="dosen-datepicker-popover d-none" data-dp-popover role="dialog" aria-label="Pilih tanggal masa berlaku tanda tangan"></div>
                     </div>
 
                     <div class="master-modal-field-group">
@@ -405,14 +486,20 @@ $activeModalError = isset($modalError) && is_string($modalError) ? $modalError :
                             'digitsInputName' => 'pin_digits[]',
                             'errorId'         => 'ttdModalError',
                             'groupLabelId'    => 'ttdModalPinLabel',
+                            'pinDisabled'     => $isPinLocked,
                         ]); ?>
                     </div>
 
                     <div
-                        class="signing-validation-error <?= ($activeModal === 'ttd' && $activeModalError !== '') ? '' : 'd-none' ?>"
+                        class="signing-validation-error <?= $ttdErrorDisplay !== '' ? '' : 'd-none' ?>"
                         id="ttdModalError"
                         role="alert"
-                    ><?= ($activeModal === 'ttd' && $activeModalError !== '') ? e($activeModalError) : '' ?></div>
+                    ><?= $ttdErrorDisplay !== '' ? e($ttdErrorDisplay) : '' ?></div>
+
+                    <div class="pin-lockout-countdown <?= $isPinLocked ? '' : 'd-none' ?>" data-pin-lock-banner role="status" aria-live="polite">
+                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                        <span>Bisa diisi kembali dalam <strong data-pin-countdown><?= e($formatCountdown($pinLockSeconds)) ?></strong></span>
+                    </div>
 
                     <div class="master-ttd-modal-actions">
                         <button type="button" class="btn-master-primary-sm" id="btnClearTtdCanvas">
@@ -423,7 +510,7 @@ $activeModalError = isset($modalError) && is_string($modalError) ? $modalError :
                             <button type="button" class="btn-master-secondary-sm" data-bs-dismiss="modal">
                                 Batal
                             </button>
-                            <button type="submit" class="btn-master-primary-sm" id="btnSaveTtd">
+                            <button type="submit" class="btn-master-primary-sm" id="btnSaveTtd" <?= $isPinLocked ? 'disabled aria-disabled="true"' : '' ?>>
                                 Simpan
                             </button>
                         </div>
@@ -434,7 +521,7 @@ $activeModalError = isset($modalError) && is_string($modalError) ? $modalError :
     </div>
 </div>
 
-<!-- Modal Update PIN (Figma 34:11471) -->
+<!-- Modal Update PIN (Figma 61:5949) -->
 <div class="modal fade" id="updatePinModal" tabindex="-1" aria-labelledby="updatePinModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered master-pin-modal-dialog">
         <div class="modal-content master-modal-content">
@@ -460,6 +547,7 @@ $activeModalError = isset($modalError) && is_string($modalError) ? $modalError :
                                 'digitsInputName' => 'old_pin_digits[]',
                                 'errorId'         => 'pinModalError',
                                 'groupLabelId'    => 'oldPinGroupLabel',
+                                'pinDisabled'     => $isPinLocked,
                             ]); ?>
                         </div>
 
@@ -473,6 +561,7 @@ $activeModalError = isset($modalError) && is_string($modalError) ? $modalError :
                                 'digitsInputName' => 'new_pin_digits[]',
                                 'errorId'         => 'pinModalError',
                                 'groupLabelId'    => 'newPinGroupLabel',
+                                'pinDisabled'     => $isPinLocked,
                             ]); ?>
                         </div>
 
@@ -486,21 +575,27 @@ $activeModalError = isset($modalError) && is_string($modalError) ? $modalError :
                                 'digitsInputName' => 'confirm_pin_digits[]',
                                 'errorId'         => 'pinModalError',
                                 'groupLabelId'    => 'confirmPinGroupLabel',
+                                'pinDisabled'     => $isPinLocked,
                             ]); ?>
                         </div>
                     </div>
 
                     <div
-                        class="signing-validation-error <?= ($activeModal === 'pin' && $activeModalError !== '') ? '' : 'd-none' ?>"
+                        class="signing-validation-error <?= $pinErrorDisplay !== '' ? '' : 'd-none' ?>"
                         id="pinModalError"
                         role="alert"
-                    ><?= ($activeModal === 'pin' && $activeModalError !== '') ? e($activeModalError) : '' ?></div>
+                    ><?= $pinErrorDisplay !== '' ? e($pinErrorDisplay) : '' ?></div>
+
+                    <div class="pin-lockout-countdown <?= $isPinLocked ? '' : 'd-none' ?>" data-pin-lock-banner role="status" aria-live="polite">
+                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                        <span>Bisa diisi kembali dalam <strong data-pin-countdown><?= e($formatCountdown($pinLockSeconds)) ?></strong></span>
+                    </div>
 
                     <div class="master-pin-modal-actions">
                         <button type="button" class="btn-master-secondary-sm" data-bs-dismiss="modal">
                             Batal
                         </button>
-                        <button type="submit" class="btn-master-primary-sm" id="btnSavePin">
+                        <button type="submit" class="btn-master-primary-sm" id="btnSavePin" <?= $isPinLocked ? 'disabled aria-disabled="true"' : '' ?>>
                             Simpan
                         </button>
                     </div>
@@ -509,449 +604,3 @@ $activeModalError = isset($modalError) && is_string($modalError) ? $modalError :
         </div>
     </div>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const pageRoot = document.querySelector('.master-ttd-page');
-
-    // 1. Inisialisasi seluruh grup input PIN 6-digit
-    function initPinGroup(groupEl) {
-        const inputs = Array.from(groupEl.querySelectorAll('.pin-digit-box'));
-        const hiddenId = groupEl.getAttribute('data-hidden-target');
-        const hiddenInput = hiddenId ? document.getElementById(hiddenId) : groupEl.querySelector('input[type="hidden"]');
-
-        function sync(activeIdx) {
-            let combined = '';
-            let firstEmpty = -1;
-            inputs.forEach(function (inp, idx) {
-                const clean = String(inp.value || '').replace(/\D+/g, '').slice(0, 1);
-                inp.value = clean;
-                combined += clean;
-                if (clean === '' && firstEmpty === -1) {
-                    firstEmpty = idx;
-                }
-            });
-
-            const complete = (combined.length === 6 && inputs.length === 6);
-            const focusIdx = (typeof activeIdx === 'number' && activeIdx >= 0)
-                ? activeIdx
-                : (firstEmpty !== -1 ? firstEmpty : inputs.length - 1);
-
-            if (hiddenInput) {
-                hiddenInput.value = combined;
-            }
-            groupEl.classList.toggle('is-pin-complete', complete);
-
-            inputs.forEach(function (inp, idx) {
-                const hasVal = inp.value !== '';
-                inp.classList.toggle('is-filled', hasVal);
-                inp.classList.toggle('is-pin-complete', complete);
-                inp.classList.toggle('is-active-box', !complete && idx === focusIdx);
-            });
-
-            return combined;
-        }
-
-        inputs.forEach(function (inp, idx) {
-            inp.addEventListener('focus', function () {
-                sync(idx);
-            });
-
-            inp.addEventListener('input', function () {
-                const raw = String(inp.value || '').replace(/\D+/g, '');
-                if (raw.length > 1) {
-                    for (let k = 0; k < raw.length && (idx + k) < inputs.length; k++) {
-                        inputs[idx + k].value = raw.charAt(k);
-                    }
-                    const nextIdx = Math.min(inputs.length - 1, idx + raw.length);
-                    inputs[nextIdx].focus();
-                    sync(nextIdx);
-                    return;
-                }
-
-                inp.value = raw;
-                if (raw !== '' && idx < inputs.length - 1) {
-                    inputs[idx + 1].focus();
-                    sync(idx + 1);
-                } else {
-                    sync(idx);
-                }
-            });
-
-            inp.addEventListener('keydown', function (e) {
-                if (e.key === 'Backspace') {
-                    if (inp.value === '' && idx > 0) {
-                        e.preventDefault();
-                        inputs[idx - 1].value = '';
-                        inputs[idx - 1].focus();
-                        sync(idx - 1);
-                    } else {
-                        inp.value = '';
-                        sync(idx);
-                    }
-                } else if (e.key === 'ArrowLeft' && idx > 0) {
-                    e.preventDefault();
-                    inputs[idx - 1].focus();
-                    sync(idx - 1);
-                } else if (e.key === 'ArrowRight' && idx < inputs.length - 1) {
-                    e.preventDefault();
-                    inputs[idx + 1].focus();
-                    sync(idx + 1);
-                }
-            });
-
-            inp.addEventListener('paste', function (e) {
-                const pasted = (e.clipboardData && typeof e.clipboardData.getData === 'function')
-                    ? e.clipboardData.getData('text')
-                    : '';
-                const digits = String(pasted || '').replace(/\D+/g, '').slice(0, 6);
-                if (digits !== '') {
-                    e.preventDefault();
-                    for (let i = 0; i < inputs.length; i++) {
-                        inputs[i].value = digits.charAt(i) || '';
-                    }
-                    const targetIdx = Math.min(inputs.length - 1, digits.length);
-                    inputs[targetIdx].focus();
-                    sync(targetIdx);
-                }
-            });
-        });
-
-        return {
-            sync: sync,
-            focusFirstEmpty: function () {
-                const empty = inputs.find(function (inp) { return inp.value === ''; }) || inputs[0];
-                if (empty) {
-                    empty.focus();
-                }
-            },
-            clear: function () {
-                inputs.forEach(function (inp) { inp.value = ''; });
-                sync(0);
-            }
-        };
-    }
-
-    const pinControllers = {};
-    document.querySelectorAll('[data-pin-group]').forEach(function (groupEl) {
-        const key = groupEl.getAttribute('data-pin-group') || '';
-        if (key !== '') {
-            pinControllers[key] = initPinGroup(groupEl);
-        }
-    });
-
-    // 2. HTML5 Canvas Tanda Tangan
-    const canvas = document.getElementById('ttdSignatureCanvas');
-    const canvasPlaceholder = document.getElementById('ttdCanvasPlaceholder');
-    const signatureDataInput = document.getElementById('ttdSignatureData');
-    const btnClearCanvas = document.getElementById('btnClearTtdCanvas');
-    const updateTtdModalEl = document.getElementById('updateTtdModal');
-    const updateTtdForm = document.getElementById('updateTtdForm');
-    const ttdValidUntil = document.getElementById('ttdValidUntil');
-    const ttdModalError = document.getElementById('ttdModalError');
-
-    let hasDrawnSignature = false;
-    let isDrawing = false;
-    let ctx = null;
-
-    function configureCanvasContext(allowResize) {
-        if (!canvas || typeof canvas.getContext !== 'function') {
-            return;
-        }
-        const rect = canvas.getBoundingClientRect();
-        const logicalWidth = rect.width > 0 ? Math.round(rect.width) : 598;
-        const logicalHeight = rect.height > 0 ? Math.round(rect.height) : 241;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const targetWidth = Math.round(logicalWidth * dpr);
-        const targetHeight = Math.round(logicalHeight * dpr);
-
-        if (allowResize && !hasDrawnSignature && (canvas.width !== targetWidth || canvas.height !== targetHeight)) {
-            canvas.width = targetWidth;
-            canvas.height = targetHeight;
-        }
-        ctx = canvas.getContext('2d');
-        if (ctx) {
-            const scaleX = logicalWidth > 0 ? (canvas.width / logicalWidth) : dpr;
-            const scaleY = logicalHeight > 0 ? (canvas.height / logicalHeight) : dpr;
-            ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-            ctx.strokeStyle = '#0F172A';
-            ctx.lineWidth = 2.6;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-        }
-    }
-
-    function clearCanvas() {
-        if (!canvas) {
-            return;
-        }
-        hasDrawnSignature = false;
-        configureCanvasContext(true);
-        if (ctx) {
-            const rect = canvas.getBoundingClientRect();
-            const w = rect.width > 0 ? rect.width : canvas.width;
-            const h = rect.height > 0 ? rect.height : canvas.height;
-            ctx.clearRect(0, 0, w, h);
-        }
-        if (signatureDataInput) {
-            signatureDataInput.value = '';
-        }
-        if (canvasPlaceholder) {
-            canvasPlaceholder.classList.remove('d-none');
-        }
-    }
-
-    function getCanvasPoint(e) {
-        const rect = canvas.getBoundingClientRect();
-        const clientX = typeof e.clientX === 'number' ? e.clientX : 0;
-        const clientY = typeof e.clientY === 'number' ? e.clientY : 0;
-        return {
-            x: clientX - rect.left,
-            y: clientY - rect.top
-        };
-    }
-
-    function showTtdError(msg) {
-        if (ttdModalError) {
-            ttdModalError.textContent = msg;
-            ttdModalError.classList.remove('d-none');
-        }
-    }
-
-    function hideTtdError() {
-        if (ttdModalError) {
-            ttdModalError.textContent = '';
-            ttdModalError.classList.add('d-none');
-        }
-    }
-
-    if (canvas) {
-        configureCanvasContext(true);
-
-        canvas.addEventListener('pointerdown', function (e) {
-            if (e.button !== undefined && e.button !== 0) {
-                return;
-            }
-            configureCanvasContext(!hasDrawnSignature);
-            if (!ctx) {
-                return;
-            }
-            isDrawing = true;
-            hasDrawnSignature = true;
-            hideTtdError();
-            if (canvasPlaceholder) {
-                canvasPlaceholder.classList.add('d-none');
-            }
-            const pt = getCanvasPoint(e);
-            ctx.beginPath();
-            ctx.moveTo(pt.x, pt.y);
-            ctx.lineTo(pt.x + 0.01, pt.y + 0.01);
-            ctx.stroke();
-            if (typeof canvas.setPointerCapture === 'function' && e.pointerId !== undefined) {
-                try {
-                    canvas.setPointerCapture(e.pointerId);
-                } catch (_err) {
-                    // Abaikan bila tidak didukung
-                }
-            }
-        });
-
-        canvas.addEventListener('pointermove', function (e) {
-            if (!isDrawing || !ctx) {
-                return;
-            }
-            const pt = getCanvasPoint(e);
-            ctx.lineTo(pt.x, pt.y);
-            ctx.stroke();
-        });
-
-        function stopDrawing() {
-            if (isDrawing) {
-                isDrawing = false;
-                if (ctx) {
-                    ctx.closePath();
-                }
-            }
-        }
-
-        canvas.addEventListener('pointerup', stopDrawing);
-        canvas.addEventListener('pointercancel', stopDrawing);
-    }
-
-    if (btnClearCanvas) {
-        btnClearCanvas.addEventListener('click', function () {
-            clearCanvas();
-            hideTtdError();
-        });
-    }
-
-    if (updateTtdModalEl) {
-        updateTtdModalEl.addEventListener('shown.bs.modal', function () {
-            if (!hasDrawnSignature) {
-                configureCanvasContext(true);
-            }
-        });
-        updateTtdModalEl.addEventListener('hidden.bs.modal', function () {
-            const pinCtrl = pinControllers['ttdPinDigit'];
-            if (pinCtrl) {
-                pinCtrl.clear();
-            }
-            hideTtdError();
-        });
-    }
-
-    if (updateTtdForm) {
-        updateTtdForm.addEventListener('submit', function (e) {
-            const pinCtrl = pinControllers['ttdPinDigit'];
-            const pinVal = pinCtrl ? pinCtrl.sync() : '';
-
-            if (!hasDrawnSignature || !canvas) {
-                e.preventDefault();
-                showTtdError('Silakan goreskan tanda tangan pada kanvas terlebih dahulu.');
-                return;
-            }
-
-            const dateVal = ttdValidUntil ? String(ttdValidUntil.value || '').trim() : '';
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
-                e.preventDefault();
-                showTtdError('Tanggal berlaku sampai wajib diisi.');
-                if (ttdValidUntil) {
-                    ttdValidUntil.focus();
-                }
-                return;
-            }
-
-            const minDate = ttdValidUntil ? String(ttdValidUntil.getAttribute('min') || '') : '';
-            const maxDate = ttdValidUntil ? String(ttdValidUntil.getAttribute('max') || '') : '';
-            if (minDate !== '' && dateVal < minDate) {
-                e.preventDefault();
-                showTtdError('Tanggal berlaku sampai tidak boleh berada di masa lalu.');
-                if (ttdValidUntil) {
-                    ttdValidUntil.focus();
-                }
-                return;
-            }
-            if (maxDate !== '' && dateVal > maxDate) {
-                e.preventDefault();
-                showTtdError('Masa berlaku tanda tangan maksimal 5 tahun dari hari ini.');
-                if (ttdValidUntil) {
-                    ttdValidUntil.focus();
-                }
-                return;
-            }
-
-            if (!/^\d{6}$/.test(pinVal)) {
-                e.preventDefault();
-                showTtdError('PIN otorisasi wajib terdiri dari tepat 6 digit angka.');
-                if (pinCtrl) {
-                    pinCtrl.focusFirstEmpty();
-                }
-                return;
-            }
-
-            if (signatureDataInput) {
-                signatureDataInput.value = canvas.toDataURL('image/png');
-            }
-            hideTtdError();
-        });
-    }
-
-    // 3. Validasi Modal Update PIN
-    const updatePinModalEl = document.getElementById('updatePinModal');
-    const updatePinForm = document.getElementById('updatePinForm');
-    const pinModalError = document.getElementById('pinModalError');
-
-    if (updatePinModalEl) {
-        updatePinModalEl.addEventListener('shown.bs.modal', function () {
-            const oldCtrl = pinControllers['oldPinDigit'];
-            if (oldCtrl) {
-                oldCtrl.focusFirstEmpty();
-            }
-        });
-        updatePinModalEl.addEventListener('hidden.bs.modal', function () {
-            ['oldPinDigit', 'newPinDigit', 'confirmPinDigit'].forEach(function (key) {
-                if (pinControllers[key]) {
-                    pinControllers[key].clear();
-                }
-            });
-            hidePinModalError();
-        });
-    }
-
-    function showPinModalError(msg) {
-        if (pinModalError) {
-            pinModalError.textContent = msg;
-            pinModalError.classList.remove('d-none');
-        }
-    }
-
-    function hidePinModalError() {
-        if (pinModalError) {
-            pinModalError.textContent = '';
-            pinModalError.classList.add('d-none');
-        }
-    }
-
-    if (updatePinForm) {
-        updatePinForm.addEventListener('submit', function (e) {
-            const oldCtrl = pinControllers['oldPinDigit'];
-            const newCtrl = pinControllers['newPinDigit'];
-            const confirmCtrl = pinControllers['confirmPinDigit'];
-
-            const oldVal = oldCtrl ? oldCtrl.sync() : '';
-            const newVal = newCtrl ? newCtrl.sync() : '';
-            const confirmVal = confirmCtrl ? confirmCtrl.sync() : '';
-
-            if (!/^\d{6}$/.test(oldVal)) {
-                e.preventDefault();
-                showPinModalError('PIN sebelumnya wajib terdiri dari tepat 6 digit angka.');
-                if (oldCtrl) { oldCtrl.focusFirstEmpty(); }
-                return;
-            }
-
-            if (!/^\d{6}$/.test(newVal)) {
-                e.preventDefault();
-                showPinModalError('PIN terbaru wajib terdiri dari tepat 6 digit angka.');
-                if (newCtrl) { newCtrl.focusFirstEmpty(); }
-                return;
-            }
-
-            if (!/^\d{6}$/.test(confirmVal)) {
-                e.preventDefault();
-                showPinModalError('Verifikasi PIN terbaru wajib terdiri dari tepat 6 digit angka.');
-                if (confirmCtrl) { confirmCtrl.focusFirstEmpty(); }
-                return;
-            }
-
-            if (newVal !== confirmVal) {
-                e.preventDefault();
-                showPinModalError('Verifikasi PIN terbaru tidak cocok dengan PIN terbaru.');
-                if (confirmCtrl) { confirmCtrl.focusFirstEmpty(); }
-                return;
-            }
-
-            if (newVal === oldVal) {
-                e.preventDefault();
-                showPinModalError('PIN terbaru tidak boleh sama dengan PIN sebelumnya.');
-                if (newCtrl) { newCtrl.focusFirstEmpty(); }
-                return;
-            }
-
-            hidePinModalError();
-        });
-    }
-
-    // 4. Buka modal otomatis bila terjadi error validasi dari server
-    const autoOpenModal = pageRoot ? pageRoot.getAttribute('data-open-modal') : '';
-    if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
-        if (autoOpenModal === 'ttd' && updateTtdModalEl) {
-            bootstrap.Modal.getOrCreateInstance(updateTtdModalEl).show();
-        } else if (autoOpenModal === 'pin') {
-            const updatePinModalEl = document.getElementById('updatePinModal');
-            if (updatePinModalEl) {
-                bootstrap.Modal.getOrCreateInstance(updatePinModalEl).show();
-            }
-        }
-    }
-});
-</script>

@@ -1,7 +1,35 @@
 <?php
-// Halaman ajukan dokumen / meminta tanda tangan digital (Figma Section 34:1165 — Frames 1..3)
+// Halaman ajukan tanda tangan / meminta tanda tangan dokumen (Figma 61:2788)
+$extraStyles = $extraStyles ?? ['/assets/css/mahasiswa-submission-revision.css'];
+$extraScripts = $extraScripts ?? ['/assets/js/mahasiswa-submission-revision.js'];
+
 $prefilledTitle = is_string($_GET['title'] ?? null) ? trim($_GET['title']) : '';
 $initialTitle = isset($oldTitle) && is_string($oldTitle) && $oldTitle !== '' ? $oldTitle : $prefilledTitle;
+
+$categoryOptions = isset($categories) && is_array($categories) && !empty($categories)
+    ? $categories
+    : [
+        'Administrasi Akademik',
+        'Kerjasama & Magang',
+        'Akademik / Tugas Akhir',
+        'Kegiatan & Lomba',
+        'Kemahasiswaan',
+        'Penelitian',
+    ];
+$selectedCategory = isset($oldCategory) && is_string($oldCategory) && in_array($oldCategory, $categoryOptions, true)
+    ? $oldCategory
+    : 'Administrasi Akademik';
+
+$flowModeOptions = isset($flowModes) && is_array($flowModes) && !empty($flowModes)
+    ? $flowModes
+    : [
+        'berjenjang' => 'Berjenjang (Sekuensial)',
+        'paralel'    => 'Paralel',
+    ];
+$selectedFlowMode = isset($oldFlowMode) && is_string($oldFlowMode) && array_key_exists($oldFlowMode, $flowModeOptions)
+    ? $oldFlowMode
+    : 'berjenjang';
+
 $signersList = isset($signers) && is_array($signers) ? $signers : [];
 $maxSignersCount = isset($maxSigners) ? max(1, min(4, (int) $maxSigners)) : max(1, min(4, count($signersList)));
 $initialSigners = (isset($oldSigners) && is_array($oldSigners) && !empty($oldSigners))
@@ -18,14 +46,23 @@ $stepLabels = [
 ];
 ?>
 <div class="submission-page">
-    <!-- Header Halaman (Figma 34:1170 + DESIGN.md §8) -->
+    <!-- Header Halaman (Figma 61:2791) -->
     <div class="submission-page-header mb-4">
-        <span class="page-eyebrow submission-eyebrow">PENGAJUAN DOKUMEN PDF DAN TENTUKAN URUTAN PENANDA TANGAN</span>
-        <h1 class="page-title submission-main-title mb-1">MEMINTA DOKUMEN</h1>
+        <span class="page-eyebrow submission-eyebrow">Pengajuan dokumen PDF DAN TENTUKAN URUTAN PENANDA TANGAN</span>
+        <h1 class="page-title submission-main-title mb-1">Meminta Dokumen</h1>
         <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
     </div>
 
-    <form action="/ajukan" method="POST" enctype="multipart/form-data" id="submissionForm" novalidate>
+    <form
+        action="/ajukan"
+        method="POST"
+        enctype="multipart/form-data"
+        id="submissionForm"
+        data-max-bytes="<?= (int) $uploadLimitBytes ?>"
+        data-max-label="<?= e($uploadLimitLabel) ?>"
+        data-max-signers="<?= (int) $maxSignersCount ?>"
+        novalidate
+    >
         <?= \App\Helpers\Csrf::field() ?>
 
         <div class="submission-grid">
@@ -50,6 +87,51 @@ $stepLabels = [
                     <div id="docTitleError" class="submission-field-error d-none" role="alert"></div>
                 </div>
 
+                <!-- Kategori & Mode Alur -->
+                <div class="submission-meta-grid mb-3">
+                    <div class="submission-field-group">
+                        <label for="docCategory" class="submission-field-label submission-meta-label">Kategori</label>
+                        <div class="submission-select-wrap">
+                            <select name="category" id="docCategory" class="form-select submission-select-input">
+                                <?php foreach ($categoryOptions as $catOption): ?>
+                                    <option value="<?= e($catOption) ?>" <?= $selectedCategory === $catOption ? 'selected' : '' ?>>
+                                        <?= e($catOption) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <img
+                                src="/assets/images/icon_chevron_down.svg"
+                                alt=""
+                                width="18.6382"
+                                height="9.93172"
+                                class="submission-select-chevron"
+                                aria-hidden="true"
+                            >
+                        </div>
+                    </div>
+
+                    <div class="submission-field-group">
+                        <label for="docFlowMode" class="submission-field-label submission-meta-label">Mode Alur</label>
+                        <div class="submission-select-wrap">
+                            <select name="flow_mode" id="docFlowMode" class="form-select submission-select-input">
+                                <?php foreach ($flowModeOptions as $modeKey => $modeLabel): ?>
+                                    <option value="<?= e($modeKey) ?>" <?= $selectedFlowMode === $modeKey ? 'selected' : '' ?>>
+                                        <?= e($modeLabel) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <img
+                                src="/assets/images/icon_chevron_down.svg"
+                                alt=""
+                                width="18.6382"
+                                height="9.93172"
+                                class="submission-select-chevron"
+                                aria-hidden="true"
+                            >
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Upload & Pratinjau Dokumen -->
                 <div class="submission-upload-group">
                     <label for="documentFileInput" class="submission-field-label">Upload Dokumen</label>
@@ -65,7 +147,7 @@ $stepLabels = [
                         aria-describedby="fileUploadError"
                     >
 
-                    <!-- State 1: Dropzone Kosong Awal (Figma 34:1182 - 34:1186) -->
+                    <!-- State 1: Dropzone Kosong Awal -->
                     <div
                         class="submission-empty-dropzone"
                         id="emptyDropzoneContainer"
@@ -83,6 +165,7 @@ $stepLabels = [
                         >
                         <span class="submission-upload-title">Unggah Dokumen</span>
                         <span class="submission-upload-hint">Klik atau seret berkas PDF ke sini · Maksimal <?= e($uploadLimitLabel) ?></span>
+                        <span class="submission-upload-badge">Format Wajib: PDF (%PDF-)</span>
                     </div>
 
                     <!-- State 2: Box Review Dokumen PDF (Tampil Setelah Berkas Dipilih) -->
@@ -129,7 +212,7 @@ $stepLabels = [
             <section class="submission-card-box submission-signer-card" aria-labelledby="headingPenandaTangan">
                 <h2 class="submission-section-heading" id="headingPenandaTangan">2. Informasi Penanda tangan</h2>
 
-                <!-- Frame Wrapper Langkah Penandatangan (Figma Frame 856) -->
+                <!-- Frame Wrapper Langkah Penandatangan -->
                 <div class="signer-steps-frame" id="signerStepsContainer">
                     <?php foreach ($initialSigners as $idx => $selectedSignerId):
                         $stepNum = $idx + 1;
@@ -184,7 +267,7 @@ $stepLabels = [
 
                 <div id="signerError" class="submission-field-error mb-3 d-none" role="alert"></div>
 
-                <!-- Tombol Tambah Penandatangan (+) (Figma Group 70) -->
+                <!-- Tombol Tambah Penandatangan (+) -->
                 <button
                     type="button"
                     class="btn-add-signer-step <?= count($initialSigners) >= $maxSignersCount ? 'd-none' : '' ?>"
@@ -211,10 +294,10 @@ $stepLabels = [
                     Batas maksimal <?= (int) $maxSignersCount ?> penandatangan telah tercapai.
                 </div>
 
-                <!-- Garis Pemisah Sesuai Figma Vector 6 -->
+                <!-- Garis Pemisah -->
                 <div class="signer-divider-line" aria-hidden="true"></div>
 
-                <!-- Tombol Kirim Pengesahan (Figma Group 75) -->
+                <!-- Tombol Kirim Pengesahan -->
                 <button type="submit" class="btn-submit-action" id="btnSubmitForm">
                     <span class="btn-submit-text">Kirim</span>
                     <span class="spinner-border spinner-border-sm btn-submit-spinner d-none" role="status" aria-hidden="true"></span>
@@ -267,470 +350,3 @@ $stepLabels = [
         </div>
     </div>
 </template>
-
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const MAX_FILE_BYTES = <?= (int) $uploadLimitBytes ?>;
-    const MAX_FILE_LABEL = <?= json_encode($uploadLimitLabel, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-    const MAX_SIGNERS = <?= (int) $maxSignersCount ?>;
-    const stepLabels = [
-        'Urutan Pertama',
-        'Urutan Kedua',
-        'Urutan Ketiga',
-        'Urutan Keempat'
-    ];
-
-    const form = document.getElementById('submissionForm');
-    const titleInput = document.getElementById('docTitle');
-    const titleError = document.getElementById('docTitleError');
-
-    const fileInput = document.getElementById('documentFileInput');
-    const emptyDropzone = document.getElementById('emptyDropzoneContainer');
-    const reviewContainer = document.getElementById('reviewContainer');
-    const btnChangeFile = document.getElementById('btnChangeFile');
-    const btnRemoveFile = document.getElementById('btnRemoveFile');
-    const btnOpenNewTab = document.getElementById('btnOpenNewTab');
-    const reviewFileName = document.getElementById('reviewFileName');
-    const reviewFileSize = document.getElementById('reviewFileSize');
-    const pdfReviewIframe = document.getElementById('pdfReviewIframe');
-    const fileUploadError = document.getElementById('fileUploadError');
-
-    const signerStepsContainer = document.getElementById('signerStepsContainer');
-    const signerStepTemplate = document.getElementById('signerStepTemplate');
-    const signerError = document.getElementById('signerError');
-    const btnAddSigner = document.getElementById('btnAddSigner');
-    const maxSignerNotice = document.getElementById('maxSignerNotice');
-    const btnSubmitForm = document.getElementById('btnSubmitForm');
-
-    let currentBlobUrl = null;
-    let fileReadToken = 0;
-
-    function showError(errorEl, inputEl, message) {
-        if (errorEl) {
-            errorEl.textContent = message;
-            errorEl.classList.remove('d-none');
-        }
-        if (inputEl) {
-            inputEl.setAttribute('aria-invalid', 'true');
-            inputEl.classList.add('is-invalid-field');
-        }
-    }
-
-    function clearError(errorEl, inputEl) {
-        if (errorEl) {
-            errorEl.textContent = '';
-            errorEl.classList.add('d-none');
-        }
-        if (inputEl) {
-            inputEl.removeAttribute('aria-invalid');
-            inputEl.classList.remove('is-invalid-field');
-        }
-    }
-
-    function formatSizeLabel(bytes) {
-        if (bytes >= 1048576) {
-            return `(${(bytes / 1048576).toFixed(2)} MB)`;
-        }
-        return `(${Math.max(1, Math.round(bytes / 1024))} KB)`;
-    }
-
-    function syncInputFiles(file) {
-        if (!fileInput || typeof DataTransfer === 'undefined') {
-            return;
-        }
-        const dt = new DataTransfer();
-        dt.items.add(file);
-        fileInput.files = dt.files;
-    }
-
-    function resetUploadState(focusDropzone = false) {
-        fileReadToken += 1;
-        if (currentBlobUrl) {
-            URL.revokeObjectURL(currentBlobUrl);
-            currentBlobUrl = null;
-        }
-        if (fileInput) {
-            fileInput.value = '';
-        }
-        if (pdfReviewIframe) {
-            pdfReviewIframe.src = 'about:blank';
-        }
-        if (reviewContainer) {
-            reviewContainer.classList.add('d-none');
-        }
-        if (emptyDropzone) {
-            emptyDropzone.classList.remove('d-none');
-            if (focusDropzone) {
-                emptyDropzone.focus();
-            }
-        }
-    }
-
-    async function isPdfHeaderValid(file) {
-        if (!file || typeof file.slice !== 'function') {
-            return true;
-        }
-        try {
-            const chunk = file.slice(0, 5);
-            const buffer = await chunk.arrayBuffer();
-            const bytes = new Uint8Array(buffer);
-            // %PDF- -> 37, 80, 68, 70, 45
-            return bytes.length === 5 &&
-                bytes[0] === 0x25 &&
-                bytes[1] === 0x50 &&
-                bytes[2] === 0x44 &&
-                bytes[3] === 0x46 &&
-                bytes[4] === 0x2D;
-        } catch (_err) {
-            return true;
-        }
-    }
-
-    async function handleSelectedFile(file, fromDrop = false) {
-        if (!file) {
-            return;
-        }
-        clearError(fileUploadError, emptyDropzone);
-
-        const lowerName = (file.name || '').toLowerCase();
-        const isPdfType = file.type === 'application/pdf' || lowerName.endsWith('.pdf');
-        if (!isPdfType) {
-            resetUploadState();
-            showError(fileUploadError, emptyDropzone, 'Harap unggah berkas berformat PDF yang valid.');
-            return;
-        }
-
-        if (file.size <= 0) {
-            resetUploadState();
-            showError(fileUploadError, emptyDropzone, 'Berkas PDF tidak boleh kosong.');
-            return;
-        }
-
-        if (file.size > MAX_FILE_BYTES) {
-            resetUploadState();
-            showError(fileUploadError, emptyDropzone, `Ukuran berkas melebihi batas maksimum ${MAX_FILE_LABEL}.`);
-            return;
-        }
-
-        const token = ++fileReadToken;
-        const validMagic = await isPdfHeaderValid(file);
-        if (token !== fileReadToken) {
-            return;
-        }
-        if (!validMagic) {
-            resetUploadState();
-            showError(fileUploadError, emptyDropzone, 'Isi berkas bukan PDF yang valid (%PDF- tidak ditemukan).');
-            return;
-        }
-
-        if (fromDrop) {
-            syncInputFiles(file);
-        }
-
-        if (currentBlobUrl) {
-            URL.revokeObjectURL(currentBlobUrl);
-        }
-
-        currentBlobUrl = URL.createObjectURL(file);
-        if (pdfReviewIframe) {
-            pdfReviewIframe.src = currentBlobUrl + '#toolbar=1&navpanes=0&scrollbar=1';
-        }
-        if (reviewFileName) {
-            reviewFileName.textContent = file.name;
-        }
-        if (reviewFileSize) {
-            reviewFileSize.textContent = formatSizeLabel(file.size);
-        }
-
-        if (emptyDropzone) {
-            emptyDropzone.classList.add('d-none');
-        }
-        if (reviewContainer) {
-            reviewContainer.classList.remove('d-none');
-        }
-    }
-
-    if (emptyDropzone && fileInput) {
-        emptyDropzone.addEventListener('click', () => fileInput.click());
-        emptyDropzone.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                fileInput.click();
-            }
-        });
-
-        emptyDropzone.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            emptyDropzone.classList.add('drag-active');
-        });
-
-        emptyDropzone.addEventListener('dragleave', (e) => {
-            if (!e.relatedTarget || !emptyDropzone.contains(e.relatedTarget)) {
-                emptyDropzone.classList.remove('drag-active');
-            }
-        });
-
-        emptyDropzone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            emptyDropzone.classList.remove('drag-active');
-            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
-                handleSelectedFile(e.dataTransfer.files[0], true);
-            }
-        });
-    }
-
-    if (btnChangeFile && fileInput) {
-        btnChangeFile.addEventListener('click', () => fileInput.click());
-    }
-
-    if (btnRemoveFile) {
-        btnRemoveFile.addEventListener('click', () => {
-            clearError(fileUploadError, emptyDropzone);
-            resetUploadState(true);
-        });
-    }
-
-    if (btnOpenNewTab) {
-        btnOpenNewTab.addEventListener('click', () => {
-            if (currentBlobUrl) {
-                window.open(currentBlobUrl, '_blank', 'noopener,noreferrer');
-            }
-        });
-    }
-
-    if (fileInput) {
-        fileInput.addEventListener('change', () => {
-            if (fileInput.files && fileInput.files[0]) {
-                handleSelectedFile(fileInput.files[0], false);
-            }
-        });
-    }
-
-    if (titleInput) {
-        titleInput.addEventListener('input', () => {
-            if (titleInput.value.trim() !== '' && titleInput.value.trim().length <= 200) {
-                clearError(titleError, titleInput);
-            }
-        });
-    }
-
-    function syncSignerControls() {
-        if (!signerStepsContainer) {
-            return;
-        }
-        const steps = Array.from(signerStepsContainer.querySelectorAll('.signer-step-item'));
-        const selects = steps.map((step) => step.querySelector('.signer-dropdown-select')).filter(Boolean);
-        const chosenValues = selects.map((sel) => sel.value).filter((val) => val !== '');
-
-        steps.forEach((stepEl, idx) => {
-            const stepNumber = idx + 1;
-            const stepLabel = stepLabels[idx] || `Urutan Ke-${stepNumber}`;
-            stepEl.dataset.step = String(stepNumber);
-
-            const pill = stepEl.querySelector('.signer-order-pill');
-            if (pill) {
-                pill.textContent = stepLabel;
-            }
-
-            const labelEl = stepEl.querySelector('label');
-            const selectEl = stepEl.querySelector('.signer-dropdown-select');
-            const selectId = `signerSelect${stepNumber}`;
-            if (labelEl) {
-                labelEl.setAttribute('for', selectId);
-                labelEl.textContent = `Pilih penandatangan ${stepLabel}`;
-            }
-            if (selectEl) {
-                selectEl.id = selectId;
-                selectEl.classList.toggle('is-placeholder', selectEl.value === '');
-
-                const ownValue = selectEl.value;
-                Array.from(selectEl.options).forEach((opt) => {
-                    if (opt.value === '') {
-                        return;
-                    }
-                    const isUsedElsewhere = opt.value !== ownValue && chosenValues.includes(opt.value);
-                    opt.disabled = isUsedElsewhere;
-                });
-            }
-
-            const removeBtn = stepEl.querySelector('.btn-remove-step');
-            if (removeBtn) {
-                removeBtn.setAttribute('aria-label', `Hapus ${stepLabel}`);
-            }
-        });
-
-        const atLimit = steps.length >= MAX_SIGNERS;
-        if (btnAddSigner) {
-            btnAddSigner.classList.toggle('d-none', atLimit);
-        }
-        if (maxSignerNotice) {
-            maxSignerNotice.classList.toggle('d-none', !atLimit);
-        }
-    }
-
-    function bindStepEvents(stepEl) {
-        const selectEl = stepEl.querySelector('.signer-dropdown-select');
-        if (selectEl) {
-            selectEl.addEventListener('change', () => {
-                clearError(signerError, selectEl);
-                syncSignerControls();
-            });
-        }
-
-        const removeBtn = stepEl.querySelector('.btn-remove-step');
-        if (removeBtn) {
-            removeBtn.addEventListener('click', () => {
-                stepEl.remove();
-                clearError(signerError, null);
-                syncSignerControls();
-            });
-        }
-    }
-
-    if (signerStepsContainer) {
-        signerStepsContainer.querySelectorAll('.signer-step-item').forEach(bindStepEvents);
-        syncSignerControls();
-    }
-
-    if (btnAddSigner && signerStepsContainer && signerStepTemplate) {
-        btnAddSigner.addEventListener('click', () => {
-            const currentCount = signerStepsContainer.querySelectorAll('.signer-step-item').length;
-            if (currentCount >= MAX_SIGNERS) {
-                return;
-            }
-
-            const fragment = signerStepTemplate.content.cloneNode(true);
-            const newStep = fragment.querySelector('.signer-step-item');
-            if (!newStep) {
-                return;
-            }
-
-            signerStepsContainer.appendChild(newStep);
-            bindStepEvents(newStep);
-            syncSignerControls();
-
-            const newSelect = newStep.querySelector('.signer-dropdown-select');
-            if (newSelect) {
-                newSelect.focus();
-            }
-        });
-    }
-
-    if (form) {
-        form.addEventListener('submit', (e) => {
-            let firstInvalidFocus = null;
-            let hasError = false;
-
-            const titleVal = titleInput ? titleInput.value.trim() : '';
-            if (titleVal === '') {
-                showError(titleError, titleInput, 'Judul dokumen wajib diisi.');
-                firstInvalidFocus = firstInvalidFocus || titleInput;
-                hasError = true;
-            } else if (titleVal.length > 200) {
-                showError(titleError, titleInput, 'Judul dokumen maksimal 200 karakter.');
-                firstInvalidFocus = firstInvalidFocus || titleInput;
-                hasError = true;
-            } else {
-                clearError(titleError, titleInput);
-            }
-
-            const hasFile = Boolean(fileInput && fileInput.files && fileInput.files.length > 0);
-            if (!hasFile) {
-                showError(fileUploadError, emptyDropzone, 'Berkas PDF wajib diunggah sebelum mengirim.');
-                firstInvalidFocus = firstInvalidFocus || emptyDropzone;
-                hasError = true;
-            } else {
-                clearError(fileUploadError, emptyDropzone);
-            }
-
-            const selects = signerStepsContainer
-                ? Array.from(signerStepsContainer.querySelectorAll('.signer-dropdown-select'))
-                : [];
-            let emptySelect = null;
-            const seenSigners = new Set();
-            let duplicateSelect = null;
-
-            selects.forEach((sel) => {
-                sel.removeAttribute('aria-invalid');
-                sel.classList.remove('is-invalid-field');
-                if (sel.value === '') {
-                    if (!emptySelect) {
-                        emptySelect = sel;
-                    }
-                    sel.setAttribute('aria-invalid', 'true');
-                    sel.classList.add('is-invalid-field');
-                } else if (seenSigners.has(sel.value)) {
-                    if (!duplicateSelect) {
-                        duplicateSelect = sel;
-                    }
-                    sel.setAttribute('aria-invalid', 'true');
-                    sel.classList.add('is-invalid-field');
-                } else {
-                    seenSigners.add(sel.value);
-                }
-            });
-
-            if (emptySelect) {
-                showError(signerError, null, 'Harap pilih penandatangan untuk setiap urutan yang ditambahkan.');
-                firstInvalidFocus = firstInvalidFocus || emptySelect;
-                hasError = true;
-            } else if (duplicateSelect) {
-                showError(signerError, null, 'Setiap urutan penandatangan harus dipilih untuk orang yang berbeda.');
-                firstInvalidFocus = firstInvalidFocus || duplicateSelect;
-                hasError = true;
-            } else {
-                clearError(signerError, null);
-            }
-
-            if (hasError) {
-                e.preventDefault();
-                if (firstInvalidFocus && typeof firstInvalidFocus.focus === 'function') {
-                    firstInvalidFocus.focus();
-                }
-                return;
-            }
-
-            if (btnSubmitForm) {
-                const submitText = btnSubmitForm.querySelector('.btn-submit-text');
-                const submitSpinner = btnSubmitForm.querySelector('.btn-submit-spinner');
-                const submitIcon = btnSubmitForm.querySelector('.btn-submit-icon');
-                if (submitText) {
-                    submitText.textContent = 'Mengirim...';
-                }
-                if (submitSpinner) {
-                    submitSpinner.classList.remove('d-none');
-                }
-                if (submitIcon) {
-                    submitIcon.classList.add('d-none');
-                }
-                btnSubmitForm.disabled = true;
-            }
-        });
-    }
-
-    window.addEventListener('pageshow', () => {
-        syncSignerControls();
-        if (btnSubmitForm) {
-            const submitText = btnSubmitForm.querySelector('.btn-submit-text');
-            const submitSpinner = btnSubmitForm.querySelector('.btn-submit-spinner');
-            const submitIcon = btnSubmitForm.querySelector('.btn-submit-icon');
-            if (submitText) {
-                submitText.textContent = 'Kirim';
-            }
-            if (submitSpinner) {
-                submitSpinner.classList.add('d-none');
-            }
-            if (submitIcon) {
-                submitIcon.classList.remove('d-none');
-            }
-            btnSubmitForm.disabled = false;
-        }
-    });
-
-    window.addEventListener('beforeunload', () => {
-        if (currentBlobUrl) {
-            URL.revokeObjectURL(currentBlobUrl);
-        }
-    });
-});
-</script>

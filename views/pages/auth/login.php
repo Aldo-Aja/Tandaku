@@ -1,130 +1,219 @@
-<div class="auth-card">
-    <div class="auth-card-body">
-        <div class="auth-brand">
-            <img src="/assets/images/Logo_Tandaku.svg" alt="Logo Tandaku" class="auth-brand-logo">
-            <h1 class="auth-brand-name">Tandaku</h1>
-        </div>
+<div class="auth-split-stage">
+    <!-- Decorative Indigo & Lime Ellipses (Figma 61:2187) -->
+    <div class="auth-bg-ellipse-top" aria-hidden="true"></div>
+    <div class="auth-bg-ellipse-bottom" aria-hidden="true"></div>
 
-        <h2 class="auth-title">Masuk Ke Tandaku</h2>
-        <p class="auth-subtitle">Sistem Pengesahan &amp; Tanda Tangan Digital Jurusan TIK Politeknik Negeri Jakarta</p>
-
-        <?php partial('alert'); ?>
-
-        <form action="/login" method="POST" id="loginForm" novalidate>
-            <?= \App\Helpers\Csrf::field() ?>
-
-            <!-- Input email -->
-            <div class="form-group-custom">
-                <label for="email" class="form-label-custom">Alamat Email Kampus</label>
-                <div class="input-field-wrapper">
-                    <div class="input-icon-box" aria-hidden="true">
-                        <i class="fa-solid fa-envelope"></i>
-                    </div>
-                    <input 
-                        type="email" 
-                        class="input-field-custom" 
-                        id="email" 
-                        name="email" 
-                        placeholder="nama@stu.pnj.ac.id" 
-                        value="<?= e(\App\Helpers\Session::getFlash('old_email') ?? '') ?>"
-                        required 
-                        autocomplete="email"
-                        autofocus
-                    >
-                </div>
+    <div class="auth-split-inner">
+        <!-- Left Indigo Hero Column -->
+        <aside class="auth-hero-column" aria-label="Sorotan Keamanan Tandaku">
+            <div class="auth-hero-brand">
+                <img src="/assets/images/Logo_Tandaku.svg" alt="Logo Tandaku" class="auth-hero-logo">
+                <span class="auth-hero-brand-name">Tandaku</span>
             </div>
 
-            <!-- Input password -->
-            <div class="form-group-custom">
-                <label for="password" class="form-label-custom">Kata sandi</label>
-                <div class="input-field-wrapper">
-                    <div class="input-icon-box" aria-hidden="true">
+            <div class="auth-hero-headline-wrap">
+                <h2 class="auth-hero-headline">Tanda Tangan Digital</h2>
+                <div class="auth-hero-lime-badge">
+                    <span>Tanpa ribet</span>
+                </div>
+                <p class="auth-hero-subcopy">
+                    Pengesahan berjenjang dengan rantai hash SHA-256 dan enkripsi AES-256-GCM untuk dokumen resmi Jurusan TIK PNJ.
+                </p>
+            </div>
+
+            <div class="auth-hero-card-stage">
+                <!-- Tilted Document Preview Card ("Surat") -->
+                <div class="auth-preview-doc-card" aria-hidden="true">
+                    <div class="auth-preview-doc-header">
+                        <span class="auth-preview-doc-label">Surat</span>
+                        <span class="auth-preview-doc-code font-mono">DOC-2026</span>
+                    </div>
+                    <div class="auth-preview-doc-line is-full"></div>
+                    <div class="auth-preview-doc-line is-short"></div>
+                    <div class="auth-preview-doc-signbox">
+                        <i class="fa-solid fa-signature" aria-hidden="true"></i>
+                        <span>Area Pengesahan Digital</span>
+                    </div>
+                </div>
+
+                <!-- Floating Card 1: Terverifikasi -->
+                <div class="auth-float-card auth-float-verified">
+                    <span class="auth-float-verified-icon" aria-hidden="true">
+                        <i class="fa-solid fa-circle-check"></i>
+                    </span>
+                    <span class="auth-float-verified-text">Terverifikasi</span>
+                </div>
+
+                <!-- Floating Card 2: Aman Terenkripsi -->
+                <div class="auth-float-card auth-float-encrypted">
+                    <span class="auth-float-encrypted-icon" aria-hidden="true">
                         <i class="fa-solid fa-lock"></i>
-                    </div>
-                    <input 
-                        type="password" 
-                        class="input-field-custom" 
-                        id="password" 
-                        name="password" 
-                        placeholder="Masukkan kata sandi Anda" 
-                        required 
-                        autocomplete="current-password"
-                    >
-                    <button type="button" class="btn-toggle-password" id="togglePassword" aria-label="Tampilkan kata sandi">
-                        <i class="fa-solid fa-eye icon-eye"></i>
-                        <i class="fa-solid fa-eye-slash icon-eye-off d-none"></i>
-                    </button>
+                    </span>
+                    <span class="auth-float-encrypted-text">Aman Terenkripsi</span>
                 </div>
             </div>
+        </aside>
 
-            <!-- Dummy reCAPTCHA Verifikasi -->
-            <!-- <?php partial('captcha'); ?>x` -->
+        <!-- Right White Login Card -->
+        <section class="auth-login-card" aria-label="Formulir Masuk Tandaku">
+            <div class="auth-login-card-head">
+                <h1 class="auth-title">Masuk Ke Tandaku</h1>
+                <p class="auth-subtitle">Selamat Datang di Tandaku · Jurusan TIK PNJ</p>
+            </div>
 
-            <!-- Tombol submit -->
-            <button type="submit" class="btn-submit-custom" id="submitBtn">
-                <span class="spinner-border spinner-border-sm btn-spinner d-none" role="status" aria-hidden="true"></span>
-                <span class="btn-text">Masuk Sekarang</span>
-                <i class="fa-solid fa-arrow-right ms-1"></i>
-            </button>
-        </form>
+            <?php partial('alert'); ?>
 
-        <?php if (\App\Core\Env::get('APP_ENV', 'local') === 'local'):
-            $quickLoginAccounts = [
-                [
-                    'role'  => 'Dosen',
-                    'email' => 'dosen@stu.pnj.ac.id',
-                    'icon'  => 'fa-chalkboard-user',
-                ],
-                [
-                    'role'  => 'Mahasiswa Berpangkat',
-                    'email' => 'kahim@stu.pnj.ac.id',
-                    'icon'  => 'fa-award',
-                ],
-                [
-                    'role'  => 'Mahasiswa',
-                    'email' => 'mahasiswa@stu.pnj.ac.id',
-                    'icon'  => 'fa-user-graduate',
-                ],
-                [
-                    'role'  => 'Admin',
-                    'email' => 'admin@stu.pnj.ac.id',
-                    'icon'  => 'fa-user-shield',
-                ],
-            ];
-        ?>
-            <section class="auth-quick-login" aria-label="Quick Login Akun Demo Lokal">
-                <div class="auth-quick-login-header">
-                    <span class="auth-quick-login-title">Quick Login (Demo Lokal)</span>
+            <?php $hasSsoUrl = !empty($ssoUrl) && is_string($ssoUrl); ?>
+            <div class="auth-sso-block">
+                <?php if ($hasSsoUrl): ?>
+                    <a href="<?= e($ssoUrl) ?>" class="btn-sso-auth" id="btnSsoLogin">
+                        <i class="fa-solid fa-building-columns" aria-hidden="true"></i>
+                        <span>Masuk Dengan SSO</span>
+                    </a>
+                <?php else: ?>
+                    <button
+                        type="button"
+                        class="btn-sso-auth"
+                        id="btnSsoLogin"
+                        aria-controls="ssoFeedback"
+                        aria-expanded="false"
+                    >
+                        <i class="fa-solid fa-building-columns" aria-hidden="true"></i>
+                        <span>Masuk Dengan SSO</span>
+                    </button>
+                    <div id="ssoFeedback" class="sso-inline-feedback d-none" role="status" aria-live="polite">
+                        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                        <span>Layanan SSO Kampus PNJ belum dikonfigurasi pada lingkungan ini. Silakan masuk menggunakan Email Kampus dan Kata Sandi Anda.</span>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <div class="auth-divider" role="separator" aria-label="atau">
+                <span class="auth-divider-line" aria-hidden="true"></span>
+                <span class="auth-divider-label">OR</span>
+                <span class="auth-divider-line" aria-hidden="true"></span>
+            </div>
+
+            <form action="/login" method="POST" id="loginForm" novalidate>
+                <?= \App\Helpers\Csrf::field() ?>
+
+                <!-- Input email -->
+                <div class="form-group-custom">
+                    <label for="email" class="form-label-custom">Alamat Email Kampus</label>
+                    <div class="input-field-wrapper">
+                        <div class="input-icon-box" aria-hidden="true">
+                            <i class="fa-solid fa-envelope"></i>
+                        </div>
+                        <input
+                            type="email"
+                            class="input-field-custom"
+                            id="email"
+                            name="email"
+                            placeholder="Alamat Email Kampus (nama@stu.pnj.ac.id)"
+                            value="<?= e(\App\Helpers\Session::getFlash('old_email') ?? '') ?>"
+                            required
+                            autocomplete="email"
+                            autofocus
+                        >
+                    </div>
                 </div>
-                <div class="auth-quick-login-grid">
-                    <?php foreach ($quickLoginAccounts as $acc): ?>
+
+                <!-- Input password -->
+                <div class="form-group-custom">
+                    <label for="password" class="form-label-custom">Kata Sandi</label>
+                    <div class="input-field-wrapper">
+                        <div class="input-icon-box" aria-hidden="true">
+                            <i class="fa-solid fa-lock"></i>
+                        </div>
+                        <input
+                            type="password"
+                            class="input-field-custom"
+                            id="password"
+                            name="password"
+                            placeholder="Kata Sandi"
+                            required
+                            autocomplete="current-password"
+                        >
                         <button
                             type="button"
-                            class="btn-quick-login"
-                            data-quick-email="<?= e($acc['email']) ?>"
-                            data-quick-role="<?= e($acc['role']) ?>"
+                            class="btn-toggle-password"
+                            id="togglePassword"
+                            aria-label="Tampilkan kata sandi"
+                            aria-pressed="false"
                         >
-                            <i class="fa-solid <?= e($acc['icon']) ?>" aria-hidden="true"></i>
-                            <span><?= e($acc['role']) ?></span>
+                            <i class="fa-solid fa-eye icon-eye" aria-hidden="true"></i>
+                            <i class="fa-solid fa-eye-slash icon-eye-off d-none" aria-hidden="true"></i>
                         </button>
-                    <?php endforeach; ?>
+                    </div>
                 </div>
-                <p id="quickLoginHint" class="auth-quick-login-hint d-none" role="status" aria-live="polite"></p>
-            </section>
-        <?php endif; ?>
 
-        <div class="auth-footer-note">
-            <span>Ingin memeriksa keabsahan berkas?</span>
-            <a href="/verifikasi" class="auth-footer-link ms-1">Verifikasi Dokumen Publik</a>
-        </div>
-    </div>
+                <?php if (!empty($captchaEnabled)): ?>
+                    <div class="form-group-custom">
+                        <?php partial('captcha'); ?>
+                    </div>
+                <?php endif; ?>
 
-    <!-- Ilustrasi login -->
-    <div class="auth-illustration-container" aria-hidden="true">
-        <img 
-            src="/assets/images/LoginImage.png" 
-            alt="Ilustrasi Tandaku" 
-            class="auth-illustration-image"
-        >
+                <!-- Tombol submit -->
+                <button type="submit" class="btn-submit-custom" id="submitBtn">
+                    <span class="spinner-border spinner-border-sm btn-spinner d-none" role="status" aria-hidden="true"></span>
+                    <span class="btn-text">Masuk Sekarang</span>
+                </button>
+            </form>
+
+            <?php if (\App\Core\Env::get('APP_ENV', 'local') === 'local'):
+                $quickLoginAccounts = [
+                    [
+                        'role'  => 'Dosen',
+                        'email' => 'dosen@stu.pnj.ac.id',
+                        'icon'  => 'fa-chalkboard-user',
+                    ],
+                    [
+                        'role'  => 'Mahasiswa Berpangkat',
+                        'email' => 'kahim@stu.pnj.ac.id',
+                        'icon'  => 'fa-award',
+                    ],
+                    [
+                        'role'  => 'Mahasiswa',
+                        'email' => 'mahasiswa@stu.pnj.ac.id',
+                        'icon'  => 'fa-user-graduate',
+                    ],
+                    [
+                        'role'  => 'Admin',
+                        'email' => 'admin@stu.pnj.ac.id',
+                        'icon'  => 'fa-user-shield',
+                    ],
+                    [
+                        'role'  => 'Admin Prodi',
+                        'email' => 'admin.prodi@stu.pnj.ac.id',
+                        'icon'  => 'fa-user-tie',
+                    ],
+                ];
+            ?>
+                <section class="auth-quick-login" aria-label="Quick Login Akun Demo Lokal">
+                    <div class="auth-quick-login-header">
+                        <span class="auth-quick-login-title">Quick Login (Demo Lokal)</span>
+                    </div>
+                    <div class="auth-quick-login-grid">
+                        <?php foreach ($quickLoginAccounts as $acc): ?>
+                            <button
+                                type="button"
+                                class="btn-quick-login"
+                                data-quick-email="<?= e($acc['email']) ?>"
+                                data-quick-role="<?= e($acc['role']) ?>"
+                            >
+                                <i class="fa-solid <?= e($acc['icon']) ?>" aria-hidden="true"></i>
+                                <span><?= e($acc['role']) ?></span>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+                    <p id="quickLoginHint" class="auth-quick-login-hint d-none" role="status" aria-live="polite"></p>
+                </section>
+            <?php endif; ?>
+
+            <div class="auth-footer-note">
+                <span>Ingin memeriksa keabsahan berkas?</span>
+                <a href="/verifikasi" class="auth-footer-link ms-1">Verifikasi Dokumen Publik</a>
+            </div>
+        </section>
     </div>
 </div>

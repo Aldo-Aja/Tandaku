@@ -17,11 +17,15 @@ $hiddenId = isset($hiddenInputId) && is_string($hiddenInputId) && $hiddenInputId
 $hiddenName = isset($hiddenInputName) && is_string($hiddenInputName) && $hiddenInputName !== '' ? $hiddenInputName : 'pin';
 $digitsName = isset($digitsInputName) && is_string($digitsInputName) && $digitsInputName !== '' ? $digitsInputName : 'pin_digits[]';
 $describedBy = isset($errorId) && is_string($errorId) && $errorId !== '' ? $errorId : 'pinValidationError';
+$isDisabled = !empty($pinDisabled);
 $groupAriaAttr = isset($groupLabelId) && is_string($groupLabelId) && $groupLabelId !== ''
     ? 'aria-labelledby="' . e($groupLabelId) . '"'
     : 'aria-label="Input 6 digit PIN otorisasi"';
 
-if ($state === 'complete') {
+if ($isDisabled) {
+    $digitValues = ['', '', '', '', '', ''];
+    $activeSlot = 0;
+} elseif ($state === 'complete') {
     $digitValues = ['0', '0', '0', '0', '0', '0'];
     $activeSlot = 6;
 } elseif ($state === 'partial') {
@@ -33,15 +37,15 @@ if ($state === 'complete') {
 }
 
 $combinedValue = implode('', $digitValues);
-$isAllFilled = (strlen($combinedValue) === 6);
+$isAllFilled = (!$isDisabled && strlen($combinedValue) === 6);
 ?>
-<div class="pin-boxes-row <?= $isAllFilled ? 'is-pin-complete' : '' ?>" data-pin-group="<?= e($prefix) ?>" data-hidden-target="<?= e($hiddenId) ?>" role="group" <?= $groupAriaAttr ?>>
+<div class="pin-boxes-row <?= $isAllFilled ? 'is-pin-complete' : '' ?> <?= $isDisabled ? 'is-pin-locked' : '' ?>" data-pin-group="<?= e($prefix) ?>" data-hidden-target="<?= e($hiddenId) ?>" <?= $isDisabled ? 'data-pin-locked="1"' : '' ?> role="group" <?= $groupAriaAttr ?>>
     <input type="hidden" name="<?= e($hiddenName) ?>" id="<?= e($hiddenId) ?>" value="<?= e($combinedValue) ?>">
 
     <?php for ($slot = 1; $slot <= 6; $slot++):
         $val = $digitValues[$slot - 1] ?? '';
         $isFilled = ($val !== '');
-        $isActive = (!$isAllFilled && $slot === $activeSlot);
+        $isActive = (!$isDisabled && !$isAllFilled && $slot === $activeSlot);
         $inputId = $prefix . $slot;
         $boxClasses = ['pin-digit-box'];
         if ($isFilled) {
@@ -68,7 +72,7 @@ $isAllFilled = (strlen($combinedValue) === 6);
                 autocomplete="off"
                 data-pin-slot="<?= $slot ?>"
                 aria-describedby="<?= e($describedBy) ?>"
-                required
+                <?= $isDisabled ? 'disabled aria-disabled="true"' : 'required' ?>
             >
         </div>
     <?php endfor; ?>

@@ -49,12 +49,22 @@ class TrackingController extends Controller
 
         $document['author'] = $document['owner'] ?? $userName;
 
+        $fromParam = is_string($_GET['from'] ?? null) ? trim($_GET['from']) : '';
+        $isAdminFromPemantauan = (Document::isAdminRole($userRole) && $fromParam === 'pemantauan');
+        $activeMenu = $isAdminFromPemantauan ? 'pemantauan' : 'dokumen';
+        $backUrl = $isAdminFromPemantauan ? '/pemantauan' : '/dokumen';
+        $searchAction = $isAdminFromPemantauan ? '/pemantauan' : '/dokumen';
+
         $this->render('tracking/detail', [
-            'pageTitle'  => 'Detail Dokumen - ' . $document['id'],
-            'activeMenu' => 'dokumen',
-            'userName'   => $userName,
-            'userRole'   => $userRole,
-            'doc'        => $document,
+            'pageTitle'    => 'Detail Dokumen - ' . $document['id'],
+            'activeMenu'   => $activeMenu,
+            'backUrl'      => $backUrl,
+            'searchAction' => $searchAction,
+            'userName'     => $userName,
+            'userRole'     => $userRole,
+            'doc'          => $document,
+            'extraStyles'  => ['/assets/css/mahasiswa-dashboard-docs.css'],
+            'extraScripts' => ['/assets/js/mahasiswa-dashboard-docs.js'],
         ], 'main');
     }
 }

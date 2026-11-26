@@ -13,7 +13,9 @@ use Throwable;
 class Document
 {
     public const ALLOWED_PER_PAGE = [5, 10, 25, 50];
+    public const ALLOWED_ADMIN_PER_PAGE = [3, 5, 10, 25, 50];
     public const ALLOWED_STATUSES = ['MENUNGGU TTD', 'PERLU REVISI', 'DIPROSES', 'SELESAI'];
+    public const ALLOWED_INCOMING_STATUSES = ['MENUNGGU BERKAS', 'DITERIMA', 'MENUNGGU TTD', 'PERLU REVISI', 'DIPROSES', 'SELESAI'];
 
     /**
      * Direktori penandatangan yang terpetakan ke akun PostgreSQL di tabel users.
@@ -75,6 +77,38 @@ class Document
     }
 
     /**
+     * Periksa apakah role termasuk level Admin (Super Admin, Admin Prodi, atau alias lama Admin Jurusan).
+     */
+    public static function isAdminRole(string $role): bool
+    {
+        return in_array($role, ['super_admin', 'admin_prodi', 'admin_jurusan'], true);
+    }
+
+    /**
+     * Periksa apakah role termasuk Super Admin (akses lintas semua program studi).
+     */
+    public static function isSuperAdminRole(string $role): bool
+    {
+        return in_array($role, ['super_admin', 'admin_jurusan'], true);
+    }
+
+    /**
+     * Ambil batas cakupan program studi untuk Admin.
+     * Mengembalikan null untuk Super Admin (lintas semua prodi), atau nama prodi untuk Admin Prodi ('' bila kosong).
+     */
+    public static function resolveAdminProdiScope(array $user): ?string
+    {
+        $role = (string) ($user['role'] ?? '');
+        if (self::isSuperAdminRole($role)) {
+            return null;
+        }
+        if ($role === 'admin_prodi') {
+            return trim((string) ($user['prodi'] ?? ''));
+        }
+        return '';
+    }
+
+    /**
      * Ambil seluruh dokumen yang boleh diakses oleh pengguna saat ini dari PostgreSQL.
      */
     public static function allForUser(array $user): array
@@ -88,9 +122,31 @@ class Document
         $email = strtolower(trim((string) ($user['email'] ?? '')));
         $userId = self::resolveUserId($db, $user);
 
-        if ($role === 'admin_jurusan') {
+        if (self::isAdminRole($role)) {
+            $hasProfileCols = self::hasUserProfileColumns($db);
+            $profileCols = $hasProfileCols
+                ? ', u.nim_nip AS owner_nim_nip, u.prodi AS owner_prodi, u.kelas AS owner_kelas'
+                : '';
+            $prodiScope = self::resolveAdminProdiScope($user);
+
+            if ($prodiScope !== null) {
+                if (!$hasProfileCols || $prodiScope === '') {
+                    return [];
+                }
+                $stmt = $db->prepare("
+                    SELECT d.*, u.name AS owner_name, u.email AS owner_email, u.role AS owner_role{$profileCols}
+                    FROM documents d
+                    JOIN users u ON u.id = d.owner_user_id
+                    WHERE LOWER(TRIM(COALESCE(u.prodi, ''))) = LOWER(TRIM(:prodi))
+                    ORDER BY d.submitted_at DESC, d.id DESC
+                ");
+                $stmt->execute([':prodi' => $prodiScope]);
+                $rows = $stmt->fetchAll();
+                return self::hydrateDocumentRows($db, $rows, $role, $email, $userId);
+            }
+
             $stmt = $db->query("
-                SELECT d.*, u.name AS owner_name, u.email AS owner_email, u.role AS owner_role
+                SELECT d.*, u.name AS owner_name, u.email AS owner_email, u.role AS owner_role{$profileCols}
                 FROM documents d
                 JOIN users u ON u.id = d.owner_user_id
                 ORDER BY d.submitted_at DESC, d.id DESC
@@ -244,23 +300,39 @@ class Document
     }
 
     /**
-     * Ambil antrean dokumen tertunda untuk pemantauan Admin Jurusan (metadata saja).
+     * Ambil antrean dokumen tertunda untuk pemantauan Admin (metadata saja, dapat disaring per prodi).
      */
-    public static function adminPendingQueue(): array
+    public static function adminPendingQueue(?string $prodiScope = null): array
     {
         $db = Database::getConnection();
         if (!$db) {
             return [];
         }
 
-        $stmt = $db->query("
-            SELECT d.*, u.name AS owner_name, u.email AS owner_email, u.role AS owner_role
-            FROM documents d
-            JOIN users u ON u.id = d.owner_user_id
-            WHERE d.status IN ('MENUNGGU TTD', 'DIPROSES')
-            ORDER BY d.submitted_at ASC, d.id ASC
-        ");
-        $docs = self::hydrateDocumentRows($db, $stmt->fetchAll(), 'admin_jurusan', '', 0);
+        if ($prodiScope !== null) {
+            if (!self::hasUserProfileColumns($db) || trim($prodiScope) === '') {
+                return [];
+            }
+            $stmt = $db->prepare("
+                SELECT d.*, u.name AS owner_name, u.email AS owner_email, u.role AS owner_role
+                FROM documents d
+                JOIN users u ON u.id = d.owner_user_id
+                WHERE d.status IN ('MENUNGGU TTD', 'DIPROSES')
+                  AND LOWER(TRIM(COALESCE(u.prodi, ''))) = LOWER(TRIM(:prodi))
+                ORDER BY d.submitted_at ASC, d.id ASC
+            ");
+            $stmt->execute([':prodi' => trim($prodiScope)]);
+            $docs = self::hydrateDocumentRows($db, $stmt->fetchAll(), 'admin_prodi', '', 0);
+        } else {
+            $stmt = $db->query("
+                SELECT d.*, u.name AS owner_name, u.email AS owner_email, u.role AS owner_role
+                FROM documents d
+                JOIN users u ON u.id = d.owner_user_id
+                WHERE d.status IN ('MENUNGGU TTD', 'DIPROSES')
+                ORDER BY d.submitted_at ASC, d.id ASC
+            ");
+            $docs = self::hydrateDocumentRows($db, $stmt->fetchAll(), 'super_admin', '', 0);
+        }
 
         $pending = [];
         foreach ($docs as $doc) {
@@ -293,77 +365,499 @@ class Document
     }
 
     /**
-     * Ambil metrik & log audit nyata dari PostgreSQL untuk Dashboard Admin Jurusan.
+     * Ambil daftar dokumen antrean pemantauan Admin dengan filter, label SLA, cakupan prodi, dan paginasi.
      */
-    public static function auditDashboardData(): array
+    public static function adminMonitoringDocuments(array $query, ?string $prodiScope = null): array
     {
+        $scopeUser = $prodiScope !== null
+            ? ['role' => 'admin_prodi', 'prodi' => trim($prodiScope)]
+            : ['role' => 'super_admin'];
+        $allDocs = self::allForUser($scopeUser);
+        $enriched = [];
+        $pendingCount = 0;
+
+        foreach ($allDocs as $doc) {
+            $roleLabel = match ($doc['owner_role'] ?? 'mahasiswa') {
+                'dosen'                => 'Dosen',
+                'mahasiswa_berpangkat' => 'Mahasiswa Berpangkat',
+                default                => 'Mahasiswa',
+            };
+            $statusUpper = strtoupper((string) ($doc['status'] ?? 'MENUNGGU TTD'));
+            $daysWait = self::daysElapsedFromIso((string) ($doc['submitted_iso'] ?? date('Y-m-d')));
+            $isPendingQueue = in_array($statusUpper, ['MENUNGGU TTD', 'DIPROSES'], true);
+            if ($isPendingQueue) {
+                $pendingCount++;
+                $slaAlert = ($daysWait >= 3);
+                $waitLabel = $daysWait === 0
+                    ? 'Baru diajukan hari ini'
+                    : ($slaAlert ? "{$daysWait} hari tertahan (Melewati SLA)" : "{$daysWait} hari tertahan");
+            } elseif ($statusUpper === 'PERLU REVISI') {
+                $slaAlert = false;
+                $waitLabel = 'Menunggu perbaikan pengaju';
+            } else {
+                $slaAlert = false;
+                $waitLabel = 'Selesai disahkan';
+            }
+
+            $doc['submitter'] = $doc['owner'] . " ({$roleLabel})";
+            $doc['file_size'] = trim(explode('|', (string) ($doc['version'] ?? '1.0 MB'))[1] ?? '1.0 MB');
+            $doc['days_waiting'] = $waitLabel;
+            $doc['sla_alert'] = $slaAlert;
+            $doc['can_remind'] = $isPendingQueue;
+            $enriched[] = $doc;
+        }
+
+        $result = self::filterAndPaginate(
+            $enriched,
+            $query,
+            false,
+            'submitted_iso',
+            self::ALLOWED_ADMIN_PER_PAGE,
+            10,
+            true
+        );
+        $result['pending_count'] = $pendingCount;
+        return $result;
+    }
+
+    /**
+     * Ambil daftar dokumen masuk untuk halaman Persetujuan Dokumen Masuk Admin (dapat disaring per prodi).
+     */
+    public static function adminIncomingDocuments(array $query, ?string $prodiScope = null): array
+    {
+        $scopeUser = $prodiScope !== null
+            ? ['role' => 'admin_prodi', 'prodi' => trim($prodiScope)]
+            : ['role' => 'super_admin'];
+        $allDocs = self::allForUser($scopeUser);
+        $enriched = [];
+        $pendingAcceptCount = 0;
+
+        foreach ($allDocs as $doc) {
+            $roleLabel = match ($doc['owner_role'] ?? 'mahasiswa') {
+                'dosen'                => 'Dosen',
+                'mahasiswa_berpangkat' => 'Mahasiswa Berpangkat',
+                default                => 'Mahasiswa',
+            };
+            $isVerified = !empty($doc['admin_verified']);
+            if (!$isVerified) {
+                $pendingAcceptCount++;
+                $daysWait = self::daysElapsedFromIso((string) ($doc['submitted_iso'] ?? date('Y-m-d')));
+                $slaAlert = ($daysWait >= 3);
+                $waitLabel = $daysWait === 0
+                    ? 'Baru diajukan hari ini'
+                    : ($slaAlert ? "{$daysWait} hari tertahan (Melewati SLA)" : "{$daysWait} hari tertahan");
+            } else {
+                $slaAlert = false;
+                $waitLabel = !empty($doc['admin_verified_at'])
+                    ? 'Diterima ' . $doc['admin_verified_at']
+                    : 'Berkas telah diterima';
+            }
+
+            $doc['submitter'] = $doc['owner'] . " ({$roleLabel})";
+            $doc['submitter_role_label'] = $roleLabel;
+            $doc['file_size'] = trim(explode('|', (string) ($doc['version'] ?? '1.0 MB'))[1] ?? '1.0 MB');
+            $doc['incoming_status'] = $isVerified ? 'DITERIMA' : 'MENUNGGU BERKAS';
+            $doc['days_waiting'] = $waitLabel;
+            $doc['sla_alert'] = $slaAlert;
+            $enriched[] = $doc;
+        }
+
+        $statusFilterRaw = strtoupper(self::scalarString($query['status'] ?? ''));
+        $customQuery = $query;
+        if (in_array($statusFilterRaw, ['MENUNGGU BERKAS', 'DITERIMA'], true)) {
+            $enriched = array_values(array_filter(
+                $enriched,
+                static fn(array $d): bool => ($d['incoming_status'] ?? 'MENUNGGU BERKAS') === $statusFilterRaw
+            ));
+            unset($customQuery['status']);
+        }
+
+        $result = self::filterAndPaginate(
+            $enriched,
+            $customQuery,
+            false,
+            'submitted_iso',
+            self::ALLOWED_ADMIN_PER_PAGE,
+            10,
+            false
+        );
+
+        if (in_array($statusFilterRaw, ['MENUNGGU BERKAS', 'DITERIMA'], true)) {
+            $result['filters']['status'] = $statusFilterRaw;
+            $result['has_filters'] = true;
+        }
+        $result['pending_accept_count'] = $pendingAcceptCount;
+        $result['categories'] = self::categoriesFor($allDocs);
+        return $result;
+    }
+
+    /**
+     * Catat pengiriman notifikasi pengingat SLA oleh Admin Jurusan ke audit_logs secara imutabel.
+     */
+    public static function recordAdminReminderAudit(array $adminUser, string $docCode, string $signerName): void
+    {
+        $db = Database::getConnection();
+        if (!$db) {
+            return;
+        }
+
+        $cleanDocCode = trim($docCode) !== '' ? trim($docCode) : 'Dokumen';
+        $cleanSigner = trim($signerName) !== '' ? trim($signerName) : 'Dosen Penanggung Jawab';
+        $adminId = self::resolveUserId($db, $adminUser);
+        $actorName = (string) ($adminUser['name'] ?? 'Admin Jurusan TIK');
+        $actorRoleLabel = self::humanRoleLabel((string) ($adminUser['role'] ?? 'super_admin'));
+
+        try {
+            $db->beginTransaction();
+
+            $docDbId = null;
+            if ($cleanDocCode !== 'Dokumen') {
+                $stmt = $db->prepare("SELECT id FROM documents WHERE doc_code = :code LIMIT 1");
+                $stmt->execute([':code' => $cleanDocCode]);
+                $foundId = $stmt->fetchColumn();
+                if ($foundId !== false) {
+                    $docDbId = (int) $foundId;
+                }
+            }
+
+            self::appendAuditLog(
+                $db,
+                $adminId > 0 ? $adminId : null,
+                $actorName,
+                $actorRoleLabel,
+                $docDbId,
+                "Mengirim Pengingat SLA ke {$cleanSigner} ({$cleanDocCode})",
+                hash('sha256', $cleanDocCode . '|' . $cleanSigner . '|' . microtime(true)),
+                'VALID'
+            );
+
+            $db->commit();
+        } catch (Throwable) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+        }
+    }
+
+    /**
+     * Verifikasi penerimaan administratif berkas masuk oleh Admin tanpa menyentuh isi PDF/.enc.
+     * Admin Prodi dibatasi hanya pada dokumen milik pengguna di prodi yang sama.
+     *
+     * @return array{ok: bool, already_verified: bool, doc_code: string, title: string}
+     */
+    public static function acceptIncomingByAdmin(array $adminUser, string $docCode): array
+    {
+        $adminRole = (string) ($adminUser['role'] ?? '');
+        if (!self::isAdminRole($adminRole)) {
+            throw new RuntimeException('Hanya Admin yang memiliki wewenang menerima dokumen masuk.');
+        }
+
+        $cleanDocCode = trim($docCode);
+        if ($cleanDocCode === '') {
+            throw new RuntimeException('Identitas dokumen tidak valid.');
+        }
+
+        $db = Database::getConnection();
+        if (!$db) {
+            throw new RuntimeException('Koneksi basis data PostgreSQL tidak tersedia.');
+        }
+
+        $adminId = self::resolveUserId($db, $adminUser);
+        if ($adminId <= 0) {
+            throw new RuntimeException('Akun Admin tidak ditemukan di basis data.');
+        }
+
+        if (!self::hasAdminVerifiedColumns($db)) {
+            throw new RuntimeException('Kolom verifikasi admin pada tabel dokumen belum dimigrasikan.');
+        }
+
+        $prodiScope = self::resolveAdminProdiScope($adminUser);
+        $hasProfileCols = self::hasUserProfileColumns($db);
+        $ownerProdiSelect = $hasProfileCols ? ", COALESCE(u.prodi, '') AS owner_prodi" : ", '' AS owner_prodi";
+
+        $db->beginTransaction();
+        try {
+            $stmt = $db->prepare("
+                SELECT d.id, d.doc_code, d.title, d.admin_verified_at{$ownerProdiSelect}
+                FROM documents d
+                JOIN users u ON u.id = d.owner_user_id
+                WHERE d.doc_code = :code
+                LIMIT 1
+                FOR UPDATE OF d
+            ");
+            $stmt->execute([':code' => $cleanDocCode]);
+            $docRow = $stmt->fetch();
+
+            if (!$docRow) {
+                throw new RuntimeException('Dokumen tidak ditemukan.');
+            }
+
+            if ($prodiScope !== null) {
+                $ownerProdi = trim((string) ($docRow['owner_prodi'] ?? ''));
+                if (!$hasProfileCols || $prodiScope === '' || strcasecmp($ownerProdi, $prodiScope) !== 0) {
+                    throw new RuntimeException('Akses ditolak: Admin Prodi hanya dapat menerima berkas dari program studi yang sama.');
+                }
+            }
+
+            if (!empty($docRow['admin_verified_at'])) {
+                $db->commit();
+                return [
+                    'ok'               => true,
+                    'already_verified' => true,
+                    'doc_code'         => (string) $docRow['doc_code'],
+                    'title'            => (string) $docRow['title'],
+                ];
+            }
+
+            $upd = $db->prepare("
+                UPDATE documents
+                SET admin_verified_at = CURRENT_TIMESTAMP,
+                    admin_verified_by = :admin_uid,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = :doc_id
+            ");
+            $upd->execute([
+                ':admin_uid' => $adminId,
+                ':doc_id'    => (int) $docRow['id'],
+            ]);
+
+            self::appendAuditLog(
+                $db,
+                $adminId,
+                (string) ($adminUser['name'] ?? 'Admin Jurusan TIK'),
+                self::humanRoleLabel($adminRole),
+                (int) $docRow['id'],
+                "Penerimaan Berkas Masuk ({$docRow['doc_code']}: {$docRow['title']})",
+                hash('sha256', $docRow['doc_code'] . '|admin_accept|' . $adminId . '|' . microtime(true)),
+                'VALID'
+            );
+
+            $db->commit();
+
+            return [
+                'ok'               => true,
+                'already_verified' => false,
+                'doc_code'         => (string) $docRow['doc_code'],
+                'title'            => (string) $docRow['title'],
+            ];
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Ambil metrik & log audit nyata dari PostgreSQL untuk Dashboard Admin (opsional disaring per prodi).
+     */
+    public static function auditDashboardData(string $searchQuery = '', ?string $prodiScope = null): array
+    {
+        $cleanSearch = trim($searchQuery);
+        $defaultStages = [
+            [
+                'stage'      => 'Koordinator Prodi',
+                'duration'   => '0,0 Hari',
+                'percentage' => 0,
+                'color'      => '#EA580C',
+                'text_color' => '#0F172A',
+            ],
+            [
+                'stage'      => 'Pengesahan Kajur',
+                'duration'   => '0,0 Hari',
+                'percentage' => 0,
+                'color'      => '#5E4AE3',
+                'text_color' => '#0F172A',
+            ],
+            [
+                'stage'      => 'Dosen Pembimbing',
+                'duration'   => '0,0 Hari',
+                'percentage' => 0,
+                'color'      => '#10B981',
+                'text_color' => '#0F172A',
+            ],
+        ];
+
         $db = Database::getConnection();
         if (!$db) {
             return [
                 'summary' => [
                     'total_documents'  => '0',
-                    'average_duration' => '0 Hari',
+                    'average_duration' => '0,0 Hari',
                     'stuck_documents'  => '0 Berkas',
                 ],
-                'stage_durations' => [],
+                'stage_durations' => $defaultStages,
                 'audit_logs'      => [],
+                'search_query'    => $cleanSearch,
             ];
         }
 
-        $totalDocs = (int) $db->query("SELECT COUNT(*) FROM documents")->fetchColumn();
-        $stuckDocs = (int) $db->query("
-            SELECT COUNT(*) FROM documents
-            WHERE status IN ('MENUNGGU TTD', 'DIPROSES')
-              AND submitted_at <= CURRENT_TIMESTAMP - INTERVAL '3 days'
-        ")->fetchColumn();
+        $scopedProdi = $prodiScope !== null ? trim($prodiScope) : null;
+        if ($scopedProdi !== null && (!self::hasUserProfileColumns($db) || $scopedProdi === '')) {
+            return [
+                'summary' => [
+                    'total_documents'  => '0',
+                    'average_duration' => '0,0 Hari',
+                    'stuck_documents'  => '0 Berkas',
+                ],
+                'stage_durations' => $defaultStages,
+                'audit_logs'      => [],
+                'search_query'    => $cleanSearch,
+            ];
+        }
 
-        $avgDaysStmt = $db->query("
-            SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(completed_at, CURRENT_TIMESTAMP) - submitted_at)) / 86400.0), 0)
-            FROM documents
-        ");
-        $avgDays = (float) $avgDaysStmt->fetchColumn();
+        if ($scopedProdi !== null) {
+            $totStmt = $db->prepare("
+                SELECT COUNT(*)
+                FROM documents d
+                JOIN users u ON u.id = d.owner_user_id
+                WHERE LOWER(TRIM(COALESCE(u.prodi, ''))) = LOWER(TRIM(:prodi))
+            ");
+            $totStmt->execute([':prodi' => $scopedProdi]);
+            $totalDocs = (int) $totStmt->fetchColumn();
+
+            $stuckStmt = $db->prepare("
+                SELECT COUNT(*)
+                FROM documents d
+                JOIN users u ON u.id = d.owner_user_id
+                WHERE d.status IN ('MENUNGGU TTD', 'DIPROSES')
+                  AND d.submitted_at <= CURRENT_TIMESTAMP - INTERVAL '3 days'
+                  AND LOWER(TRIM(COALESCE(u.prodi, ''))) = LOWER(TRIM(:prodi))
+            ");
+            $stuckStmt->execute([':prodi' => $scopedProdi]);
+            $stuckDocs = (int) $stuckStmt->fetchColumn();
+
+            $avgStmt = $db->prepare("
+                SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(d.completed_at, CURRENT_TIMESTAMP) - d.submitted_at)) / 86400.0), 0)
+                FROM documents d
+                JOIN users u ON u.id = d.owner_user_id
+                WHERE LOWER(TRIM(COALESCE(u.prodi, ''))) = LOWER(TRIM(:prodi))
+            ");
+            $avgStmt->execute([':prodi' => $scopedProdi]);
+            $avgDays = (float) $avgStmt->fetchColumn();
+
+            $stageStmt = $db->prepare("
+                SELECT
+                    ss.stage_name,
+                    COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(ss.acted_at, CURRENT_TIMESTAMP) - d.submitted_at)) / 86400.0), 0) AS avg_days,
+                    COUNT(*) AS total_steps
+                FROM signing_steps ss
+                JOIN documents d ON d.id = ss.document_id
+                JOIN users u ON u.id = d.owner_user_id
+                WHERE LOWER(TRIM(COALESCE(u.prodi, ''))) = LOWER(TRIM(:prodi))
+                GROUP BY ss.stage_name
+                ORDER BY avg_days DESC
+                LIMIT 5
+            ");
+            $stageStmt->execute([':prodi' => $scopedProdi]);
+            $stageRows = $stageStmt->fetchAll();
+        } else {
+            $totalDocs = (int) $db->query("SELECT COUNT(*) FROM documents")->fetchColumn();
+            $stuckDocs = (int) $db->query("
+                SELECT COUNT(*) FROM documents
+                WHERE status IN ('MENUNGGU TTD', 'DIPROSES')
+                  AND submitted_at <= CURRENT_TIMESTAMP - INTERVAL '3 days'
+            ")->fetchColumn();
+
+            $avgDaysStmt = $db->query("
+                SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(completed_at, CURRENT_TIMESTAMP) - submitted_at)) / 86400.0), 0)
+                FROM documents
+            ");
+            $avgDays = (float) $avgDaysStmt->fetchColumn();
+
+            $stageRows = $db->query("
+                SELECT
+                    ss.stage_name,
+                    COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(ss.acted_at, CURRENT_TIMESTAMP) - d.submitted_at)) / 86400.0), 0) AS avg_days,
+                    COUNT(*) AS total_steps
+                FROM signing_steps ss
+                JOIN documents d ON d.id = ss.document_id
+                GROUP BY ss.stage_name
+                ORDER BY avg_days DESC
+                LIMIT 5
+            ")->fetchAll();
+        }
         $avgLabel = number_format($avgDays, 1, ',', '.') . ' Hari';
-
-        $stageRows = $db->query("
-            SELECT
-                ss.stage_name,
-                COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(ss.acted_at, CURRENT_TIMESTAMP) - d.submitted_at)) / 86400.0), 0) AS avg_days,
-                COUNT(*) AS total_steps
-            FROM signing_steps ss
-            JOIN documents d ON d.id = ss.document_id
-            GROUP BY ss.stage_name
-            ORDER BY avg_days DESC
-            LIMIT 5
-        ")->fetchAll();
 
         $stageDurations = [];
         $palette = [
-            ['#D97706', '#92400E'],
-            ['#5E4AE3', '#4338CA'],
-            ['#10B981', '#166534'],
-            ['#0284C7', '#075985'],
-            ['#64748B', '#334155'],
+            ['#EA580C', '#0F172A'],
+            ['#5E4AE3', '#0F172A'],
+            ['#10B981', '#0F172A'],
+            ['#0284C7', '#0F172A'],
+            ['#64748B', '#0F172A'],
         ];
-        foreach ($stageRows as $idx => $sr) {
-            $days = max(0.0, (float) ($sr['avg_days'] ?? 0));
-            $pct = $days > 0 ? min(100, max(12, (int) round(($days / 4.0) * 100))) : 10;
-            [$barColor, $textColor] = $palette[$idx % count($palette)];
-            $stageDurations[] = [
-                'stage'      => (string) $sr['stage_name'],
-                'duration'   => number_format($days, 1, ',', '.') . ' Hari',
-                'percentage' => $pct,
-                'color'      => $barColor,
-                'text_color' => $textColor,
-            ];
+        if (empty($stageRows)) {
+            $stageDurations = $defaultStages;
+        } else {
+            $maxDays = 4.0;
+            foreach ($stageRows as $sr) {
+                $dVal = max(0.0, (float) ($sr['avg_days'] ?? 0));
+                if ($dVal > $maxDays) {
+                    $maxDays = $dVal;
+                }
+            }
+            foreach ($stageRows as $idx => $sr) {
+                $days = max(0.0, (float) ($sr['avg_days'] ?? 0));
+                $pct = $days > 0 ? min(100, max(10, (int) round(($days / $maxDays) * 100))) : 0;
+                [$barColor, $textColor] = $palette[$idx % count($palette)];
+                $stageDurations[] = [
+                    'stage'      => (string) $sr['stage_name'],
+                    'duration'   => number_format($days, 1, ',', '.') . ' Hari',
+                    'percentage' => $pct,
+                    'color'      => $barColor,
+                    'text_color' => $textColor,
+                ];
+            }
         }
 
-        $logRows = $db->query("
-            SELECT log_code, actor_name, actor_role, activity, prev_hash, chain_hash, status,
-                   TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD | HH24:MI') AS formatted_ts
-            FROM audit_logs
-            ORDER BY id DESC
-            LIMIT 50
-        ")->fetchAll();
+        if ($scopedProdi !== null) {
+            $logSql = "
+                SELECT al.log_code, al.actor_name, al.actor_role, al.activity, al.prev_hash, al.chain_hash, al.status,
+                       TO_CHAR(al.created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD | HH24:MI') AS formatted_ts
+                FROM audit_logs al
+                LEFT JOIN documents d ON d.id = al.document_id
+                LEFT JOIN users du ON du.id = d.owner_user_id
+                LEFT JOIN users au ON au.id = al.actor_user_id
+                WHERE (
+                    (al.document_id IS NOT NULL AND LOWER(TRIM(COALESCE(du.prodi, ''))) = LOWER(TRIM(:prodi_doc)))
+                    OR (al.document_id IS NULL AND LOWER(TRIM(COALESCE(au.prodi, ''))) = LOWER(TRIM(:prodi_actor)))
+                )
+            ";
+            $logParams = [
+                ':prodi_doc'   => $scopedProdi,
+                ':prodi_actor' => $scopedProdi,
+            ];
+            if ($cleanSearch !== '') {
+                $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $cleanSearch);
+                $logSql .= " AND CONCAT_WS(' ', al.log_code, al.actor_name, al.actor_role, al.activity, COALESCE(al.prev_hash, ''), COALESCE(al.chain_hash, ''), al.status) ILIKE :q ESCAPE '!'";
+                $logParams[':q'] = '%' . $escaped . '%';
+            }
+            $logSql .= " ORDER BY al.id DESC LIMIT 50";
+            $logStmt = $db->prepare($logSql);
+            $logStmt->execute($logParams);
+            $logRows = $logStmt->fetchAll();
+        } elseif ($cleanSearch !== '') {
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $cleanSearch);
+            $logStmt = $db->prepare("
+                SELECT log_code, actor_name, actor_role, activity, prev_hash, chain_hash, status,
+                       TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD | HH24:MI') AS formatted_ts
+                FROM audit_logs
+                WHERE CONCAT_WS(' ', log_code, actor_name, actor_role, activity, COALESCE(prev_hash, ''), COALESCE(chain_hash, ''), status) ILIKE :q ESCAPE '!'
+                ORDER BY id DESC
+                LIMIT 50
+            ");
+            $logStmt->execute([':q' => '%' . $escaped . '%']);
+            $logRows = $logStmt->fetchAll();
+        } else {
+            $logRows = $db->query("
+                SELECT log_code, actor_name, actor_role, activity, prev_hash, chain_hash, status,
+                       TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD | HH24:MI') AS formatted_ts
+                FROM audit_logs
+                ORDER BY id DESC
+                LIMIT 50
+            ")->fetchAll();
+        }
 
         $auditLogs = [];
         foreach ($logRows as $lr) {
@@ -373,6 +867,7 @@ class Document
             $statusType = match ($statusUpper) {
                 'PERLU REVISI', 'WARNING' => 'warning',
                 'DIPROSES'                => 'processing',
+                'DITOLAK', 'TIDAK SAH'    => 'danger',
                 default                   => 'success',
             };
             $auditLogs[] = [
@@ -381,7 +876,7 @@ class Document
                 'user_name'   => (string) $lr['actor_name'],
                 'user_role'   => (string) $lr['actor_role'],
                 'activity'    => (string) $lr['activity'],
-                'chain_hash'  => $prevShort . ' -> ' . $chainShort,
+                'chain_hash'  => $prevShort . ' → ' . $chainShort,
                 'status'      => $statusUpper,
                 'status_type' => $statusType,
             ];
@@ -395,6 +890,7 @@ class Document
             ],
             'stage_durations' => $stageDurations,
             'audit_logs'      => $auditLogs,
+            'search_query'    => $cleanSearch,
         ];
     }
 
@@ -821,6 +1317,7 @@ class Document
             if ($png === null) {
                 continue;
             }
+            $png = \App\Services\PdfSignatureStamper::trimTransparentPng($png);
             $stamps[] = [
                 'image' => $png,
                 'page'  => (int) $row['place_page'],
@@ -1243,7 +1740,10 @@ class Document
         array $documents,
         array $query,
         bool $prioritizeWaiting = false,
-        string $dateField = 'submitted_iso'
+        string $dateField = 'submitted_iso',
+        array $allowedPerPage = self::ALLOWED_PER_PAGE,
+        int $defaultPerPage = 10,
+        bool $prioritizePendingQueue = false
     ): array {
         $statusFilter = strtoupper(self::scalarString($query['status'] ?? ''));
         if (!in_array($statusFilter, self::ALLOWED_STATUSES, true)) {
@@ -1327,12 +1827,20 @@ class Document
         }));
 
         $sort = (self::scalarString($query['sort'] ?? 'desc') === 'asc') ? 'asc' : 'desc';
-        usort($filtered, static function (array $a, array $b) use ($sort, $prioritizeWaiting, $useSignedField): int {
+        usort($filtered, static function (array $a, array $b) use ($sort, $prioritizeWaiting, $prioritizePendingQueue, $useSignedField): int {
             if ($prioritizeWaiting) {
                 $waitA = (!empty($a['is_active_signer']) && strtoupper((string) ($a['status'] ?? '')) === 'MENUNGGU TTD') ? 0 : 1;
                 $waitB = (!empty($b['is_active_signer']) && strtoupper((string) ($b['status'] ?? '')) === 'MENUNGGU TTD') ? 0 : 1;
                 if ($waitA !== $waitB) {
                     return $waitA <=> $waitB;
+                }
+            }
+
+            if ($prioritizePendingQueue) {
+                $queueA = in_array(strtoupper((string) ($a['status'] ?? '')), ['MENUNGGU TTD', 'DIPROSES'], true) ? 0 : 1;
+                $queueB = in_array(strtoupper((string) ($b['status'] ?? '')), ['MENUNGGU TTD', 'DIPROSES'], true) ? 0 : 1;
+                if ($queueA !== $queueB) {
+                    return $queueA <=> $queueB;
                 }
             }
 
@@ -1351,9 +1859,11 @@ class Document
                 : strcmp((string) $b['id'], (string) $a['id']);
         });
 
-        $rawPerPage = $query['per_page'] ?? 10;
-        $requestedPerPage = is_scalar($rawPerPage) ? (int) $rawPerPage : 10;
-        $perPage = in_array($requestedPerPage, self::ALLOWED_PER_PAGE, true) ? $requestedPerPage : 10;
+        $validPerOptions = !empty($allowedPerPage) ? array_values($allowedPerPage) : self::ALLOWED_PER_PAGE;
+        $fallbackPer = in_array($defaultPerPage, $validPerOptions, true) ? $defaultPerPage : $validPerOptions[0];
+        $rawPerPage = $query['per_page'] ?? $fallbackPer;
+        $requestedPerPage = is_scalar($rawPerPage) ? (int) $rawPerPage : $fallbackPer;
+        $perPage = in_array($requestedPerPage, $validPerOptions, true) ? $requestedPerPage : $fallbackPer;
 
         $totalItems = count($filtered);
         $totalPages = $totalItems > 0 ? (int) ceil($totalItems / $perPage) : 1;
@@ -1380,7 +1890,7 @@ class Document
                 'total'       => $totalItems,
                 'total_all'   => count($documents),
                 'per_page'    => $perPage,
-                'per_options' => self::ALLOWED_PER_PAGE,
+                'per_options' => $validPerOptions,
                 'page'        => $currentPage,
                 'total_pages' => $totalPages,
                 'from'        => $totalItems > 0 ? $offset + 1 : 0,
@@ -1466,6 +1976,8 @@ class Document
         foreach ($sigStmt->fetchAll() as $sg) {
             $sigsByDoc[(int) $sg['document_id']][] = $sg;
         }
+
+        $hasAdminVerCols = self::hasAdminVerifiedColumns($db);
 
         $results = [];
         foreach ($docRows as $row) {
@@ -1617,7 +2129,7 @@ class Document
             $daysElapsed = self::daysElapsedFromIso($submittedIso);
             $durationLabel = $status === 'SELESAI' ? 'Selesai' : ($daysElapsed . ' Hari');
 
-            if ($viewerRole === 'admin_jurusan') {
+            if (self::isAdminRole($viewerRole)) {
                 $actionLabel = 'Lihat';
                 $actionUrl = '/pelacakan/detail?id=' . rawurlencode($docCode);
             } elseif ($ownerEmail === $viewerEmail) {
@@ -1645,6 +2157,13 @@ class Document
             $signedAtDisplay = $userSignedDate !== '' ? $userSignedDate : ($completedDisplay !== '' ? $completedDisplay : $submittedDisplay);
             $signedAtIso = $userSignedIso !== '' ? $userSignedIso : ($completedIso !== '' ? $completedIso : $submittedIso);
 
+            $isAdminVerified = $hasAdminVerCols && !empty($row['admin_verified_at']);
+            $adminVerifiedDisplay = '';
+            if ($isAdminVerified) {
+                $avTs = strtotime((string) $row['admin_verified_at']) ?: time();
+                $adminVerifiedDisplay = date('d-m-Y H:i', $avTs);
+            }
+
             $results[] = [
                 'db_id'             => $dbId,
                 'id'                => $docCode,
@@ -1656,6 +2175,9 @@ class Document
                 'author'            => $ownerName,
                 'owner_email'       => $ownerEmail,
                 'owner_role'        => $ownerRole,
+                'owner_nim_nip'     => (string) ($row['owner_nim_nip'] ?? ''),
+                'owner_prodi'       => (string) ($row['owner_prodi'] ?? ''),
+                'owner_kelas'       => (string) ($row['owner_kelas'] ?? ''),
                 'signer_emails'     => $signerEmails,
                 'department'        => (string) $row['department'],
                 'submitted_at'      => $submittedDisplay,
@@ -1667,6 +2189,9 @@ class Document
                 'stage'             => $currentStage,
                 'signer'            => $currentSigner,
                 'status'            => $status,
+                'admin_verified'    => $isAdminVerified,
+                'admin_verified_at' => $adminVerifiedDisplay,
+                'admin_verified_by' => $isAdminVerified && isset($row['admin_verified_by']) ? (int) $row['admin_verified_by'] : null,
                 'is_active_signer'  => $isActiveSigner,
                 'is_final_step'     => $isFinalStep,
                 'action_label'      => $actionLabel,
@@ -1684,6 +2209,36 @@ class Document
         }
 
         return $results;
+    }
+
+    private static function hasAdminVerifiedColumns(PDO $db): bool
+    {
+        try {
+            $stmt = $db->query("
+                SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'documents'
+                  AND column_name IN ('admin_verified_at', 'admin_verified_by')
+            ");
+            return ((int) $stmt->fetchColumn()) >= 2;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    private static function hasUserProfileColumns(PDO $db): bool
+    {
+        try {
+            $stmt = $db->query("
+                SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'users'
+                  AND column_name IN ('nim_nip', 'prodi', 'kelas')
+            ");
+            return ((int) $stmt->fetchColumn()) >= 3;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private static function resolveUserId(PDO $db, array $user): int
@@ -1780,6 +2335,8 @@ class Document
     private static function humanRoleLabel(string $role): string
     {
         return match ($role) {
+            'super_admin'          => 'Super Admin',
+            'admin_prodi'          => 'Admin Prodi',
             'admin_jurusan'        => 'Admin Jurusan TIK',
             'dosen'                => 'Dosen',
             'mahasiswa_berpangkat' => 'Mahasiswa Berpangkat',
@@ -1818,5 +2375,180 @@ class Document
             return null;
         }
         return $dt;
+    }
+
+    /**
+     * Verifikasi publik keaslian dokumen berdasarkan byte PDF yang diunggah (AGENTS.md §6.1).
+     */
+    public static function verifyPublicByPdfBytes(string $pdfBytes): array
+    {
+        if ($pdfBytes === '' || !str_starts_with($pdfBytes, '%PDF-')) {
+            return ['valid' => false];
+        }
+
+        $computed = \App\Services\HashMachine::compute($pdfBytes);
+        $uploadedHash = strtolower(trim((string) ($computed['document_hash'] ?? '')));
+        if (preg_match('/^[a-f0-9]{64}$/', $uploadedHash) !== 1) {
+            return ['valid' => false];
+        }
+
+        $db = Database::getConnection();
+        if (!$db) {
+            return ['valid' => false];
+        }
+
+        $stmt = $db->query("
+            SELECT dv.id AS document_version_id,
+                   dv.document_id,
+                   dv.document_hash,
+                   d.title,
+                   d.doc_code,
+                   d.submitted_at,
+                   u.name AS owner_name,
+                   u.email AS owner_email,
+                   vc.code AS verification_code
+            FROM document_versions dv
+            JOIN documents d ON d.id = dv.document_id
+            JOIN users u ON u.id = d.owner_user_id
+            LEFT JOIN verification_codes vc ON vc.document_version_id = dv.id
+            WHERE d.status = 'SELESAI'
+              AND dv.is_final = TRUE
+              AND dv.document_hash IS NOT NULL
+            ORDER BY dv.id DESC
+        ");
+
+        $matchedRow = null;
+        foreach ($stmt->fetchAll() as $row) {
+            $dbHash = strtolower(trim((string) ($row['document_hash'] ?? '')));
+            if ($dbHash !== '' && hash_equals($dbHash, $uploadedHash)) {
+                $matchedRow = $row;
+                break;
+            }
+        }
+
+        if ($matchedRow === null) {
+            return ['valid' => false];
+        }
+
+        return self::buildPublicVerificationPayload($db, $matchedRow);
+    }
+
+    /**
+     * Verifikasi publik keaslian dokumen berdasarkan kode verifikasi atau kode dokumen.
+     */
+    public static function verifyPublicByCode(string $rawCode): array
+    {
+        $clean = strtoupper(trim($rawCode));
+        if ($clean === '' || strlen($clean) > 64 || preg_match('/^[A-Z0-9\-]{4,64}$/', $clean) !== 1) {
+            return ['valid' => false];
+        }
+
+        $db = Database::getConnection();
+        if (!$db) {
+            return ['valid' => false];
+        }
+
+        $stmt = $db->prepare("
+            SELECT dv.id AS document_version_id,
+                   dv.document_id,
+                   dv.document_hash,
+                   d.title,
+                   d.doc_code,
+                   d.submitted_at,
+                   u.name AS owner_name,
+                   u.email AS owner_email,
+                   vc.code AS verification_code
+            FROM document_versions dv
+            JOIN documents d ON d.id = dv.document_id
+            JOIN users u ON u.id = d.owner_user_id
+            LEFT JOIN verification_codes vc ON vc.document_version_id = dv.id
+            WHERE d.status = 'SELESAI'
+              AND dv.is_final = TRUE
+              AND dv.document_hash IS NOT NULL
+              AND (UPPER(vc.code) = :code OR UPPER(d.doc_code) = :doc_code)
+            ORDER BY dv.version_no DESC, dv.id DESC
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':code'     => $clean,
+            ':doc_code' => $clean,
+        ]);
+
+        $row = $stmt->fetch();
+        if (!$row) {
+            return ['valid' => false];
+        }
+
+        $vcUpper = strtoupper(trim((string) ($row['verification_code'] ?? '')));
+        $docCodeUpper = strtoupper(trim((string) ($row['doc_code'] ?? '')));
+        $codeMatched = ($vcUpper !== '' && hash_equals($clean, $vcUpper))
+            || ($docCodeUpper !== '' && hash_equals($clean, $docCodeUpper));
+
+        if (!$codeMatched) {
+            return ['valid' => false];
+        }
+
+        return self::buildPublicVerificationPayload($db, $row);
+    }
+
+    /**
+     * Susun payload metadata dokumen sah dan daftar penandatangan untuk hasil verifikasi publik.
+     */
+    private static function buildPublicVerificationPayload(PDO $db, array $row): array
+    {
+        $docId = (int) ($row['document_id'] ?? 0);
+        $dvId = (int) ($row['document_version_id'] ?? 0);
+
+        $signerStmt = $db->prepare("
+            SELECT ss.stage_name,
+                   su.name AS signer_name,
+                   sig.signed_at
+            FROM signing_steps ss
+            JOIN users su ON su.id = ss.assigned_user_id
+            LEFT JOIN signatures sig
+                   ON sig.signing_step_id = ss.id
+                  AND sig.document_version_id = :dv_id
+            WHERE ss.document_id = :doc_id
+            ORDER BY ss.step_order ASC
+        ");
+        $signerStmt->execute([
+            ':dv_id'  => $dvId,
+            ':doc_id' => $docId,
+        ]);
+
+        $signers = [];
+        foreach ($signerStmt->fetchAll() as $s) {
+            $signedAtRaw = (string) ($s['signed_at'] ?? '');
+            $hasSigned = $signedAtRaw !== '';
+            $signedAtFmt = '-';
+            if ($hasSigned) {
+                $ts = strtotime($signedAtRaw);
+                $signedAtFmt = $ts !== false ? date('d-m-Y, H:i', $ts) : '-';
+            }
+
+            $signers[] = [
+                'name'      => (string) ($s['signer_name'] ?? ''),
+                'stage'     => (string) ($s['stage_name'] ?? ''),
+                'verified'  => $hasSigned,
+                'signed_at' => $signedAtFmt,
+            ];
+        }
+
+        $submittedRaw = (string) ($row['submitted_at'] ?? '');
+        $submittedTs = $submittedRaw !== '' ? strtotime($submittedRaw) : false;
+        $submittedFmt = $submittedTs !== false ? date('d-m-Y, H:i', $submittedTs) : '-';
+
+        return [
+            'valid'    => true,
+            'document' => [
+                'title'             => (string) ($row['title'] ?? ''),
+                'doc_code'          => (string) ($row['doc_code'] ?? ''),
+                'verification_code' => (string) ($row['verification_code'] ?? ''),
+                'owner_name'        => (string) ($row['owner_name'] ?? ''),
+                'owner_email'       => (string) ($row['owner_email'] ?? ''),
+                'submitted_at'      => $submittedFmt,
+                'signers'           => $signers,
+            ],
+        ];
     }
 }

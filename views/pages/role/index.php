@@ -1,59 +1,70 @@
+<?php
+$superAdminView = !empty($isSuperAdmin);
+$scopedProdi = is_string($prodiScope ?? null) ? trim((string) $prodiScope) : '';
+$roleCountLabel = $superAdminView ? '3 Peran Sistem' : '2 Peran Sistem';
+?>
 <div class="role-management-page">
     <!-- Header Halaman Role Management -->
     <div class="page-header-strip mb-4">
-        <span class="page-eyebrow">ADMINISTRASI &amp; SISTEM JURUSAN TIK</span>
-        <h1 class="page-title mb-1">Role Management</h1>
-        <p class="page-subtitle mb-0">Konfigurasi hak akses pengguna, pemetaan jabatan, dan matriks wewenang tanda tangan digital Jurusan TIK.</p>
+        <div class="d-flex flex-wrap align-items-end justify-content-between gap-3">
+            <div>
+                <span class="page-eyebrow">ADMINISTRASI &amp; SISTEM JURUSAN TIK</span>
+                <h1 class="page-title mb-1">Role Management</h1>
+                <p class="page-subtitle mb-0">
+                    <?= $superAdminView
+                        ? 'Konfigurasi hak akses pengguna, pemetaan jabatan, dan matriks wewenang tanda tangan digital Jurusan TIK.'
+                        : 'Kelola akun mahasiswa dan dosen pembimbing pada Program Studi ' . e($scopedProdi !== '' ? $scopedProdi : 'Anda') . '.' ?>
+                </p>
+            </div>
+            <?php if (!$superAdminView && $scopedProdi !== ''): ?>
+                <span class="role-prodi-scope-pill">
+                    <i class="fa-solid fa-building-columns" aria-hidden="true"></i>
+                    <span>Cakupan Prodi: <?= e($scopedProdi) ?></span>
+                </span>
+            <?php endif; ?>
+        </div>
     </div>
-
-    <?php partial('alert'); ?>
 
     <!-- Ringkasan Statistik Peran -->
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-md-4">
-            <div class="role-summary-card">
-                <span class="role-summary-label">TOTAL PERAN</span>
-                <div class="role-summary-val"><?= e($summary['total_roles']) ?></div>
-            </div>
+    <div class="role-summary-strip" aria-label="Ringkasan statistik peran">
+        <div class="role-summary-card">
+            <span class="role-summary-label">TOTAL PERAN</span>
+            <div class="role-summary-val"><?= e($summary['total_roles']) ?></div>
         </div>
-        <div class="col-12 col-md-4">
-            <div class="role-summary-card">
-                <span class="role-summary-label">TOTAL PENGGUNA</span>
-                <div class="role-summary-val font-mono"><?= e($summary['total_users']) ?></div>
-            </div>
+        <div class="role-summary-card">
+            <span class="role-summary-label">TOTAL PENGGUNA</span>
+            <div class="role-summary-val font-mono"><?= e($summary['total_users']) ?></div>
         </div>
-        <div class="col-12 col-md-4">
-            <div class="role-summary-card">
-                <span class="role-summary-label">PERAN AKTIF</span>
-                <div class="role-summary-val text-success"><?= e($summary['active_roles']) ?></div>
-            </div>
+        <div class="role-summary-card">
+            <span class="role-summary-label">PERAN AKTIF</span>
+            <div class="role-summary-val is-active-metric"><?= e($summary['active_roles']) ?></div>
         </div>
     </div>
 
-    <!-- Tabel 1: Daftar Peran & Pengguna -->
-    <div class="card card-custom p-0 overflow-hidden shadow-sm mb-5">
-        <div class="card-header bg-white border-bottom py-3 px-4">
-            <div class="d-flex align-items-center justify-content-between">
+    <!-- Tabel 1: Daftar Peran Terdaftar -->
+    <div class="card card-custom p-0 overflow-hidden mb-5 role-table-card">
+        <div class="card-header py-3 px-4">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div>
-                    <h2 class="card-title-main mb-0" style="font-size: 15px; font-weight: 700;">Daftar Peran Terdaftar</h2>
-                    <p class="text-muted small mb-0">Struktur hak akses akun civitas akademika dalam sistem Tandaku</p>
+                    <h2 class="card-title-main mb-0 role-section-title">Daftar Peran Terdaftar</h2>
+                    <p class="mb-0 role-section-desc">Struktur hak akses akun civitas akademika dalam sistem Tandaku</p>
                 </div>
-                <span class="badge bg-light text-secondary border font-mono">
-                    3 Peran Sistem
+                <span class="font-mono role-count-badge">
+                    <?= e($roleCountLabel) ?>
                 </span>
             </div>
         </div>
 
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table document-table mb-0 align-middle">
+                <table class="table document-table role-list-table mb-0 align-middle">
                     <thead>
                         <tr>
                             <th scope="col" style="width: 25%;">PERAN</th>
-                            <th scope="col" class="text-center" style="width: 10%;">PENGGUNA</th>
-                            <th scope="col" style="width: 16%;">TINGKAT AKSES</th>
-                            <th scope="col" style="width: 31%;">TUGAS UTAMA</th>
-                            <th scope="col" class="text-center" style="width: 9%;">STATUS</th>
+                            <th scope="col" class="text-center" style="width: 11%;">PENGGUNA</th>
+                            <th scope="col" style="width: 15%;">TINGKAT AKSES</th>
+                            <th scope="col" style="width: 30%;">TUGAS UTAMA</th>
+                            <th scope="col" class="text-center" style="width: 10%;">STATUS</th>
                             <th scope="col" class="text-center" style="width: 9%;">AKSI</th>
                         </tr>
                     </thead>
@@ -61,11 +72,11 @@
                         <?php foreach ($roles as $role): ?>
                             <tr>
                                 <td>
-                                    <div class="fw-bold text-body" style="font-size: 13.5px;"><?= e($role['name']) ?></div>
-                                    <div class="text-muted small"><?= e($role['description']) ?></div>
+                                    <div class="fw-bold text-body role-name-text"><?= e($role['name']) ?></div>
+                                    <div class="text-muted role-desc-text"><?= e($role['description']) ?></div>
                                 </td>
                                 <td class="text-center font-mono fw-semibold text-secondary">
-                                    <?= e((string)$role['users_count']) ?>
+                                    <?= e((string) $role['users_count']) ?>
                                 </td>
                                 <td>
                                     <span class="tier-badge <?= e($role['tier_class']) ?>">
@@ -73,28 +84,16 @@
                                     </span>
                                 </td>
                                 <td>
-                                    <span class="text-body small"><?= e($role['main_tasks']) ?></span>
+                                    <span class="text-body role-tasks-text"><?= e($role['main_tasks']) ?></span>
                                 </td>
                                 <td class="text-center">
                                     <span class="badge-status-active">
-                                        <?= e($role['status']) ?>
+                                        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                                        <span><?= e($role['status']) ?></span>
                                     </span>
                                 </td>
                                 <td class="text-center">
-                                    <button 
-                                        type="button" 
-                                        class="btn btn-outline-role"
-                                        data-bs-toggle="modal" 
-                                        data-bs-target="#modalDetailRole"
-                                        data-role-name="<?= e($role['name']) ?>"
-                                        data-role-desc="<?= e($role['description']) ?>"
-                                        data-role-tier="<?= e($role['tier']) ?>"
-                                        data-role-users="<?= e((string)$role['users_count']) ?>"
-                                        data-role-tasks="<?= e($role['main_tasks']) ?>"
-                                        data-role-perms="<?= e(json_encode($role['permissions'])) ?>"
-                                    >
-                                        Buka
-                                    </button>
+                                    <a href="<?= e($role['url']) ?>" class="btn btn-outline-role">Buka</a>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -107,51 +106,37 @@
     <!-- Bagian 2: Matriks Hak Akses Tugas -->
     <div class="d-flex align-items-center justify-content-between mb-3">
         <div>
-            <h2 class="section-card-title mb-1" style="font-size: 18px; font-weight: 700; color: #0F172A;">Hak Akses Tugas</h2>
-            <p class="text-muted small mb-0">Matriks wewenang dan pembagian tugas antar peran pengguna di lingkungan Tandaku.</p>
+            <h2 class="section-card-title mb-1 role-matrix-heading">Hak Akses Tugas</h2>
+            <p class="text-muted mb-0 role-section-desc">Matriks wewenang dan pembagian tugas antar peran pengguna di lingkungan Tandaku.</p>
         </div>
     </div>
 
     <!-- Tabel 2: Matriks Wewenang & Tugas -->
-    <div class="card card-custom p-0 overflow-hidden shadow-sm mb-4">
+    <div class="card card-custom p-0 overflow-hidden mb-4 role-table-card">
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table matrix-table mb-0 align-middle">
                     <thead>
                         <tr>
-                            <th scope="col" style="width: 40%;">TUGAS / HAK AKSES</th>
-                            <th scope="col" class="text-center" style="width: 20%;">MAHASISWA</th>
-                            <th scope="col" class="text-center" style="width: 20%;">DOSEN PEMBIMBING</th>
-                            <th scope="col" class="text-center" style="width: 20%;">ADMIN</th>
+                            <th scope="col" style="width: <?= $superAdminView ? '36%' : '44%' ?>;">TUGAS / HAK AKSES</th>
+                            <th scope="col" class="text-center" style="width: 16%;">MAHASISWA</th>
+                            <th scope="col" class="text-center" style="width: 18%;">DOSEN PEMBIMBING</th>
+                            <th scope="col" class="text-center" style="width: 15%;">ADMIN PRODI</th>
+                            <?php if ($superAdminView): ?>
+                                <th scope="col" class="text-center" style="width: 15%;">SUPER ADMIN</th>
+                            <?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($matrix as $row): ?>
                             <tr>
-                                <td class="fw-semibold text-body">
-                                    <?= e($row['task']) ?>
-                                </td>
-                                <td class="text-center font-mono">
-                                    <?php if ($row['mahasiswa']): ?>
-                                        <span class="matrix-check" title="Diizinkan">✓</span>
-                                    <?php else: ?>
-                                        <span class="matrix-dash" title="Tidak Diizinkan">—</span>
-                                    <?php endif; ?>
-                                </td>
-                                <td class="text-center font-mono">
-                                    <?php if ($row['dosen']): ?>
-                                        <span class="matrix-check" title="Diizinkan">✓</span>
-                                    <?php else: ?>
-                                        <span class="matrix-dash" title="Tidak Diizinkan">—</span>
-                                    <?php endif; ?>
-                                </td>
-                                <td class="text-center font-mono">
-                                    <?php if ($row['admin']): ?>
-                                        <span class="matrix-check" title="Diizinkan">✓</span>
-                                    <?php else: ?>
-                                        <span class="matrix-dash" title="Tidak Diizinkan">—</span>
-                                    <?php endif; ?>
-                                </td>
+                                <td class="fw-semibold text-body"><?= e($row['task']) ?></td>
+                                <td class="text-center font-mono"><?php if (!empty($row['mahasiswa'])): ?><span class="matrix-check" title="Diizinkan">✓</span><?php else: ?><span class="matrix-dash" title="Tidak Diizinkan">—</span><?php endif; ?></td>
+                                <td class="text-center font-mono"><?php if (!empty($row['dosen'])): ?><span class="matrix-check" title="Diizinkan">✓</span><?php else: ?><span class="matrix-dash" title="Tidak Diizinkan">—</span><?php endif; ?></td>
+                                <td class="text-center font-mono"><?php if (!empty($row['admin_prodi'])): ?><span class="matrix-check" title="Diizinkan">✓</span><?php else: ?><span class="matrix-dash" title="Tidak Diizinkan">—</span><?php endif; ?></td>
+                                <?php if ($superAdminView): ?>
+                                    <td class="text-center font-mono"><?php if (!empty($row['admin'])): ?><span class="matrix-check" title="Diizinkan">✓</span><?php else: ?><span class="matrix-dash" title="Tidak Diizinkan">—</span><?php endif; ?></td>
+                                <?php endif; ?>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -160,78 +145,3 @@
         </div>
     </div>
 </div>
-
-<!-- Modal Detail Peran & Wewenang -->
-<div class="modal fade" id="modalDetailRole" tabindex="-1" aria-labelledby="modalDetailRoleLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header border-bottom py-3 px-4">
-                <div>
-                    <span class="badge bg-primary-soft text-primary font-mono small mb-1" id="modalRoleTier">PENGAJU</span>
-                    <h5 class="modal-title fw-bold text-dark mb-0" id="modalDetailRoleLabel">Detail Peran</h5>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
-            </div>
-            <div class="modal-body p-4">
-                <p class="text-muted small mb-3" id="modalRoleDesc">Deskripsi peran pengguna</p>
-                
-                <div class="p-3 bg-light rounded-3 mb-3 border">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="small text-muted font-mono">TOTAL PENGGUNA AKTIF:</span>
-                        <span class="fw-bold font-mono text-dark" id="modalRoleUsers">0 Akun</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="small text-muted font-mono">STATUS LISENSI:</span>
-                        <span class="badge bg-success-soft text-success border-success-subtle font-mono">AKTIF &amp; BERLAKU</span>
-                    </div>
-                </div>
-
-                <h6 class="fw-bold text-dark small text-uppercase mb-2" style="letter-spacing: 0.04em;">Daftar Wewenang Spesifik:</h6>
-                <ul class="list-unstyled mb-0" id="modalRolePerms">
-                    <!-- Diisi lewat JavaScript -->
-                </ul>
-            </div>
-            <div class="modal-footer border-top py-2 px-4">
-                <button type="button" class="btn btn-secondary-custom btn-sm px-3" data-bs-dismiss="modal">Tutup</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const roleModal = document.getElementById('modalDetailRole');
-    if (roleModal) {
-        roleModal.addEventListener('show.bs.modal', (e) => {
-            const btn = e.relatedTarget;
-            if (!btn) return;
-
-            const name = btn.getAttribute('data-role-name') || 'Detail Peran';
-            const desc = btn.getAttribute('data-role-desc') || '';
-            const tier = btn.getAttribute('data-role-tier') || 'ROLE';
-            const users = btn.getAttribute('data-role-users') || '0';
-            const permsJson = btn.getAttribute('data-role-perms') || '[]';
-
-            document.getElementById('modalDetailRoleLabel').textContent = name;
-            document.getElementById('modalRoleDesc').textContent = desc;
-            document.getElementById('modalRoleTier').textContent = tier;
-            document.getElementById('modalRoleUsers').textContent = users + ' Akun';
-
-            const permsList = document.getElementById('modalRolePerms');
-            permsList.innerHTML = '';
-
-            try {
-                const perms = JSON.parse(permsJson);
-                perms.forEach(perm => {
-                    const li = document.createElement('li');
-                    li.className = 'd-flex align-items-start gap-2 mb-2 text-secondary small';
-                    li.innerHTML = '<i class="fa-solid fa-circle-check text-success mt-1"></i> <span>' + perm + '</span>';
-                    permsList.appendChild(li);
-                });
-            } catch (err) {
-                console.error(err);
-            }
-        });
-    }
-});
-</script>

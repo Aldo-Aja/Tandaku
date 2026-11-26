@@ -12,7 +12,10 @@
     ]
   },
   "scripts": {
-    "serve": "php -S localhost:8000 -t public",
+    "serve": [
+      "Composer\\Config::disableProcessTimeout",
+      "php -S localhost:8000 -t public"
+    ],
     "migrate": "php database/migrate.php",
     "migrate:fresh": "php database/migrate.php --fresh",
     "db:empty": "php database/migrate.php --empty"

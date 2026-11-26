@@ -70,6 +70,10 @@ class User
      */
     public static function hasActiveSigningAuthority(array $user): bool
     {
+        if (isset($user['status']) && in_array(strtolower(trim((string) $user['status'])), ['inactive', 'suspended'], true)) {
+            return false;
+        }
+
         $role = (string) ($user['role'] ?? '');
         if (!in_array($role, ['dosen', 'mahasiswa_berpangkat'], true)) {
             return false;
@@ -97,74 +101,384 @@ class User
     }
 
     /**
-     * Verifikasi PIN 6-digit penandatangan dengan password_verify dan pembatasan percobaan (rate limit).
+     * Ambil status penguncian PIN 6-digit pengguna saat ini (disimpan di PostgreSQL user_pins agar tahan hapus cookie/logout, dengan fallback Session untuk entitas non-DB).
+     *
+     * @return array{locked: bool, remaining_seconds: int, remaining_attempts: int, error: string}
      */
-    public static function verifyPin(array $user, string $pin): array
+    public static function getPinLockStatus(array $user): array
     {
+        $dbTarget = self::resolveDbPinLockContext($user);
+        if ($dbTarget !== null) {
+            $dbState = self::readDbPinLockState($dbTarget['db'], $dbTarget['user_id']);
+            return [
+                'locked'             => $dbState['locked'],
+                'remaining_seconds'  => $dbState['remaining_seconds'],
+                'remaining_attempts' => $dbState['remaining_attempts'],
+                'error'              => $dbState['error'],
+            ];
+        }
+
         $email = strtolower(trim((string) ($user['email'] ?? 'unknown')));
         $rateKey = 'pin_rate_limit_' . md5($email);
         $now = time();
 
-        $rateState = Session::get($rateKey, ['count' => 0, 'first_at' => $now]);
+        $rateState = Session::get($rateKey, null);
         if (!is_array($rateState)) {
-            $rateState = ['count' => 0, 'first_at' => $now];
+            return [
+                'locked'             => false,
+                'remaining_seconds'  => 0,
+                'remaining_attempts' => self::MAX_PIN_ATTEMPTS,
+                'error'              => '',
+            ];
         }
 
         $firstAt = (int) ($rateState['first_at'] ?? $now);
         $attempts = (int) ($rateState['count'] ?? 0);
-
-        if (($now - $firstAt) >= self::PIN_LOCKOUT_SECONDS) {
-            $attempts = 0;
-            $firstAt = $now;
-        }
+        $lockedUntil = (int) ($rateState['locked_until'] ?? 0);
 
         if ($attempts >= self::MAX_PIN_ATTEMPTS) {
+            $effectiveUntil = $lockedUntil > 0 ? $lockedUntil : ($firstAt + self::PIN_LOCKOUT_SECONDS);
+            $remainingSeconds = $effectiveUntil - $now;
+            if ($remainingSeconds <= 0) {
+                Session::remove($rateKey);
+                return [
+                    'locked'             => false,
+                    'remaining_seconds'  => 0,
+                    'remaining_attempts' => self::MAX_PIN_ATTEMPTS,
+                    'error'              => '',
+                ];
+            }
+
             return [
-                'ok'        => false,
-                'locked'    => true,
-                'remaining' => 0,
-                'error'     => 'Terlalu banyak percobaan PIN yang gagal. Akun pengesahan dikunci sementara selama 15 menit demi keamanan.',
+                'locked'             => true,
+                'remaining_seconds'  => $remainingSeconds,
+                'remaining_attempts' => 0,
+                'error'              => 'Terlalu banyak percobaan PIN yang gagal. Akun pengesahan dikunci sementara selama 15 menit demi keamanan.',
+            ];
+        }
+
+        if (($now - $firstAt) >= self::PIN_LOCKOUT_SECONDS) {
+            Session::remove($rateKey);
+            return [
+                'locked'             => false,
+                'remaining_seconds'  => 0,
+                'remaining_attempts' => self::MAX_PIN_ATTEMPTS,
+                'error'              => '',
+            ];
+        }
+
+        return [
+            'locked'             => false,
+            'remaining_seconds'  => 0,
+            'remaining_attempts' => max(0, self::MAX_PIN_ATTEMPTS - $attempts),
+            'error'              => '',
+        ];
+    }
+
+    /**
+     * Verifikasi PIN 6-digit penandatangan dengan password_verify dan pembatasan percobaan (persisten di PostgreSQL user_pins).
+     */
+    public static function verifyPin(array $user, string $pin): array
+    {
+        $lockStatus = self::getPinLockStatus($user);
+        if ($lockStatus['locked']) {
+            return [
+                'ok'          => false,
+                'locked'      => true,
+                'remaining'   => 0,
+                'retry_after' => $lockStatus['remaining_seconds'],
+                'error'       => $lockStatus['error'],
             ];
         }
 
         $cleanPin = trim($pin);
         if (preg_match('/^\d{6}$/', $cleanPin) !== 1) {
             return [
-                'ok'        => false,
-                'locked'    => false,
-                'remaining' => self::MAX_PIN_ATTEMPTS - $attempts,
-                'error'     => 'PIN otorisasi wajib terdiri dari tepat 6 digit angka.',
+                'ok'          => false,
+                'locked'      => false,
+                'remaining'   => $lockStatus['remaining_attempts'],
+                'retry_after' => 0,
+                'error'       => 'PIN otorisasi wajib terdiri dari tepat 6 digit angka.',
             ];
         }
 
         $pinHash = self::resolvePinHash($user);
+        $dbTarget = self::resolveDbPinLockContext($user);
+
         if (!password_verify($cleanPin, $pinHash)) {
+            if ($dbTarget !== null) {
+                $recorded = self::recordDbPinFailure($dbTarget['db'], $dbTarget['user_id'], $pinHash);
+                return [
+                    'ok'          => false,
+                    'locked'      => $recorded['locked'],
+                    'remaining'   => $recorded['remaining'],
+                    'retry_after' => $recorded['retry_after'],
+                    'error'       => $recorded['locked']
+                        ? 'Terlalu banyak percobaan PIN yang gagal. Akun pengesahan dikunci sementara selama 15 menit demi keamanan.'
+                        : "PIN 6-digit yang Anda masukkan tidak sesuai. Sisa percobaan: {$recorded['remaining']}.",
+                ];
+            }
+
+            $email = strtolower(trim((string) ($user['email'] ?? 'unknown')));
+            $rateKey = 'pin_rate_limit_' . md5($email);
+            $now = time();
+            $rateState = Session::get($rateKey, ['count' => 0, 'first_at' => $now]);
+            if (!is_array($rateState)) {
+                $rateState = ['count' => 0, 'first_at' => $now];
+            }
+            $firstAt = (int) ($rateState['first_at'] ?? $now);
+            $attempts = (int) ($rateState['count'] ?? 0);
+            if (($now - $firstAt) >= self::PIN_LOCKOUT_SECONDS) {
+                $attempts = 0;
+                $firstAt = $now;
+            }
             $attempts++;
-            Session::set($rateKey, [
-                'count'    => $attempts,
-                'first_at' => $firstAt,
-            ]);
             $remaining = max(0, self::MAX_PIN_ATTEMPTS - $attempts);
             $isLocked = ($remaining === 0);
+            $newState = [
+                'count'    => $attempts,
+                'first_at' => $firstAt,
+            ];
+            if ($isLocked) {
+                $newState['locked_until'] = $now + self::PIN_LOCKOUT_SECONDS;
+            }
+            Session::set($rateKey, $newState);
 
             return [
-                'ok'        => false,
-                'locked'    => $isLocked,
-                'remaining' => $remaining,
-                'error'     => $isLocked
+                'ok'          => false,
+                'locked'      => $isLocked,
+                'remaining'   => $remaining,
+                'retry_after' => $isLocked ? self::PIN_LOCKOUT_SECONDS : 0,
+                'error'       => $isLocked
                     ? 'Terlalu banyak percobaan PIN yang gagal. Akun pengesahan dikunci sementara selama 15 menit demi keamanan.'
                     : "PIN 6-digit yang Anda masukkan tidak sesuai. Sisa percobaan: {$remaining}.",
             ];
         }
 
-        Session::remove($rateKey);
+        if ($dbTarget !== null) {
+            self::resetDbPinFailures($dbTarget['db'], $dbTarget['user_id']);
+        }
+        $email = strtolower(trim((string) ($user['email'] ?? 'unknown')));
+        Session::remove('pin_rate_limit_' . md5($email));
 
         return [
-            'ok'        => true,
-            'locked'    => false,
-            'remaining' => self::MAX_PIN_ATTEMPTS,
-            'error'     => '',
+            'ok'          => true,
+            'locked'      => false,
+            'remaining'   => self::MAX_PIN_ATTEMPTS,
+            'retry_after' => 0,
+            'error'       => '',
         ];
+    }
+
+    /**
+     * Cek apakah pengguna nyata terdaftar di PostgreSQL dan tabel user_pins memiliki kolom cooldown.
+     *
+     * @return array{db: PDO, user_id: int}|null
+     */
+    private static function resolveDbPinLockContext(array $user): ?array
+    {
+        $db = Database::getConnection();
+        if (!$db) {
+            return null;
+        }
+
+        try {
+            $colCount = (int) $db->query("
+                SELECT COUNT(*)
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'user_pins'
+                  AND column_name IN ('failed_attempts', 'first_failed_at', 'locked_until')
+            ")->fetchColumn();
+            if ($colCount < 3) {
+                return null;
+            }
+
+            $uid = !empty($user['id']) ? (int) $user['id'] : 0;
+            if ($uid > 0) {
+                $chk = $db->prepare("SELECT id FROM users WHERE id = :id LIMIT 1");
+                $chk->execute([':id' => $uid]);
+                $found = $chk->fetchColumn();
+                if ($found !== false) {
+                    return ['db' => $db, 'user_id' => (int) $found];
+                }
+                return null;
+            }
+
+            $email = strtolower(trim((string) ($user['email'] ?? '')));
+            if ($email !== '') {
+                $chk = $db->prepare("SELECT id FROM users WHERE LOWER(email) = :email LIMIT 1");
+                $chk->execute([':email' => $email]);
+                $found = $chk->fetchColumn();
+                if ($found !== false) {
+                    return ['db' => $db, 'user_id' => (int) $found];
+                }
+            }
+        } catch (Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    /**
+     * Baca status percobaan gagal dan sisa waktu kunci dari tabel user_pins.
+     *
+     * @return array{locked: bool, remaining_seconds: int, remaining_attempts: int, error: string}
+     */
+    private static function readDbPinLockState(PDO $db, int $userId): array
+    {
+        $stmt = $db->prepare("
+            SELECT
+                failed_attempts,
+                EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - first_failed_at)) AS first_elapsed_sec,
+                EXTRACT(EPOCH FROM (locked_until - CURRENT_TIMESTAMP)) AS remaining_lock_sec
+            FROM user_pins
+            WHERE user_id = :user_id
+            LIMIT 1
+        ");
+        $stmt->execute([':user_id' => $userId]);
+        $row = $stmt->fetch();
+
+        if (!is_array($row)) {
+            return [
+                'locked'             => false,
+                'remaining_seconds'  => 0,
+                'remaining_attempts' => self::MAX_PIN_ATTEMPTS,
+                'error'              => '',
+            ];
+        }
+
+        $attempts = max(0, (int) ($row['failed_attempts'] ?? 0));
+        if ($attempts >= self::MAX_PIN_ATTEMPTS) {
+            if ($row['remaining_lock_sec'] !== null) {
+                $remainingSeconds = (int) ceil((float) $row['remaining_lock_sec']);
+            } else {
+                $elapsed = $row['first_elapsed_sec'] !== null ? (int) floor((float) $row['first_elapsed_sec']) : 0;
+                $remainingSeconds = self::PIN_LOCKOUT_SECONDS - $elapsed;
+            }
+
+            if ($remainingSeconds <= 0) {
+                self::resetDbPinFailures($db, $userId);
+                return [
+                    'locked'             => false,
+                    'remaining_seconds'  => 0,
+                    'remaining_attempts' => self::MAX_PIN_ATTEMPTS,
+                    'error'              => '',
+                ];
+            }
+
+            return [
+                'locked'             => true,
+                'remaining_seconds'  => min(self::PIN_LOCKOUT_SECONDS, $remainingSeconds),
+                'remaining_attempts' => 0,
+                'error'              => 'Terlalu banyak percobaan PIN yang gagal. Akun pengesahan dikunci sementara selama 15 menit demi keamanan.',
+            ];
+        }
+
+        if ($attempts > 0 && $row['first_elapsed_sec'] !== null && (float) $row['first_elapsed_sec'] >= self::PIN_LOCKOUT_SECONDS) {
+            self::resetDbPinFailures($db, $userId);
+            return [
+                'locked'             => false,
+                'remaining_seconds'  => 0,
+                'remaining_attempts' => self::MAX_PIN_ATTEMPTS,
+                'error'              => '',
+            ];
+        }
+
+        return [
+            'locked'             => false,
+            'remaining_seconds'  => 0,
+            'remaining_attempts' => max(0, self::MAX_PIN_ATTEMPTS - $attempts),
+            'error'              => '',
+        ];
+    }
+
+    /**
+     * Catat kegagalan verifikasi PIN ke PostgreSQL secara atomik dan tetapkan locked_until (+15 menit) bila mencapai batas.
+     *
+     * @return array{locked: bool, remaining: int, retry_after: int}
+     */
+    private static function recordDbPinFailure(PDO $db, int $userId, string $fallbackPinHash): array
+    {
+        $max = self::MAX_PIN_ATTEMPTS;
+        $secs = self::PIN_LOCKOUT_SECONDS;
+        $stmt = $db->prepare("
+            INSERT INTO user_pins (user_id, pin_hash, failed_attempts, first_failed_at, locked_until, created_at, updated_at)
+            VALUES (:user_id, :pin_hash, 1, CURRENT_TIMESTAMP, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            ON CONFLICT (user_id) DO UPDATE SET
+                failed_attempts = CASE
+                    WHEN user_pins.first_failed_at IS NULL
+                         OR EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - user_pins.first_failed_at)) >= :window_secs_1
+                         OR (user_pins.locked_until IS NOT NULL AND user_pins.locked_until <= CURRENT_TIMESTAMP)
+                    THEN 1
+                    ELSE LEAST(:max_attempts_1, user_pins.failed_attempts + 1)
+                END,
+                first_failed_at = CASE
+                    WHEN user_pins.first_failed_at IS NULL
+                         OR EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - user_pins.first_failed_at)) >= :window_secs_2
+                         OR (user_pins.locked_until IS NOT NULL AND user_pins.locked_until <= CURRENT_TIMESTAMP)
+                    THEN CURRENT_TIMESTAMP
+                    ELSE user_pins.first_failed_at
+                END,
+                locked_until = CASE
+                    WHEN (
+                        CASE
+                            WHEN user_pins.first_failed_at IS NULL
+                                 OR EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - user_pins.first_failed_at)) >= :window_secs_3
+                                 OR (user_pins.locked_until IS NOT NULL AND user_pins.locked_until <= CURRENT_TIMESTAMP)
+                            THEN 1
+                            ELSE user_pins.failed_attempts + 1
+                        END
+                    ) >= :max_attempts_2
+                    THEN CURRENT_TIMESTAMP + (:lock_secs * INTERVAL '1 second')
+                    ELSE NULL
+                END,
+                updated_at = CURRENT_TIMESTAMP
+            RETURNING failed_attempts,
+                      EXTRACT(EPOCH FROM (locked_until - CURRENT_TIMESTAMP)) AS remaining_lock_sec
+        ");
+        $stmt->execute([
+            ':user_id'        => $userId,
+            ':pin_hash'       => $fallbackPinHash,
+            ':window_secs_1'  => $secs,
+            ':window_secs_2'  => $secs,
+            ':window_secs_3'  => $secs,
+            ':max_attempts_1' => $max,
+            ':max_attempts_2' => $max,
+            ':lock_secs'      => $secs,
+        ]);
+        $row = $stmt->fetch();
+        $attempts = is_array($row) ? (int) ($row['failed_attempts'] ?? 1) : 1;
+        $remaining = max(0, $max - $attempts);
+        $isLocked = ($remaining === 0);
+        $retryAfter = ($isLocked && is_array($row) && $row['remaining_lock_sec'] !== null)
+            ? max(1, (int) ceil((float) $row['remaining_lock_sec']))
+            : ($isLocked ? $secs : 0);
+
+        return [
+            'locked'      => $isLocked,
+            'remaining'   => $remaining,
+            'retry_after' => $retryAfter,
+        ];
+    }
+
+    private static function resetDbPinFailures(PDO $db, int $userId): void
+    {
+        try {
+            $stmt = $db->prepare("
+                UPDATE user_pins
+                SET failed_attempts = 0,
+                    first_failed_at = NULL,
+                    locked_until = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE user_id = :user_id
+                  AND (failed_attempts <> 0 OR first_failed_at IS NOT NULL OR locked_until IS NOT NULL)
+            ");
+            $stmt->execute([':user_id' => $userId]);
+        } catch (Throwable) {
+            // Abaikan bila tabel/kolom belum tersedia
+        }
     }
 
     /**
@@ -360,12 +674,22 @@ class User
             || (int) ($imgInfo[1] ?? 0) <= 0
             || (int) ($imgInfo[0] ?? 0) > 4096
             || (int) ($imgInfo[1] ?? 0) > 4096
+            || ((int) ($imgInfo[0] ?? 0) * (int) ($imgInfo[1] ?? 0)) > 2500000
         ) {
             return [
                 'ok'    => false,
                 'error' => 'Struktur atau dimensi citra PNG tanda tangan tidak valid (maksimal 4096x4096 piksel).',
             ];
         }
+
+        $trimResult = \App\Services\PdfSignatureStamper::inspectAndTrimPng($rawPng, 6);
+        if (!$trimResult['has_ink'] && ((int) $imgInfo[0] > 4 || (int) $imgInfo[1] > 4)) {
+            return [
+                'ok'    => false,
+                'error' => 'Silakan goreskan tanda tangan pada kanvas terlebih dahulu.',
+            ];
+        }
+        $rawPng = $trimResult['png'];
 
         $cleanDate = trim($validUntilIso);
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $cleanDate) !== 1) {
@@ -482,6 +806,30 @@ class User
         ];
     }
 
+    /**
+     * Normalisasi data URI PNG tanda tangan agar ruang kosong transparan di sekeliling goresan dipangkas.
+     */
+    public static function normalizeSignatureDataUri(string $dataUri): string
+    {
+        $prefix = 'data:image/png;base64,';
+        $clean = trim($dataUri);
+        if (!str_starts_with($clean, $prefix)) {
+            return $dataUri;
+        }
+        $raw = base64_decode(substr($clean, strlen($prefix)), true);
+        if ($raw === false || !str_starts_with($raw, "\x89PNG\r\n\x1a\n")) {
+            return $dataUri;
+        }
+        if (str_contains($raw, \App\Services\PdfSignatureStamper::TRIMMED_MARKER)) {
+            return $clean;
+        }
+        $trimmed = \App\Services\PdfSignatureStamper::trimTransparentPng($raw, 6);
+        if ($trimmed === $raw) {
+            return $clean;
+        }
+        return $prefix . base64_encode($trimmed);
+    }
+
     private static function loadSignatureRecords(array $user): array
     {
         if (!empty($user['id'])) {
@@ -491,7 +839,7 @@ class User
                     $tblExists = $db->query("SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'user_signatures'")->fetchColumn();
                     if ($tblExists) {
                         $stmt = $db->prepare("
-                            SELECT signature_image, valid_from, valid_until, status, deactivated_at, updated_at
+                            SELECT id, signature_image, valid_from, valid_until, status, deactivated_at, updated_at
                             FROM user_signatures
                             WHERE user_id = :user_id
                             ORDER BY id DESC
@@ -500,6 +848,27 @@ class User
                         $stmt->execute([':user_id' => (int) $user['id']]);
                         $rows = $stmt->fetchAll();
                         if (!empty($rows)) {
+                            foreach ($rows as &$row) {
+                                $rawUri = (string) ($row['signature_image'] ?? '');
+                                if ($rawUri !== '') {
+                                    $normalizedUri = self::normalizeSignatureDataUri($rawUri);
+                                    if ($normalizedUri !== $rawUri) {
+                                        $row['signature_image'] = $normalizedUri;
+                                        if (!empty($row['id'])) {
+                                            try {
+                                                $upStmt = $db->prepare("UPDATE user_signatures SET signature_image = :img WHERE id = :id");
+                                                $upStmt->execute([
+                                                    ':img' => $normalizedUri,
+                                                    ':id'  => (int) $row['id'],
+                                                ]);
+                                            } catch (Throwable) {
+                                                // Abaikan bila gagal memperbarui cache citra yang sudah dinormalisasi
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            unset($row);
                             return $rows;
                         }
                     }
@@ -513,6 +882,20 @@ class User
         if ($email !== '') {
             $sessionSigs = Session::get('user_signatures', []);
             if (is_array($sessionSigs) && !empty($sessionSigs[$email]) && is_array($sessionSigs[$email])) {
+                $changed = false;
+                foreach ($sessionSigs[$email] as &$sRow) {
+                    if (is_array($sRow) && !empty($sRow['signature_image'])) {
+                        $norm = self::normalizeSignatureDataUri((string) $sRow['signature_image']);
+                        if ($norm !== $sRow['signature_image']) {
+                            $sRow['signature_image'] = $norm;
+                            $changed = true;
+                        }
+                    }
+                }
+                unset($sRow);
+                if ($changed) {
+                    Session::set('user_signatures', $sessionSigs);
+                }
                 return $sessionSigs[$email];
             }
         }
@@ -551,5 +934,1867 @@ class User
         }
 
         return self::DEFAULT_DEMO_PIN_HASH;
+    }
+
+    public static function isSuperAdminRole(string $role): bool
+    {
+        return in_array($role, ['super_admin', 'admin_jurusan'], true);
+    }
+
+    public static function isAdminRole(string $role): bool
+    {
+        return in_array($role, ['super_admin', 'admin_prodi', 'admin_jurusan'], true);
+    }
+
+    /**
+     * Kembalikan cakupan prodi untuk Admin Prodi, atau null untuk Super Admin.
+     */
+    public static function resolveAdminProdiScope(array $user): ?string
+    {
+        $role = (string) ($user['role'] ?? '');
+        if (self::isSuperAdminRole($role)) {
+            return null;
+        }
+        if ($role === 'admin_prodi') {
+            return trim((string) ($user['prodi'] ?? ''));
+        }
+        return '';
+    }
+
+    /**
+     * Ringkasan metrik peran dari data aktual PostgreSQL (mendukung filter prodi untuk Admin Prodi).
+     */
+    public static function roleManagementSummary(?string $prodiScope = null): array
+    {
+        $isScoped = ($prodiScope !== null);
+        $totalRolesCount = $isScoped ? 2 : 3;
+
+        $default = [
+            'total_roles'     => $totalRolesCount,
+            'total_users'     => 0,
+            'active_roles'    => 0,
+            'mahasiswa_count' => 0,
+            'dosen_count'     => 0,
+            'admin_count'     => 0,
+        ];
+
+        $db = Database::getConnection();
+        if (!$db) {
+            return $default;
+        }
+
+        try {
+            $hasStatus = (bool) $db->query("
+                SELECT 1
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'status'
+            ")->fetchColumn();
+
+            $activeExpr = $hasStatus ? "COALESCE(status, 'active') = 'active'" : "TRUE";
+
+            if ($isScoped) {
+                $cleanScope = trim($prodiScope);
+                if ($cleanScope === '') {
+                    return $default;
+                }
+                $stmt = $db->prepare("
+                    SELECT
+                        COALESCE(SUM(CASE WHEN role IN ('mahasiswa', 'mahasiswa_berpangkat') THEN 1 ELSE 0 END), 0) AS mahasiswa_count,
+                        COALESCE(SUM(CASE WHEN role = 'dosen' THEN 1 ELSE 0 END), 0) AS dosen_count,
+                        COALESCE(SUM(CASE WHEN role IN ('mahasiswa', 'mahasiswa_berpangkat') AND {$activeExpr} THEN 1 ELSE 0 END), 0) AS mahasiswa_active,
+                        COALESCE(SUM(CASE WHEN role = 'dosen' AND {$activeExpr} THEN 1 ELSE 0 END), 0) AS dosen_active
+                    FROM users
+                    WHERE prodi = :prodi
+                ");
+                $stmt->execute([':prodi' => $cleanScope]);
+                $row = $stmt->fetch();
+                if (!$row) {
+                    return $default;
+                }
+
+                $mhsCount = (int) ($row['mahasiswa_count'] ?? 0);
+                $dosenCount = (int) ($row['dosen_count'] ?? 0);
+                $activeRoles = ((int) ($row['mahasiswa_active'] ?? 0) > 0 ? 1 : 0)
+                    + ((int) ($row['dosen_active'] ?? 0) > 0 ? 1 : 0);
+
+                return [
+                    'total_roles'     => 2,
+                    'total_users'     => $mhsCount + $dosenCount,
+                    'active_roles'    => $activeRoles,
+                    'mahasiswa_count' => $mhsCount,
+                    'dosen_count'     => $dosenCount,
+                    'admin_count'     => 0,
+                ];
+            }
+
+            $stmt = $db->prepare("
+                SELECT
+                    COUNT(*) AS total_users,
+                    COALESCE(SUM(CASE WHEN role IN ('mahasiswa', 'mahasiswa_berpangkat') THEN 1 ELSE 0 END), 0) AS mahasiswa_count,
+                    COALESCE(SUM(CASE WHEN role = 'dosen' THEN 1 ELSE 0 END), 0) AS dosen_count,
+                    COALESCE(SUM(CASE WHEN role IN ('super_admin', 'admin_prodi', 'admin_jurusan') THEN 1 ELSE 0 END), 0) AS admin_count,
+                    COALESCE(SUM(CASE WHEN role IN ('mahasiswa', 'mahasiswa_berpangkat') AND {$activeExpr} THEN 1 ELSE 0 END), 0) AS mahasiswa_active,
+                    COALESCE(SUM(CASE WHEN role = 'dosen' AND {$activeExpr} THEN 1 ELSE 0 END), 0) AS dosen_active,
+                    COALESCE(SUM(CASE WHEN role IN ('super_admin', 'admin_prodi', 'admin_jurusan') AND {$activeExpr} THEN 1 ELSE 0 END), 0) AS admin_active
+                FROM users
+            ");
+            $stmt->execute();
+            $row = $stmt->fetch();
+            if (!$row) {
+                return $default;
+            }
+
+            $activeRoles = ((int) ($row['mahasiswa_active'] ?? 0) > 0 ? 1 : 0)
+                + ((int) ($row['dosen_active'] ?? 0) > 0 ? 1 : 0)
+                + ((int) ($row['admin_active'] ?? 0) > 0 ? 1 : 0);
+
+            return [
+                'total_roles'     => 3,
+                'total_users'     => (int) ($row['total_users'] ?? 0),
+                'active_roles'    => $activeRoles,
+                'mahasiswa_count' => (int) ($row['mahasiswa_count'] ?? 0),
+                'dosen_count'     => (int) ($row['dosen_count'] ?? 0),
+                'admin_count'     => (int) ($row['admin_count'] ?? 0),
+            ];
+        } catch (Throwable) {
+            return $default;
+        }
+    }
+
+    /**
+     * Daftar pengguna per kelompok peran (mahasiswa, dosen, admin) beserta jabatan terbaru, filter, dan paginasi.
+     */
+    public static function listUsersByGroup(string $group, array $queryParams = [], ?string $prodiScope = null): array
+    {
+        $normalizedGroup = self::normalizeGroup($group);
+        $perPageOptions = [5, 10, 25, 50];
+
+        $isScoped = ($prodiScope !== null);
+        $prodi = $isScoped ? '' : self::scalarInput($queryParams, 'prodi');
+        $kelas = self::scalarInput($queryParams, 'kelas');
+        $q = self::scalarInput($queryParams, 'q');
+        $sort = strtolower(self::scalarInput($queryParams, 'sort')) === 'asc' ? 'asc' : 'desc';
+
+        $perPageRaw = (int) ($queryParams['per_page'] ?? 10);
+        $perPage = in_array($perPageRaw, $perPageOptions, true) ? $perPageRaw : 10;
+        $page = max(1, (int) ($queryParams['page'] ?? 1));
+
+        $emptyResult = [
+            'items'         => [],
+            'prodi_options' => [],
+            'kelas_options' => [],
+            'filters'       => [
+                'prodi' => $prodi,
+                'kelas' => $kelas,
+                'q'     => $q,
+            ],
+            'has_filters'   => ($prodi !== '' || $kelas !== '' || $q !== ''),
+            'pagination'    => [
+                'total'       => 0,
+                'per_page'    => $perPage,
+                'per_options' => $perPageOptions,
+                'page'        => 1,
+                'total_pages' => 1,
+                'from'        => 0,
+                'to'          => 0,
+                'sort'        => $sort,
+            ],
+        ];
+
+        $db = Database::getConnection();
+        if (!$db || $normalizedGroup === null) {
+            return $emptyResult;
+        }
+
+        if ($isScoped && ($normalizedGroup === 'admin' || trim($prodiScope) === '')) {
+            return $emptyResult;
+        }
+
+        $roleList = self::rolesForGroup($normalizedGroup);
+        $rolePlaceholders = [];
+        $baseParams = [];
+        foreach ($roleList as $idx => $rName) {
+            $ph = ':role_' . $idx;
+            $rolePlaceholders[] = $ph;
+            $baseParams[$ph] = $rName;
+        }
+        $roleInSql = implode(', ', $rolePlaceholders);
+
+        $scopeClause = '';
+        if ($isScoped) {
+            $scopeClause = ' AND prodi = :scope_prodi';
+            $baseParams[':scope_prodi'] = trim($prodiScope);
+        }
+
+        try {
+            $prodiOptions = [];
+            if (!$isScoped) {
+                $prodiStmt = $db->prepare("
+                    SELECT DISTINCT prodi
+                    FROM users
+                    WHERE role IN ({$roleInSql})
+                      AND prodi IS NOT NULL
+                      AND TRIM(prodi) <> ''
+                    ORDER BY prodi ASC
+                ");
+                $prodiStmt->execute($baseParams);
+                $prodiOptions = array_values(array_map('strval', $prodiStmt->fetchAll(PDO::FETCH_COLUMN)));
+            } else {
+                $prodiOptions = [trim($prodiScope)];
+            }
+
+            $kelasOptions = [];
+            if ($normalizedGroup === 'mahasiswa') {
+                $kelasStmt = $db->prepare("
+                    SELECT DISTINCT kelas
+                    FROM users
+                    WHERE role IN ({$roleInSql})
+                      {$scopeClause}
+                      AND kelas IS NOT NULL
+                      AND TRIM(kelas) <> ''
+                    ORDER BY kelas ASC
+                ");
+                $kelasStmt->execute($baseParams);
+                $kelasOptions = array_values(array_map('strval', $kelasStmt->fetchAll(PDO::FETCH_COLUMN)));
+            }
+
+            $where = ["u.role IN ({$roleInSql})"];
+            $filterParams = $baseParams;
+
+            if ($isScoped) {
+                $where[] = 'u.prodi = :scope_prodi';
+            } elseif ($prodi !== '') {
+                $where[] = 'u.prodi = :prodi';
+                $filterParams[':prodi'] = $prodi;
+            }
+
+            if ($normalizedGroup === 'mahasiswa' && $kelas !== '') {
+                $where[] = 'u.kelas = :kelas';
+                $filterParams[':kelas'] = $kelas;
+            }
+
+            if ($q !== '') {
+                $escapedQ = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q);
+                $where[] = "(
+                    u.name ILIKE :q ESCAPE '!'
+                    OR u.email ILIKE :q ESCAPE '!'
+                    OR COALESCE(u.nim_nip, '') ILIKE :q ESCAPE '!'
+                    OR COALESCE(u.prodi, '') ILIKE :q ESCAPE '!'
+                    OR COALESCE(u.kelas, '') ILIKE :q ESCAPE '!'
+                    OR COALESCE(pos.position_name, '') ILIKE :q ESCAPE '!'
+                )";
+                $filterParams[':q'] = '%' . $escapedQ . '%';
+            }
+
+            $whereSql = implode(' AND ', $where);
+            $lateralJoin = "
+                LEFT JOIN LATERAL (
+                    SELECT up.id AS position_id,
+                           up.position_name,
+                           up.valid_from,
+                           up.valid_until,
+                           (up.valid_from <= CURRENT_DATE AND up.valid_until >= CURRENT_DATE) AS position_is_active
+                    FROM user_positions up
+                    WHERE up.user_id = u.id
+                    ORDER BY
+                        (up.valid_from <= CURRENT_DATE AND up.valid_until >= CURRENT_DATE) DESC,
+                        up.valid_until DESC,
+                        up.id DESC
+                    LIMIT 1
+                ) pos ON TRUE
+            ";
+
+            $countStmt = $db->prepare("SELECT COUNT(*) FROM users u {$lateralJoin} WHERE {$whereSql}");
+            $countStmt->execute($filterParams);
+            $total = (int) $countStmt->fetchColumn();
+
+            $totalPages = max(1, (int) ceil($total / $perPage));
+            $page = min($page, $totalPages);
+            $offset = ($page - 1) * $perPage;
+            $orderBy = $sort === 'asc' ? 'u.name ASC, u.id ASC' : 'u.id DESC';
+
+            $dataStmt = $db->prepare("
+                SELECT u.id,
+                       u.name,
+                       u.email,
+                       u.role,
+                       u.nim_nip,
+                       u.prodi,
+                       u.kelas,
+                       COALESCE(u.status, 'active') AS status,
+                       u.created_at,
+                       u.updated_at,
+                       pos.position_id,
+                       pos.position_name,
+                       pos.valid_from,
+                       pos.valid_until,
+                       COALESCE(pos.position_is_active, FALSE) AS position_is_active
+                FROM users u
+                {$lateralJoin}
+                WHERE {$whereSql}
+                ORDER BY {$orderBy}
+                LIMIT :limit OFFSET :offset
+            ");
+            foreach ($filterParams as $k => $v) {
+                $dataStmt->bindValue($k, $v, PDO::PARAM_STR);
+            }
+            $dataStmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+            $dataStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+            $dataStmt->execute();
+            $rows = $dataStmt->fetchAll();
+
+            $items = [];
+            foreach ($rows as $r) {
+                $items[] = self::hydrateManagedUserRow($r);
+            }
+
+            $emptyResult['items'] = $items;
+            $emptyResult['prodi_options'] = $prodiOptions;
+            $emptyResult['kelas_options'] = $kelasOptions;
+            $emptyResult['pagination'] = [
+                'total'       => $total,
+                'per_page'    => $perPage,
+                'per_options' => $perPageOptions,
+                'page'        => $page,
+                'total_pages' => $totalPages,
+                'from'        => $total > 0 ? ($offset + 1) : 0,
+                'to'          => min($total, $offset + $perPage),
+                'sort'        => $sort,
+            ];
+
+            return $emptyResult;
+        } catch (Throwable) {
+            return $emptyResult;
+        }
+    }
+
+    /**
+     * Ambil satu data pengguna terkelola beserta jabatan aktif/terakhir (tanpa hash sensitif).
+     */
+    public static function findManagedUser(int $id, ?string $prodiScope = null): ?array
+    {
+        if ($id <= 0) {
+            return null;
+        }
+
+        $db = Database::getConnection();
+        if (!$db) {
+            return null;
+        }
+
+        try {
+            $stmt = $db->prepare("
+                SELECT u.id,
+                       u.name,
+                       u.email,
+                       u.role,
+                       u.nim_nip,
+                       u.prodi,
+                       u.kelas,
+                       COALESCE(u.status, 'active') AS status,
+                       u.created_at,
+                       u.updated_at,
+                       pos.position_id,
+                       pos.position_name,
+                       pos.valid_from,
+                       pos.valid_until,
+                       COALESCE(pos.position_is_active, FALSE) AS position_is_active,
+                       EXISTS (SELECT 1 FROM user_pins upin WHERE upin.user_id = u.id) AS has_pin
+                FROM users u
+                LEFT JOIN LATERAL (
+                    SELECT up.id AS position_id,
+                           up.position_name,
+                           up.valid_from,
+                           up.valid_until,
+                           (up.valid_from <= CURRENT_DATE AND up.valid_until >= CURRENT_DATE) AS position_is_active
+                    FROM user_positions up
+                    WHERE up.user_id = u.id
+                    ORDER BY
+                        (up.valid_from <= CURRENT_DATE AND up.valid_until >= CURRENT_DATE) DESC,
+                        up.valid_until DESC,
+                        up.id DESC
+                    LIMIT 1
+                ) pos ON TRUE
+                WHERE u.id = :id
+                LIMIT 1
+            ");
+            $stmt->execute([':id' => $id]);
+            $row = $stmt->fetch();
+            if (!$row) {
+                return null;
+            }
+
+            $hydrated = self::hydrateManagedUserRow($row);
+            $hydrated['has_pin'] = (bool) ($row['has_pin'] ?? false);
+
+            if ($prodiScope !== null) {
+                $cleanScope = trim($prodiScope);
+                if ($cleanScope === '' || strcasecmp(trim((string) $hydrated['prodi']), $cleanScope) !== 0) {
+                    return null;
+                }
+            }
+
+            return $hydrated;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Buat akun Mahasiswa / Mahasiswa Berpangkat / Dosen / Admin baru oleh Super Admin atau Admin Prodi.
+     */
+    public static function createManagedUser(array $actorUser, string $group, array $input): array
+    {
+        $actorRole = (string) ($actorUser['role'] ?? '');
+        if (!self::isAdminRole($actorRole)) {
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Hanya Administrator yang dapat menambahkan pengguna.'],
+                'user'   => null,
+            ];
+        }
+
+        $normalizedGroup = self::normalizeGroup($group);
+        if (!in_array($normalizedGroup, ['mahasiswa', 'dosen', 'admin'], true)) {
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Kelompok peran tidak didukung untuk pembuatan akun.'],
+                'user'   => null,
+            ];
+        }
+
+        $prodiScope = self::resolveAdminProdiScope($actorUser);
+        if ($prodiScope !== null) {
+            if ($normalizedGroup === 'admin') {
+                return [
+                    'ok'     => false,
+                    'errors' => ['general' => 'Akses ditolak: hanya Super Admin yang dapat menambahkan akun Administrator.'],
+                    'user'   => null,
+                ];
+            }
+            if ($prodiScope === '') {
+                return [
+                    'ok'     => false,
+                    'errors' => ['general' => 'Program studi akun Admin Prodi Anda belum ditetapkan.'],
+                    'user'   => null,
+                ];
+            }
+            // Paksa prodi dari sesi server Admin Prodi (tidak pernah dari input klien)
+            $input['prodi'] = $prodiScope;
+        }
+
+        $db = Database::getConnection();
+        if (!$db) {
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Koneksi basis data tidak tersedia.'],
+                'user'   => null,
+            ];
+        }
+
+        $validated = self::validateManagedUserInput($db, $normalizedGroup, $input, null);
+        if (!$validated['ok']) {
+            return [
+                'ok'     => false,
+                'errors' => $validated['errors'],
+                'user'   => null,
+            ];
+        }
+
+        $data = $validated['data'];
+        $passwordHash = password_hash($data['password'], PASSWORD_DEFAULT);
+
+        try {
+            $db->beginTransaction();
+
+            $insUser = $db->prepare("
+                INSERT INTO users (name, email, password_hash, role, nim_nip, prodi, kelas, status, created_at, updated_at)
+                VALUES (:name, :email, :password_hash, :role, :nim_nip, :prodi, :kelas, :status, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                RETURNING id
+            ");
+            $insUser->execute([
+                ':name'          => $data['name'],
+                ':email'         => $data['email'],
+                ':password_hash' => $passwordHash,
+                ':role'          => $data['role'],
+                ':nim_nip'       => $data['nim_nip'],
+                ':prodi'         => $data['prodi'],
+                ':kelas'         => $data['kelas'],
+                ':status'        => $data['status'],
+            ]);
+            $newUserId = (int) $insUser->fetchColumn();
+
+            if ($data['pin'] !== '') {
+                $pinStmt = $db->prepare("
+                    INSERT INTO user_pins (user_id, pin_hash, created_at, updated_at)
+                    VALUES (:user_id, :pin_hash, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                ");
+                $pinStmt->execute([
+                    ':user_id'  => $newUserId,
+                    ':pin_hash' => password_hash($data['pin'], PASSWORD_DEFAULT),
+                ]);
+            }
+
+            self::syncManagedPosition($db, $newUserId, $data['role'], $data['position_name'], $data['valid_from'], $data['valid_until']);
+
+            $posAudit = $data['position_name'] !== ''
+                ? "{$data['position_name']} ({$data['valid_from']}..{$data['valid_until']})"
+                : '-';
+            $activity = sprintf(
+                'Manajemen Pengguna: %s menambahkan akun %s (%s) [role: - -> %s; status: - -> %s; nim_nip: %s; prodi: %s; kelas: %s; jabatan: - -> %s%s]',
+                (string) ($actorUser['name'] ?? 'Admin Jurusan TIK'),
+                $data['name'],
+                $data['email'],
+                $data['role'],
+                $data['status'],
+                $data['nim_nip'],
+                $data['prodi'],
+                $data['kelas'] ?? '-',
+                $posAudit,
+                $data['pin'] !== '' ? '; pin_diatur' : ''
+            );
+
+            $payloadHash = hash('sha256', json_encode([
+                'action'    => 'create_user',
+                'actor_id'  => (int) ($actorUser['id'] ?? 0),
+                'target_id' => $newUserId,
+                'role'      => $data['role'],
+                'status'    => $data['status'],
+            ], JSON_UNESCAPED_UNICODE));
+
+            self::appendAuditLog($db, $actorUser, $activity, $payloadHash, 'VALID');
+
+            $db->commit();
+
+            return [
+                'ok'     => true,
+                'errors' => [],
+                'user'   => self::findManagedUser($newUserId),
+            ];
+        } catch (Throwable) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Gagal menyimpan data pengguna baru. Pastikan email belum terdaftar.'],
+                'user'   => null,
+            ];
+        }
+    }
+
+    /**
+     * Perbarui data akun Mahasiswa / Mahasiswa Berpangkat / Dosen / Admin oleh Super Admin atau Admin Prodi.
+     */
+    public static function updateManagedUser(array $actorUser, string $group, int $targetUserId, array $input): array
+    {
+        $actorRole = (string) ($actorUser['role'] ?? '');
+        if (!self::isAdminRole($actorRole)) {
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Hanya Administrator yang dapat memperbarui pengguna.'],
+                'user'   => null,
+            ];
+        }
+
+        $normalizedGroup = self::normalizeGroup($group);
+        if (!in_array($normalizedGroup, ['mahasiswa', 'dosen', 'admin'], true) || $targetUserId <= 0) {
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Target pengguna atau kelompok peran tidak valid.'],
+                'user'   => null,
+            ];
+        }
+
+        $prodiScope = self::resolveAdminProdiScope($actorUser);
+        if ($prodiScope !== null) {
+            if ($normalizedGroup === 'admin') {
+                return [
+                    'ok'     => false,
+                    'errors' => ['general' => 'Akses ditolak: hanya Super Admin yang dapat memperbarui akun Administrator.'],
+                    'user'   => null,
+                ];
+            }
+            if ($prodiScope === '') {
+                return [
+                    'ok'     => false,
+                    'errors' => ['general' => 'Program studi akun Admin Prodi Anda belum ditetapkan.'],
+                    'user'   => null,
+                ];
+            }
+        }
+
+        $db = Database::getConnection();
+        if (!$db) {
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Koneksi basis data tidak tersedia.'],
+                'user'   => null,
+            ];
+        }
+
+        $oldUser = self::findManagedUser($targetUserId, $prodiScope);
+        if (!$oldUser) {
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Pengguna yang dimaksud tidak ditemukan atau berada di luar wewenang program studi Anda.'],
+                'user'   => null,
+            ];
+        }
+
+        if ($prodiScope !== null) {
+            // Paksa prodi sesuai Admin Prodi yang login
+            $input['prodi'] = $prodiScope;
+        }
+
+        $actorId = (int) ($actorUser['id'] ?? 0);
+        if ($targetUserId === $actorId) {
+            $reqRole = self::scalarInput($input, 'role', (string) $oldUser['role']);
+            $reqStatus = strtolower(self::scalarInput($input, 'status', (string) ($oldUser['status'] ?? 'active')));
+            if ($reqRole !== $oldUser['role'] || $reqStatus !== 'active') {
+                return [
+                    'ok'     => false,
+                    'errors' => ['general' => 'Administrator tidak diperbolehkan mengubah peran atau menonaktifkan akunnya sendiri.'],
+                    'user'   => null,
+                ];
+            }
+        }
+
+        $allowedExistingRoles = self::rolesForGroup($normalizedGroup);
+        if (!in_array($oldUser['role'], $allowedExistingRoles, true)) {
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Pengguna tersebut tidak termasuk dalam kelompok peran ini.'],
+                'user'   => null,
+            ];
+        }
+
+        $validated = self::validateManagedUserInput($db, $normalizedGroup, $input, $targetUserId);
+        if (!$validated['ok']) {
+            return [
+                'ok'     => false,
+                'errors' => $validated['errors'],
+                'user'   => null,
+            ];
+        }
+
+        $data = $validated['data'];
+
+        // Proteksi ganda eskalasi / self-lockout sesuai AGENTS.md §6.4
+        if ($targetUserId === $actorId && ($data['role'] !== $oldUser['role'] || $data['status'] !== 'active')) {
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Admin Jurusan tidak diperbolehkan mengubah peran atau menonaktifkan akunnya sendiri.'],
+                'user'   => null,
+            ];
+        }
+
+        try {
+            $db->beginTransaction();
+
+            // Lock baris target selama transaksi
+            $lockStmt = $db->prepare("SELECT id FROM users WHERE id = :id FOR UPDATE");
+            $lockStmt->execute([':id' => $targetUserId]);
+            if (!$lockStmt->fetchColumn()) {
+                $db->rollBack();
+                return [
+                    'ok'     => false,
+                    'errors' => ['general' => 'Pengguna tidak ditemukan saat menyimpan perubahan.'],
+                    'user'   => null,
+                ];
+            }
+
+            if ($data['password'] !== '') {
+                $updStmt = $db->prepare("
+                    UPDATE users
+                    SET name = :name,
+                        email = :email,
+                        password_hash = :password_hash,
+                        role = :role,
+                        nim_nip = :nim_nip,
+                        prodi = :prodi,
+                        kelas = :kelas,
+                        status = :status,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = :id
+                ");
+                $updStmt->execute([
+                    ':name'          => $data['name'],
+                    ':email'         => $data['email'],
+                    ':password_hash' => password_hash($data['password'], PASSWORD_DEFAULT),
+                    ':role'          => $data['role'],
+                    ':nim_nip'       => $data['nim_nip'],
+                    ':prodi'         => $data['prodi'],
+                    ':kelas'         => $data['kelas'],
+                    ':status'        => $data['status'],
+                    ':id'            => $targetUserId,
+                ]);
+            } else {
+                $updStmt = $db->prepare("
+                    UPDATE users
+                    SET name = :name,
+                        email = :email,
+                        role = :role,
+                        nim_nip = :nim_nip,
+                        prodi = :prodi,
+                        kelas = :kelas,
+                        status = :status,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = :id
+                ");
+                $updStmt->execute([
+                    ':name'    => $data['name'],
+                    ':email'   => $data['email'],
+                    ':role'    => $data['role'],
+                    ':nim_nip' => $data['nim_nip'],
+                    ':prodi'   => $data['prodi'],
+                    ':kelas'   => $data['kelas'],
+                    ':status'  => $data['status'],
+                    ':id'      => $targetUserId,
+                ]);
+            }
+
+            if ($data['pin'] !== '') {
+                $pinStmt = $db->prepare("
+                    INSERT INTO user_pins (user_id, pin_hash, created_at, updated_at)
+                    VALUES (:user_id, :pin_hash, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                    ON CONFLICT (user_id) DO UPDATE
+                    SET pin_hash = EXCLUDED.pin_hash,
+                        updated_at = CURRENT_TIMESTAMP
+                ");
+                $pinStmt->execute([
+                    ':user_id'  => $targetUserId,
+                    ':pin_hash' => password_hash($data['pin'], PASSWORD_DEFAULT),
+                ]);
+            }
+
+            self::syncManagedPosition($db, $targetUserId, $data['role'], $data['position_name'], $data['valid_from'], $data['valid_until']);
+
+            $changes = [];
+            $compareFields = [
+                'name'    => [(string) $oldUser['name'], $data['name']],
+                'email'   => [(string) $oldUser['email'], $data['email']],
+                'role'    => [(string) $oldUser['role'], $data['role']],
+                'nim_nip' => [(string) ($oldUser['nim_nip'] ?? '-'), $data['nim_nip']],
+                'prodi'   => [(string) ($oldUser['prodi'] ?? '-'), $data['prodi']],
+                'kelas'   => [(string) ($oldUser['kelas'] ?? '-'), (string) ($data['kelas'] ?? '-')],
+                'status'  => [(string) ($oldUser['status'] ?? 'active'), $data['status']],
+            ];
+            foreach ($compareFields as $fName => [$oldVal, $newVal]) {
+                if ($oldVal !== $newVal) {
+                    $changes[] = "{$fName}: {$oldVal} -> {$newVal}";
+                }
+            }
+
+            $oldPosStr = !empty($oldUser['position_name']) && !empty($oldUser['position_is_active'])
+                ? "{$oldUser['position_name']} ({$oldUser['valid_from']}..{$oldUser['valid_until']})"
+                : '-';
+            $newPosStr = $data['position_name'] !== ''
+                ? "{$data['position_name']} ({$data['valid_from']}..{$data['valid_until']})"
+                : '-';
+            if ($oldPosStr !== $newPosStr) {
+                $changes[] = "jabatan: {$oldPosStr} -> {$newPosStr}";
+            }
+            if ($data['password'] !== '') {
+                $changes[] = 'password_diperbarui';
+            }
+            if ($data['pin'] !== '') {
+                $changes[] = 'pin_diperbarui';
+            }
+
+            $diffSummary = !empty($changes) ? implode('; ', $changes) : 'tanpa_perubahan_nilai';
+            $activity = sprintf(
+                'Manajemen Pengguna: %s memperbarui akun #%d %s (%s) [%s]',
+                (string) ($actorUser['name'] ?? 'Admin Jurusan TIK'),
+                $targetUserId,
+                $data['name'],
+                $data['email'],
+                $diffSummary
+            );
+
+            $payloadHash = hash('sha256', json_encode([
+                'action'    => 'update_user',
+                'actor_id'  => $actorId,
+                'target_id' => $targetUserId,
+                'diff'      => $diffSummary,
+            ], JSON_UNESCAPED_UNICODE));
+
+            self::appendAuditLog($db, $actorUser, $activity, $payloadHash, 'VALID');
+
+            $db->commit();
+
+            return [
+                'ok'     => true,
+                'errors' => [],
+                'user'   => self::findManagedUser($targetUserId),
+            ];
+        } catch (Throwable) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Gagal memperbarui data pengguna di basis data.'],
+                'user'   => null,
+            ];
+        }
+    }
+
+    /**
+     * Nonaktifkan (Deactive) atau aktifkan kembali akun pengguna dengan otorisasi cakupan prodi & audit log.
+     *
+     * @return array{ok: bool, error: string, user: ?array}
+     */
+    public static function setAccountStatus(
+        int $targetUserId,
+        string $newStatus,
+        int $actorUserId,
+        string $actorName,
+        string $actorRole
+    ): array {
+        $cleanStatus = strtolower(trim($newStatus));
+        if (!in_array($cleanStatus, ['active', 'inactive'], true)) {
+            return [
+                'ok'    => false,
+                'error' => 'Status akun target tidak valid.',
+                'user'  => null,
+            ];
+        }
+
+        if (!self::isAdminRole($actorRole)) {
+            return [
+                'ok'    => false,
+                'error' => 'Akses ditolak: hanya Administrator yang dapat mengubah status akun.',
+                'user'  => null,
+            ];
+        }
+
+        if ($targetUserId <= 0) {
+            return [
+                'ok'    => false,
+                'error' => 'Identitas akun pengguna target tidak valid.',
+                'user'  => null,
+            ];
+        }
+
+        if ($targetUserId === $actorUserId) {
+            return [
+                'ok'    => false,
+                'error' => 'Anda tidak diperbolehkan menonaktifkan atau mengubah status akun Anda sendiri.',
+                'user'  => null,
+            ];
+        }
+
+        $db = Database::getConnection();
+        if (!$db) {
+            return [
+                'ok'    => false,
+                'error' => 'Koneksi basis data tidak tersedia.',
+                'user'  => null,
+            ];
+        }
+
+        try {
+            $db->beginTransaction();
+
+            $actorProdi = null;
+            if ($actorRole === 'admin_prodi') {
+                $actorStmt = $db->prepare("SELECT prodi FROM users WHERE id = :id LIMIT 1");
+                $actorStmt->execute([':id' => $actorUserId]);
+                $actorRow = $actorStmt->fetch();
+                $actorProdi = trim((string) ($actorRow['prodi'] ?? ''));
+                if ($actorProdi === '') {
+                    $db->rollBack();
+                    return [
+                        'ok'    => false,
+                        'error' => 'Program studi Admin Prodi Anda belum ditetapkan.',
+                        'user'  => null,
+                    ];
+                }
+            }
+
+            $lockStmt = $db->prepare("
+                SELECT id, name, email, role, prodi, COALESCE(status, 'active') AS status
+                FROM users
+                WHERE id = :id
+                FOR UPDATE
+            ");
+            $lockStmt->execute([':id' => $targetUserId]);
+            $target = $lockStmt->fetch();
+
+            if (!$target) {
+                $db->rollBack();
+                return [
+                    'ok'    => false,
+                    'error' => 'Akun pengguna yang dimaksud tidak ditemukan.',
+                    'user'  => null,
+                ];
+            }
+
+            if ($actorRole === 'admin_prodi') {
+                if (self::isAdminRole((string) ($target['role'] ?? ''))) {
+                    $db->rollBack();
+                    return [
+                        'ok'    => false,
+                        'error' => 'Akses ditolak: Admin Prodi tidak dapat mengubah status akun Administrator.',
+                        'user'  => null,
+                    ];
+                }
+                if (strcasecmp(trim((string) ($target['prodi'] ?? '')), (string) $actorProdi) !== 0) {
+                    $db->rollBack();
+                    return [
+                        'ok'    => false,
+                        'error' => 'Akses ditolak: akun tersebut berasal dari program studi lain.',
+                        'user'  => null,
+                    ];
+                }
+            }
+
+            $oldStatus = strtolower(trim((string) ($target['status'] ?? 'active')));
+
+            $updStmt = $db->prepare("
+                UPDATE users
+                SET status = :status,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = :id
+            ");
+            $updStmt->execute([
+                ':status' => $cleanStatus,
+                ':id'     => $targetUserId,
+            ]);
+
+            $actionLabel = $cleanStatus === 'inactive' ? 'Deactive Akun' : 'Aktifkan Akun';
+            $activity = sprintf(
+                '%s: %s mengubah status akun #%d %s (%s) [status: %s -> %s]',
+                $actionLabel,
+                $actorName !== '' ? $actorName : 'Administrator',
+                $targetUserId,
+                (string) ($target['name'] ?? ''),
+                (string) ($target['email'] ?? ''),
+                $oldStatus,
+                $cleanStatus
+            );
+            $payloadHash = hash('sha256', (string) json_encode([
+                'action'     => 'set_account_status',
+                'actor_id'   => $actorUserId,
+                'target_id'  => $targetUserId,
+                'old_status' => $oldStatus,
+                'new_status' => $cleanStatus,
+            ], JSON_UNESCAPED_UNICODE));
+
+            self::appendAuditLog(
+                $db,
+                ['id' => $actorUserId, 'name' => $actorName, 'role' => $actorRole],
+                $activity,
+                $payloadHash,
+                'VALID'
+            );
+
+            $db->commit();
+
+            return [
+                'ok'    => true,
+                'error' => '',
+                'user'  => self::findManagedUser($targetUserId),
+            ];
+        } catch (Throwable) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            return [
+                'ok'    => false,
+                'error' => 'Gagal memperbarui status akun di basis data.',
+                'user'  => null,
+            ];
+        }
+    }
+
+    /**
+     * Ambil matriks hak akses tugas dari database dan terapkan invarian keamanan sistem.
+     */
+    public static function getRolePermissionsMatrix(): array
+    {
+        $defaults = self::defaultRolePermissionsCatalog();
+        $db = Database::getConnection();
+
+        if (!$db) {
+            return array_map([self::class, 'normalizePermissionRow'], $defaults);
+        }
+
+        try {
+            $tblExists = (bool) $db->query("
+                SELECT 1
+                FROM information_schema.tables
+                WHERE table_schema = 'public' AND table_name = 'role_permissions'
+            ")->fetchColumn();
+
+            if (!$tblExists) {
+                return array_map([self::class, 'normalizePermissionRow'], $defaults);
+            }
+
+            $hasAdminProdiCol = (bool) $db->query("
+                SELECT 1
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'role_permissions' AND column_name = 'allow_admin_prodi'
+            ")->fetchColumn();
+
+            $selectSql = $hasAdminProdiCol
+                ? "SELECT task_key, task_label, sort_order, allow_mahasiswa, allow_dosen, allow_admin, allow_admin_prodi FROM role_permissions ORDER BY sort_order ASC, id ASC"
+                : "SELECT task_key, task_label, sort_order, allow_mahasiswa, allow_dosen, allow_admin FROM role_permissions ORDER BY sort_order ASC, id ASC";
+
+            $stmt = $db->prepare($selectSql);
+            $stmt->execute();
+            $rows = $stmt->fetchAll();
+
+            if (empty($rows)) {
+                return array_map([self::class, 'normalizePermissionRow'], $defaults);
+            }
+
+            return array_map([self::class, 'normalizePermissionRow'], $rows);
+        } catch (Throwable) {
+            return array_map([self::class, 'normalizePermissionRow'], $defaults);
+        }
+    }
+
+    /**
+     * Perbarui hak akses peran tertentu dengan menegakkan invarian keamanan keras + audit log.
+     */
+    public static function updateGroupPermissions(array $actorUser, string $group, array $submittedKeys): array
+    {
+        $actorRole = (string) ($actorUser['role'] ?? '');
+        if (!self::isAdminRole($actorRole)) {
+            return [
+                'ok'    => false,
+                'error' => 'Hanya Administrator yang dapat mengubah hak akses peran.',
+            ];
+        }
+
+        $rawNorm = strtolower(trim($group));
+        $normalizedGroup = match ($rawNorm) {
+            'mahasiswa'                              => 'mahasiswa',
+            'dosen'                                  => 'dosen',
+            'admin_prodi'                            => 'admin_prodi',
+            'admin', 'super_admin', 'admin_jurusan'  => 'admin',
+            default                                  => null,
+        };
+        if ($normalizedGroup === null) {
+            return [
+                'ok'    => false,
+                'error' => 'Kelompok peran tidak valid.',
+            ];
+        }
+
+        if ($actorRole === 'admin_prodi' && in_array($normalizedGroup, ['admin', 'admin_prodi'], true)) {
+            return [
+                'ok'    => false,
+                'error' => 'Akses ditolak: hanya Super Admin yang dapat mengubah hak akses Administrator.',
+            ];
+        }
+
+        $db = Database::getConnection();
+        if (!$db) {
+            return [
+                'ok'    => false,
+                'error' => 'Koneksi basis data tidak tersedia.',
+            ];
+        }
+
+        $cleanKeys = [];
+        foreach ($submittedKeys as $k) {
+            if (is_scalar($k)) {
+                $cleanKeys[] = trim((string) $k);
+            }
+        }
+        $cleanKeys = array_values(array_unique($cleanKeys));
+
+        $column = match ($normalizedGroup) {
+            'mahasiswa'   => 'allow_mahasiswa',
+            'dosen'       => 'allow_dosen',
+            'admin_prodi' => 'allow_admin_prodi',
+            'admin'       => 'allow_admin',
+        };
+
+        try {
+            $db->beginTransaction();
+
+            $hasAdminProdiCol = (bool) $db->query("
+                SELECT 1
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'role_permissions' AND column_name = 'allow_admin_prodi'
+            ")->fetchColumn();
+
+            if ($normalizedGroup === 'admin_prodi' && !$hasAdminProdiCol) {
+                $db->rollBack();
+                return [
+                    'ok'    => false,
+                    'error' => 'Kolom hak akses Admin Prodi belum dimigrasikan.',
+                ];
+            }
+
+            $selCols = $hasAdminProdiCol
+                ? 'id, task_key, task_label, sort_order, allow_mahasiswa, allow_dosen, allow_admin, allow_admin_prodi'
+                : 'id, task_key, task_label, sort_order, allow_mahasiswa, allow_dosen, allow_admin';
+
+            $selStmt = $db->prepare("
+                SELECT {$selCols}
+                FROM role_permissions
+                ORDER BY sort_order ASC, id ASC
+                FOR UPDATE
+            ");
+            $selStmt->execute();
+            $rows = $selStmt->fetchAll();
+
+            if (empty($rows)) {
+                $db->rollBack();
+                return [
+                    'ok'    => false,
+                    'error' => 'Tabel hak akses belum diinisialisasi.',
+                ];
+            }
+
+            $updStmt = $db->prepare("
+                UPDATE role_permissions
+                SET {$column} = :allowed,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = :id
+            ");
+
+            $changes = [];
+            $blockedEscalations = [];
+
+            foreach ($rows as $row) {
+                $taskKey = (string) $row['task_key'];
+                $oldVal = (bool) $row[$column];
+                $requestedVal = in_array($taskKey, $cleanKeys, true);
+
+                $locks = self::permissionLocksForTask($taskKey);
+                $lockedVal = $locks[$normalizedGroup] ?? null;
+
+                if ($lockedVal !== null) {
+                    if ($requestedVal !== $lockedVal) {
+                        $blockedEscalations[] = $taskKey;
+                    }
+                    $newVal = $lockedVal;
+                } else {
+                    $newVal = $requestedVal;
+                }
+
+                if ($newVal !== $oldVal) {
+                    $updStmt->bindValue(':allowed', $newVal, PDO::PARAM_BOOL);
+                    $updStmt->bindValue(':id', (int) $row['id'], PDO::PARAM_INT);
+                    $updStmt->execute();
+                    $changes[] = $taskKey . ': ' . ($oldVal ? 'true' : 'false') . ' -> ' . ($newVal ? 'true' : 'false');
+                }
+            }
+
+            $groupLabel = match ($normalizedGroup) {
+                'mahasiswa'   => 'Mahasiswa',
+                'dosen'       => 'Dosen Pembimbing',
+                'admin_prodi' => 'Admin Prodi',
+                'admin'       => 'Super Admin',
+            };
+            $summaryText = !empty($changes) ? implode('; ', $changes) : 'tidak_ada_perubahan_diizinkan';
+            if (!empty($blockedEscalations)) {
+                $summaryText .= ' (invarian_terkunci: ' . implode(', ', $blockedEscalations) . ')';
+            }
+
+            $activity = sprintf(
+                'Matriks Hak Akses: %s memperbarui hak akses kelompok %s [%s]',
+                (string) ($actorUser['name'] ?? 'Admin Jurusan TIK'),
+                $groupLabel,
+                $summaryText
+            );
+            $payloadHash = hash('sha256', json_encode([
+                'action'   => 'update_role_permissions',
+                'actor_id' => (int) ($actorUser['id'] ?? 0),
+                'group'    => $normalizedGroup,
+                'changes'  => $changes,
+            ], JSON_UNESCAPED_UNICODE));
+
+            self::appendAuditLog($db, $actorUser, $activity, $payloadHash, 'VALID');
+
+            $db->commit();
+
+            return [
+                'ok'               => true,
+                'error'            => '',
+                'changed_count'    => count($changes),
+                'blocked_invariants' => $blockedEscalations,
+            ];
+        } catch (Throwable) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            return [
+                'ok'    => false,
+                'error' => 'Gagal menyimpan perubahan matriks hak akses.',
+            ];
+        }
+    }
+
+    private static function normalizeGroup(string $group): ?string
+    {
+        return match (strtolower(trim($group))) {
+            'mahasiswa'                                => 'mahasiswa',
+            'dosen'                                    => 'dosen',
+            'admin', 'super_admin', 'admin_jurusan', 'admin_prodi' => 'admin',
+            default                                    => null,
+        };
+    }
+
+    private static function rolesForGroup(string $group): array
+    {
+        return match ($group) {
+            'mahasiswa' => ['mahasiswa', 'mahasiswa_berpangkat'],
+            'dosen'     => ['dosen'],
+            'admin'     => ['super_admin', 'admin_prodi', 'admin_jurusan'],
+            default     => [],
+        };
+    }
+
+    private static function hydrateManagedUserRow(array $row): array
+    {
+        $role = (string) ($row['role'] ?? 'mahasiswa');
+        $status = strtolower(trim((string) ($row['status'] ?? 'active')));
+        if (!in_array($status, ['active', 'inactive', 'suspended'], true)) {
+            $status = 'active';
+        }
+
+        $roleLabel = match ($role) {
+            'super_admin'          => 'Super Admin',
+            'admin_prodi'          => 'Admin Prodi',
+            'admin_jurusan'        => 'Super Admin',
+            'dosen'                => 'Dosen',
+            'mahasiswa_berpangkat' => 'Mahasiswa Berpangkat',
+            default                => 'Mahasiswa',
+        };
+
+        $posActive = (bool) ($row['position_is_active'] ?? false);
+
+        return [
+            'id'                 => (int) ($row['id'] ?? 0),
+            'name'               => (string) ($row['name'] ?? ''),
+            'email'              => (string) ($row['email'] ?? ''),
+            'role'               => $role,
+            'role_label'         => $roleLabel,
+            'nim_nip'            => (string) ($row['nim_nip'] ?? ''),
+            'prodi'              => (string) ($row['prodi'] ?? ''),
+            'kelas'              => (string) ($row['kelas'] ?? ''),
+            'status'             => $status,
+            'status_label'       => $status === 'active' ? 'Aktif' : 'Nonaktif',
+            'position_name'      => (string) ($row['position_name'] ?? ''),
+            'valid_from'         => !empty($row['valid_from']) ? substr((string) $row['valid_from'], 0, 10) : '',
+            'valid_until'        => !empty($row['valid_until']) ? substr((string) $row['valid_until'], 0, 10) : '',
+            'position_is_active' => $posActive,
+            'created_at'         => (string) ($row['created_at'] ?? ''),
+            'updated_at'         => (string) ($row['updated_at'] ?? ''),
+        ];
+    }
+
+    private static function validateManagedUserInput(PDO $db, string $group, array $input, ?int $editingUserId): array
+    {
+        $errors = [];
+
+        $name = self::scalarInput($input, 'name');
+        $email = strtolower(self::scalarInput($input, 'email'));
+        $nimNip = self::scalarInput($input, 'nim_nip');
+        $prodi = self::scalarInput($input, 'prodi');
+        $kelas = self::scalarInput($input, 'kelas');
+        $status = strtolower(self::scalarInput($input, 'status', 'active'));
+        $password = is_string($input['password'] ?? null) ? $input['password'] : '';
+        $passwordConfirm = is_string($input['password_confirmation'] ?? null)
+            ? $input['password_confirmation']
+            : (is_string($input['confirm_password'] ?? null) ? $input['confirm_password'] : '');
+        $pin = self::scalarInput($input, 'pin');
+        $positionName = self::scalarInput($input, 'position_name');
+        $validFrom = self::scalarInput($input, 'valid_from');
+        $validUntil = self::scalarInput($input, 'valid_until');
+
+        if ($group === 'mahasiswa') {
+            $role = self::scalarInput($input, 'role', 'mahasiswa');
+            if (!in_array($role, ['mahasiswa', 'mahasiswa_berpangkat'], true)) {
+                $errors['role'] = 'Peran tidak valid untuk kelompok Mahasiswa.';
+            }
+        } elseif ($group === 'admin') {
+            $role = self::scalarInput($input, 'role', 'admin_prodi');
+            if (!in_array($role, ['super_admin', 'admin_prodi', 'admin_jurusan'], true)) {
+                $errors['role'] = 'Tingkat peran tidak valid untuk kelompok Administrator.';
+            }
+            if ($role === 'super_admin' && $prodi === '') {
+                $prodi = 'Jurusan TIK';
+            }
+        } else {
+            $requestedRole = self::scalarInput($input, 'role', 'dosen');
+            if ($requestedRole !== '' && $requestedRole !== 'dosen') {
+                $errors['role'] = 'Peran tidak valid untuk kelompok Dosen.';
+            }
+            $role = 'dosen';
+        }
+
+        if ($name === '' || mb_strlen($name, 'UTF-8') < 2 || mb_strlen($name, 'UTF-8') > 150) {
+            $errors['name'] = 'Nama lengkap wajib diisi (2 hingga 150 karakter).';
+        }
+
+        if ($email === '' || strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errors['email'] = 'Alamat email kampus wajib diisi dengan format yang valid.';
+        } else {
+            $emailSql = $editingUserId !== null
+                ? "SELECT id FROM users WHERE LOWER(email) = LOWER(:email) AND id <> :id LIMIT 1"
+                : "SELECT id FROM users WHERE LOWER(email) = LOWER(:email) LIMIT 1";
+            $emailStmt = $db->prepare($emailSql);
+            $emailParams = [':email' => $email];
+            if ($editingUserId !== null) {
+                $emailParams[':id'] = $editingUserId;
+            }
+            $emailStmt->execute($emailParams);
+            if ($emailStmt->fetchColumn()) {
+                $errors['email'] = 'Alamat email sudah digunakan oleh akun lain.';
+            }
+        }
+
+        $nimLabel = $group === 'mahasiswa' ? 'NIM' : 'NIP';
+        if ($nimNip === '' || strlen($nimNip) < 3 || strlen($nimNip) > 50 || preg_match('/^[A-Za-z0-9._\-\/\s]+$/', $nimNip) !== 1) {
+            $errors['nim_nip'] = "{$nimLabel} wajib diisi dengan format yang valid (3-50 karakter).";
+        }
+
+        if ($prodi === '' || mb_strlen($prodi, 'UTF-8') < 2 || mb_strlen($prodi, 'UTF-8') > 120) {
+            $errors['prodi'] = 'Program studi wajib diisi (2-120 karakter).';
+        }
+
+        if ($group === 'mahasiswa') {
+            if ($kelas === '' || strlen($kelas) < 2 || strlen($kelas) > 32 || preg_match('/^[A-Za-z0-9.\-\/\s]+$/', $kelas) !== 1) {
+                $errors['kelas'] = 'Kelas mahasiswa wajib diisi (mis. TI-3A, maks 32 karakter).';
+            }
+        } else {
+            $kelas = null;
+        }
+
+        if (!in_array($status, ['active', 'inactive'], true)) {
+            $errors['status'] = 'Status akun wajib dipilih antara Aktif atau Nonaktif.';
+        }
+
+        if ($editingUserId === null) {
+            if (strlen($password) < 8 || strlen($password) > 128) {
+                $errors['password'] = 'Kata sandi wajib diisi minimal 8 karakter.';
+            }
+            if ($passwordConfirm === '') {
+                $errors['password_confirmation'] = 'Verifikasi password wajib diisi.';
+            } elseif (!hash_equals($password, $passwordConfirm)) {
+                $errors['password_confirmation'] = 'Verifikasi password tidak cocok dengan password.';
+            }
+        } elseif ($password !== '' || $passwordConfirm !== '') {
+            if (strlen($password) < 8 || strlen($password) > 128) {
+                $errors['password'] = 'Kata sandi baru minimal 8 karakter (atau kosongkan bila tidak diubah).';
+            } elseif (!hash_equals($password, $passwordConfirm)) {
+                $errors['password_confirmation'] = 'Verifikasi password tidak cocok dengan password baru.';
+            }
+        }
+
+        if ($group === 'admin') {
+            // Administrator tidak memiliki PIN penandatangan maupun jabatan penandatangan
+            $pin = '';
+        } elseif ($pin !== '' && preg_match('/^\d{6}$/', $pin) !== 1) {
+            $errors['pin'] = 'PIN otorisasi opsional wajib terdiri dari tepat 6 digit angka.';
+        }
+
+        if ($role === 'mahasiswa_berpangkat') {
+            if ($positionName === '' || mb_strlen($positionName, 'UTF-8') < 2 || mb_strlen($positionName, 'UTF-8') > 255) {
+                $errors['position_name'] = 'Nama jabatan organisasi wajib diisi untuk Mahasiswa Berpangkat.';
+            }
+            $fromDt = self::parseIsoDate($validFrom);
+            $untilDt = self::parseIsoDate($validUntil);
+            if ($fromDt === null) {
+                $errors['valid_from'] = 'Tanggal mulai berlaku jabatan wajib diisi (YYYY-MM-DD).';
+            }
+            if ($untilDt === null) {
+                $errors['valid_until'] = 'Tanggal berlaku sampai jabatan wajib diisi (YYYY-MM-DD).';
+            }
+            if ($fromDt !== null && $untilDt !== null && $fromDt > $untilDt) {
+                $errors['valid_until'] = 'Tanggal berlaku sampai harus sama atau lebih besar dari tanggal mulai berlaku.';
+            }
+        } elseif ($role === 'dosen') {
+            if ($positionName !== '') {
+                if (mb_strlen($positionName, 'UTF-8') > 255) {
+                    $errors['position_name'] = 'Nama jabatan maksimal 255 karakter.';
+                }
+                if ($validFrom === '' && $validUntil === '') {
+                    $validFrom = (new DateTimeImmutable('today'))->format('Y-m-d');
+                    $validUntil = (new DateTimeImmutable('today'))->modify('+2 years')->format('Y-m-d');
+                } else {
+                    $fromDt = self::parseIsoDate($validFrom);
+                    $untilDt = self::parseIsoDate($validUntil);
+                    if ($fromDt === null) {
+                        $errors['valid_from'] = 'Tanggal mulai berlaku jabatan harus berformat YYYY-MM-DD.';
+                    }
+                    if ($untilDt === null) {
+                        $errors['valid_until'] = 'Tanggal berlaku sampai jabatan harus berformat YYYY-MM-DD.';
+                    }
+                    if ($fromDt !== null && $untilDt !== null && $fromDt > $untilDt) {
+                        $errors['valid_until'] = 'Tanggal berlaku sampai harus sama atau lebih besar dari tanggal mulai berlaku.';
+                    }
+                }
+            } else {
+                $validFrom = '';
+                $validUntil = '';
+            }
+        } else {
+            // Mahasiswa biasa tidak menyimpan jabatan organisasi aktif
+            $positionName = '';
+            $validFrom = '';
+            $validUntil = '';
+        }
+
+        if (!empty($errors)) {
+            return [
+                'ok'     => false,
+                'errors' => $errors,
+                'data'   => [],
+            ];
+        }
+
+        return [
+            'ok'     => true,
+            'errors' => [],
+            'data'   => [
+                'name'          => $name,
+                'email'         => $email,
+                'role'          => $role,
+                'nim_nip'       => $nimNip,
+                'prodi'         => $prodi,
+                'kelas'         => $kelas,
+                'status'        => $status,
+                'password'      => $password,
+                'pin'           => $pin,
+                'position_name' => $positionName,
+                'valid_from'    => $validFrom,
+                'valid_until'   => $validUntil,
+            ],
+        ];
+    }
+
+    private static function syncManagedPosition(
+        PDO $db,
+        int $userId,
+        string $role,
+        string $positionName,
+        string $validFrom,
+        string $validUntil
+    ): void {
+        if ($role === 'mahasiswa' || $positionName === '') {
+            $expireStmt = $db->prepare("
+                UPDATE user_positions
+                SET valid_from = LEAST(valid_from, (CURRENT_DATE - INTERVAL '1 day')::date),
+                    valid_until = LEAST(valid_until, (CURRENT_DATE - INTERVAL '1 day')::date),
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE user_id = :user_id
+                  AND valid_until >= CURRENT_DATE
+            ");
+            $expireStmt->execute([':user_id' => $userId]);
+            return;
+        }
+
+        $expireOthers = $db->prepare("
+            UPDATE user_positions
+            SET valid_from = LEAST(valid_from, (CURRENT_DATE - INTERVAL '1 day')::date),
+                valid_until = LEAST(valid_until, (CURRENT_DATE - INTERVAL '1 day')::date),
+                updated_at = CURRENT_TIMESTAMP
+            WHERE user_id = :user_id
+              AND position_name <> :position_name
+              AND valid_until >= CURRENT_DATE
+        ");
+        $expireOthers->execute([
+            ':user_id'       => $userId,
+            ':position_name' => $positionName,
+        ]);
+
+        $upsertPos = $db->prepare("
+            INSERT INTO user_positions (user_id, position_name, valid_from, valid_until, created_at, updated_at)
+            VALUES (:user_id, :position_name, :valid_from, :valid_until, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            ON CONFLICT (user_id, position_name) DO UPDATE
+            SET valid_from = EXCLUDED.valid_from,
+                valid_until = EXCLUDED.valid_until,
+                updated_at = CURRENT_TIMESTAMP
+        ");
+        $upsertPos->execute([
+            ':user_id'       => $userId,
+            ':position_name' => $positionName,
+            ':valid_from'    => $validFrom,
+            ':valid_until'   => $validUntil,
+        ]);
+    }
+
+    private static function appendAuditLog(
+        PDO $db,
+        array $actorUser,
+        string $activity,
+        string $payloadHash,
+        string $status = 'VALID'
+    ): void {
+        $db->exec("LOCK TABLE audit_logs IN SHARE ROW EXCLUSIVE MODE");
+        $prevHash = $db->query("SELECT chain_hash FROM audit_logs ORDER BY id DESC LIMIT 1")->fetchColumn();
+        $prevHex = is_string($prevHash) && $prevHash !== '' ? $prevHash : str_repeat('0', 64);
+        $chainHash = hash('sha256', $prevHex . '|' . $activity . '|' . $payloadHash);
+
+        $logCode = 'LOG-' . random_int(10000, 99999);
+        $chk = $db->prepare("SELECT 1 FROM audit_logs WHERE log_code = :code LIMIT 1");
+        while (true) {
+            $chk->execute([':code' => $logCode]);
+            if (!$chk->fetchColumn()) {
+                break;
+            }
+            $logCode = 'LOG-' . random_int(10000, 99999);
+        }
+
+        $actorRoleLabel = match ((string) ($actorUser['role'] ?? 'super_admin')) {
+            'super_admin'          => 'Super Admin',
+            'admin_prodi'          => 'Admin Prodi',
+            'admin_jurusan'        => 'Super Admin',
+            'dosen'                => 'Dosen',
+            'mahasiswa_berpangkat' => 'Mahasiswa Berpangkat',
+            default                => 'Mahasiswa',
+        };
+
+        $ins = $db->prepare("
+            INSERT INTO audit_logs (log_code, actor_user_id, actor_name, actor_role, document_id, activity, prev_hash, chain_hash, status)
+            VALUES (:log_code, :actor_uid, :actor_name, :actor_role, NULL, :activity, :prev_hash, :chain_hash, :status)
+        ");
+        $ins->execute([
+            ':log_code'   => $logCode,
+            ':actor_uid'  => !empty($actorUser['id']) ? (int) $actorUser['id'] : null,
+            ':actor_name' => (string) ($actorUser['name'] ?? 'Admin Jurusan TIK'),
+            ':actor_role' => $actorRoleLabel,
+            ':activity'   => $activity,
+            ':prev_hash'  => $prevHex,
+            ':chain_hash' => $chainHash,
+            ':status'     => $status,
+        ]);
+    }
+
+    private static function defaultRolePermissionsCatalog(): array
+    {
+        return [
+            ['task_key' => 'ajukan_dokumen',   'task_label' => 'Ajukan Dokumen Baru',      'sort_order' => 1, 'allow_mahasiswa' => true,  'allow_dosen' => true,  'allow_admin' => false, 'allow_admin_prodi' => false],
+            ['task_key' => 'lihat_status',     'task_label' => 'Lihat Status Pengajuan',   'sort_order' => 2, 'allow_mahasiswa' => true,  'allow_dosen' => true,  'allow_admin' => true,  'allow_admin_prodi' => true],
+            ['task_key' => 'ttd_dokumen',      'task_label' => 'Tanda Tangani Dokumen',    'sort_order' => 3, 'allow_mahasiswa' => false, 'allow_dosen' => true,  'allow_admin' => false, 'allow_admin_prodi' => false],
+            ['task_key' => 'catatan_revisi',   'task_label' => 'Beri Catatan Revisi',      'sort_order' => 4, 'allow_mahasiswa' => false, 'allow_dosen' => true,  'allow_admin' => false, 'allow_admin_prodi' => false],
+            ['task_key' => 'pengesahan_final', 'task_label' => 'Pengesahan Final PDF',     'sort_order' => 5, 'allow_mahasiswa' => false, 'allow_dosen' => true,  'allow_admin' => false, 'allow_admin_prodi' => false],
+            ['task_key' => 'bulk_sign',        'task_label' => 'Bulk Sign Dokumen',        'sort_order' => 6, 'allow_mahasiswa' => false, 'allow_dosen' => true,  'allow_admin' => false, 'allow_admin_prodi' => false],
+            ['task_key' => 'akses_audit',      'task_label' => 'Akses Audit Trail Hash',   'sort_order' => 7, 'allow_mahasiswa' => false, 'allow_dosen' => false, 'allow_admin' => true,  'allow_admin_prodi' => true],
+            ['task_key' => 'kelola_peran',     'task_label' => 'Kelola Pengguna & Peran',  'sort_order' => 8, 'allow_mahasiswa' => false, 'allow_dosen' => false, 'allow_admin' => true,  'allow_admin_prodi' => true],
+            ['task_key' => 'master_ttd_pin',   'task_label' => 'Atur Master TTD & PIN',    'sort_order' => 9, 'allow_mahasiswa' => true,  'allow_dosen' => true,  'allow_admin' => false, 'allow_admin_prodi' => false],
+        ];
+    }
+
+    private static function permissionLocksForTask(string $taskKey): array
+    {
+        $adminLock = match ($taskKey) {
+            'ajukan_dokumen', 'ttd_dokumen', 'catatan_revisi', 'pengesahan_final', 'bulk_sign', 'master_ttd_pin' => false,
+            'lihat_status', 'akses_audit', 'kelola_peran' => true,
+            default => null,
+        };
+
+        return [
+            'mahasiswa' => match ($taskKey) {
+                'ttd_dokumen', 'catatan_revisi', 'pengesahan_final', 'bulk_sign', 'akses_audit', 'kelola_peran' => false,
+                'master_ttd_pin' => true,
+                default => null,
+            },
+            'dosen' => match ($taskKey) {
+                'akses_audit', 'kelola_peran' => false,
+                'ttd_dokumen', 'master_ttd_pin' => true,
+                default => null,
+            },
+            'admin'       => $adminLock,
+            'admin_prodi' => $adminLock,
+        ];
+    }
+
+    private static function normalizePermissionRow(array $row): array
+    {
+        $taskKey = (string) ($row['task_key'] ?? '');
+        $taskLabel = (string) ($row['task_label'] ?? '');
+        $locks = self::permissionLocksForTask($taskKey);
+
+        $mhs = $locks['mahasiswa'] !== null ? $locks['mahasiswa'] : (bool) ($row['allow_mahasiswa'] ?? false);
+        $dosen = $locks['dosen'] !== null ? $locks['dosen'] : (bool) ($row['allow_dosen'] ?? false);
+        $admin = $locks['admin'] !== null ? $locks['admin'] : (bool) ($row['allow_admin'] ?? false);
+        $adminProdi = $locks['admin_prodi'] !== null
+            ? $locks['admin_prodi']
+            : (bool) ($row['allow_admin_prodi'] ?? $admin);
+
+        return [
+            'task_key'          => $taskKey,
+            'task'              => $taskLabel,
+            'task_label'        => $taskLabel,
+            'sort_order'        => (int) ($row['sort_order'] ?? 0),
+            'mahasiswa'         => $mhs,
+            'dosen'             => $dosen,
+            'admin'             => $admin,
+            'admin_prodi'       => $adminProdi,
+            'allow_mahasiswa'   => $mhs,
+            'allow_dosen'       => $dosen,
+            'allow_admin'       => $admin,
+            'allow_admin_prodi' => $adminProdi,
+            'locks'             => $locks,
+        ];
+    }
+
+    private static function parseIsoDate(string $value): ?DateTimeImmutable
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
+            return null;
+        }
+        $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        if (!$dt || $dt->format('Y-m-d') !== $value) {
+            return null;
+        }
+        return $dt;
+    }
+
+    private static function scalarInput(array $source, string $key, string $default = ''): string
+    {
+        $val = $source[$key] ?? null;
+        if (is_string($val)) {
+            return trim($val);
+        }
+        if (is_int($val) || is_float($val)) {
+            return trim((string) $val);
+        }
+        return $default;
+    }
+
+    /**
+     * Perbarui profil akun pengguna sendiri (hanya nama lengkap dan program studi).
+     * Peran, NIM/NIP, email kampus, dan jabatan tidak pernah dapat diubah melalui metode ini.
+     *
+     * @return array{ok: bool, errors: array<string, string>, user: ?array}
+     */
+    public static function updateProfile(int $userId, string $name, string $prodi): array
+    {
+        $cleanName = trim($name);
+        $cleanProdi = trim($prodi);
+        $errors = [];
+
+        if ($userId <= 0) {
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Identitas akun pengguna tidak valid.'],
+                'user'   => null,
+            ];
+        }
+
+        if ($cleanName === '') {
+            $errors['name'] = 'Nama lengkap wajib diisi.';
+        } elseif (mb_strlen($cleanName, 'UTF-8') > 150) {
+            $errors['name'] = 'Nama lengkap maksimal 150 karakter.';
+        }
+
+        if ($cleanProdi === '') {
+            $errors['prodi'] = 'Program studi wajib diisi.';
+        } elseif (mb_strlen($cleanProdi, 'UTF-8') > 120) {
+            $errors['prodi'] = 'Program studi maksimal 120 karakter.';
+        }
+
+        if (!empty($errors)) {
+            return [
+                'ok'     => false,
+                'errors' => $errors,
+                'user'   => null,
+            ];
+        }
+
+        $db = Database::getConnection();
+        if (!$db) {
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Koneksi basis data tidak tersedia.'],
+                'user'   => null,
+            ];
+        }
+
+        try {
+            $db->beginTransaction();
+
+            $lockStmt = $db->prepare("SELECT id, name, email, role, prodi FROM users WHERE id = :id FOR UPDATE");
+            $lockStmt->execute([':id' => $userId]);
+            $existing = $lockStmt->fetch();
+
+            if (!$existing) {
+                $db->rollBack();
+                return [
+                    'ok'     => false,
+                    'errors' => ['general' => 'Akun pengguna tidak ditemukan di basis data.'],
+                    'user'   => null,
+                ];
+            }
+
+            $updStmt = $db->prepare("
+                UPDATE users
+                SET name = :name,
+                    prodi = :prodi,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = :id
+            ");
+            $updStmt->execute([
+                ':name'  => $cleanName,
+                ':prodi' => $cleanProdi,
+                ':id'    => $userId,
+            ]);
+
+            $changes = [];
+            if ((string) ($existing['name'] ?? '') !== $cleanName) {
+                $changes[] = 'name: ' . (string) ($existing['name'] ?? '') . ' -> ' . $cleanName;
+            }
+            if ((string) ($existing['prodi'] ?? '') !== $cleanProdi) {
+                $changes[] = 'prodi: ' . (string) ($existing['prodi'] ?? '-') . ' -> ' . $cleanProdi;
+            }
+
+            if (!empty($changes)) {
+                $diffSummary = implode('; ', $changes);
+                $activity = sprintf(
+                    'Pengaturan Profil: %s memperbarui profil akun (%s)',
+                    $cleanName,
+                    $diffSummary
+                );
+                $payloadHash = hash('sha256', (string) json_encode([
+                    'action'  => 'update_profile',
+                    'user_id' => $userId,
+                    'diff'    => $diffSummary,
+                ], JSON_UNESCAPED_UNICODE));
+
+                self::appendAuditLog($db, $existing, $activity, $payloadHash, 'VALID');
+            }
+
+            $db->commit();
+
+            return [
+                'ok'     => true,
+                'errors' => [],
+                'user'   => self::findById($userId),
+            ];
+        } catch (Throwable) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Gagal menyimpan pembaruan profil ke basis data.'],
+                'user'   => null,
+            ];
+        }
+    }
+
+    /**
+     * Perbarui kata sandi akun pengguna setelah memverifikasi password lama dengan password_verify.
+     *
+     * @return array{ok: bool, errors: array<string, string>}
+     */
+    public static function updatePassword(
+        int $userId,
+        string $currentPassword,
+        string $newPassword,
+        string $confirmPassword
+    ): array {
+        $errors = [];
+
+        if ($userId <= 0) {
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Identitas akun pengguna tidak valid.'],
+            ];
+        }
+
+        if ($currentPassword === '') {
+            $errors['current_password'] = 'Password lama wajib diisi.';
+        }
+
+        if (mb_strlen($newPassword, 'UTF-8') < 8) {
+            $errors['new_password'] = 'Password baru minimal terdiri dari 8 karakter.';
+        } elseif (mb_strlen($newPassword, 'UTF-8') > 128) {
+            $errors['new_password'] = 'Password baru maksimal 128 karakter.';
+        }
+
+        if ($confirmPassword === '') {
+            $errors['confirm_password'] = 'Verifikasi password baru wajib diisi.';
+        } elseif (!hash_equals($newPassword, $confirmPassword)) {
+            $errors['confirm_password'] = 'Verifikasi password baru tidak cocok dengan password baru.';
+        }
+
+        if (!empty($errors)) {
+            return [
+                'ok'     => false,
+                'errors' => $errors,
+            ];
+        }
+
+        $db = Database::getConnection();
+        if (!$db) {
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Koneksi basis data tidak tersedia.'],
+            ];
+        }
+
+        try {
+            $db->beginTransaction();
+
+            $stmt = $db->prepare("SELECT id, name, email, role, password_hash FROM users WHERE id = :id FOR UPDATE");
+            $stmt->execute([':id' => $userId]);
+            $existing = $stmt->fetch();
+
+            if (!$existing) {
+                $db->rollBack();
+                return [
+                    'ok'     => false,
+                    'errors' => ['general' => 'Akun pengguna tidak ditemukan di basis data.'],
+                ];
+            }
+
+            if (!password_verify($currentPassword, (string) ($existing['password_hash'] ?? ''))) {
+                $db->rollBack();
+                return [
+                    'ok'     => false,
+                    'errors' => ['current_password' => 'Password lama yang Anda masukkan tidak sesuai.'],
+                ];
+            }
+
+            $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+            $updStmt = $db->prepare("
+                UPDATE users
+                SET password_hash = :password_hash,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = :id
+            ");
+            $updStmt->execute([
+                ':password_hash' => $newHash,
+                ':id'            => $userId,
+            ]);
+
+            $activity = sprintf(
+                'Keamanan Akun: %s memperbarui password akun',
+                (string) ($existing['name'] ?? 'Pengguna')
+            );
+            $payloadHash = hash('sha256', (string) json_encode([
+                'action'  => 'update_password',
+                'user_id' => $userId,
+            ], JSON_UNESCAPED_UNICODE));
+
+            self::appendAuditLog($db, $existing, $activity, $payloadHash, 'VALID');
+
+            $db->commit();
+
+            return [
+                'ok'     => true,
+                'errors' => [],
+            ];
+        } catch (Throwable) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            return [
+                'ok'     => false,
+                'errors' => ['general' => 'Gagal menyimpan password baru ke basis data.'],
+            ];
+        }
     }
 }

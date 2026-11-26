@@ -1,0 +1,703 @@
+/* ==========================================================================
+   Dosen & Mahasiswa Berpangkat: Master TTD & PIN
+   Figma Nodes: 61:5688 (Master TTD & PIN), 61:5918 (Update TTD), 61:5949 (Update PIN)
+   ========================================================================== */
+
+.master-ttd-page {
+  width: 100%;
+}
+
+.master-ttd-page .page-header-strip {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--color-primary-border);
+}
+
+.master-ttd-page .page-eyebrow {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.master-ttd-page .page-title {
+  font-size: clamp(24px, 2.2vw, 28px);
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.25;
+}
+
+.master-ttd-page .page-subtitle {
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+}
+
+/* 3 Kartu Sejajar (Tanda Tangan, PIN, Masa Aktif TTD) */
+.master-ttd-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
+
+.master-ttd-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  min-height: 332px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  box-shadow: var(--shadow-card);
+}
+
+.master-ttd-card-top {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.master-ttd-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.master-ttd-card-title {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0;
+  line-height: 1.3;
+}
+
+.master-ttd-card-subtitle {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+}
+
+.master-ttd-preview-box {
+  height: 166px;
+  width: 100%;
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-alt);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.master-ttd-preview-img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 132px;
+  object-fit: contain;
+}
+
+.master-ttd-preview-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  padding: 0 12px;
+}
+
+.master-ttd-preview-empty i {
+  font-size: 22px;
+  color: var(--color-primary);
+}
+
+.master-ttd-pin-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.master-ttd-pin-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.master-ttd-pin-display {
+  height: 40px;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: 0.1em;
+}
+
+.btn-master-card-cta {
+  width: 100%;
+  min-height: 40px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-button);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.btn-master-card-cta:hover,
+.btn-master-card-cta:focus-visible {
+  background-color: var(--color-primary-strong);
+  color: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+/* Masa Aktif TTD (Figma 61:5721: solid #5E4AE3 untuk aktif, lavender lembut untuk NonAktif) */
+.master-ttd-cert-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.master-ttd-cert-item {
+  background-color: var(--color-bg-app);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  min-height: 68px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+}
+
+.master-ttd-cert-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.master-ttd-cert-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 74px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-xs);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.master-ttd-cert-badge.is-active {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.master-ttd-cert-badge.is-inactive {
+  background-color: #E0E7FF;
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-primary-text);
+}
+
+.master-ttd-cert-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.3;
+}
+
+.master-ttd-cert-sub {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+  line-height: 1.35;
+}
+
+/* Kartu Tabel Riwayat Pembubuhan + Single-row Filter Bar */
+.master-ttd-history-card {
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  padding: 20px 22px;
+}
+
+.master-ttd-history-card .dashboard-table-header {
+  padding: 0 0 14px 0;
+  border-bottom: none;
+}
+
+.master-ttd-filter-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 0 0 18px 0;
+  background-color: transparent;
+  border-bottom: none;
+}
+
+.master-ttd-filter-bar .doc-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.master-ttd-filter-bar .doc-filter-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0;
+}
+
+.master-ttd-filter-bar .doc-filter-select {
+  height: 36px;
+  min-width: 152px;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  padding: 0 12px;
+}
+
+.master-ttd-filter-bar .doc-filter-select-wide {
+  min-width: 180px;
+}
+
+.master-ttd-filter-bar .doc-filter-select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+}
+
+.master-ttd-filter-bar .btn-doc-filter-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.master-ttd-filter-bar .btn-doc-filter-reset:hover {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-text);
+}
+
+/* Interactive Calendar Datepicker (Filter & Modal) */
+.dosen-datepicker-wrap {
+  position: relative;
+}
+
+.dosen-datepicker-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 146px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dosen-datepicker-trigger-modal {
+  min-width: 180px;
+  height: 38px;
+}
+
+.dosen-datepicker-trigger:hover {
+  border-color: var(--color-primary);
+}
+
+.dosen-datepicker-trigger[aria-expanded="true"] {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+}
+
+.dosen-datepicker-value.is-placeholder {
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.dosen-datepicker-icon {
+  color: var(--color-text);
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.dosen-datepicker-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1080;
+  width: 280px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.18);
+  padding: 12px;
+}
+
+.dosen-dp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.dosen-dp-month-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-align: center;
+  flex: 1 1 auto;
+}
+
+.dosen-dp-nav-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  transition: background-color 0.15s ease;
+}
+
+.dosen-dp-nav-btn:hover,
+.dosen-dp-nav-btn:focus-visible {
+  background-color: rgba(255, 255, 255, 0.32);
+}
+
+.dosen-dp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.dosen-dp-weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: 0.02em;
+}
+
+.dosen-dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.dosen-dp-day {
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.dosen-dp-day:hover:not(:disabled) {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-text);
+}
+
+.dosen-dp-day.is-today {
+  box-shadow: inset 0 0 0 1px var(--color-primary-border);
+}
+
+.dosen-dp-day.is-selected {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.dosen-dp-day.is-outside,
+.dosen-dp-day:disabled {
+  color: var(--color-text-muted);
+  opacity: 0.45;
+  cursor: default;
+}
+
+.dosen-dp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.dosen-dp-footer-btn {
+  border: none;
+  background: transparent;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary-text);
+  cursor: pointer;
+}
+
+.dosen-dp-footer-btn:hover {
+  background-color: var(--color-primary-soft);
+}
+
+/* Modal Update TTD & Modal Update PIN (Figma 61:5918 & 61:5949) */
+.master-ttd-modal-dialog {
+  max-width: 648px;
+}
+
+.master-pin-modal-dialog {
+  max-width: 424px;
+}
+
+.master-modal-content {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+}
+
+.master-modal-body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.master-modal-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.master-modal-title {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0;
+  line-height: 1.3;
+}
+
+.master-modal-subtitle {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+}
+
+.master-ttd-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 241px;
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-alt);
+  overflow: hidden;
+}
+
+.master-ttd-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.master-ttd-canvas-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  pointer-events: none;
+  text-align: center;
+  padding: 16px;
+}
+
+.master-modal-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.master-modal-field-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.3;
+}
+
+.master-ttd-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.master-modal-actions-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.master-pin-fields-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.master-pin-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.btn-master-primary-sm {
+  min-width: 148px;
+  min-height: 38px;
+  padding: 9px 16px;
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-button);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.btn-master-primary-sm:hover:not(:disabled) {
+  background-color: var(--color-primary-strong);
+  transform: translateY(-1px);
+}
+
+.btn-master-secondary-sm {
+  min-width: 148px;
+  min-height: 38px;
+  padding: 9px 16px;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-app);
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-master-secondary-sm:hover {
+  background-color: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+@media (max-width: 1199.98px) {
+  .master-ttd-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .master-ttd-filter-bar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .master-ttd-cards-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .master-ttd-card {
+    min-height: auto;
+    padding: 18px 16px;
+  }
+
+  .btn-master-card-cta,
+  .btn-master-primary-sm,
+  .btn-master-secondary-sm,
+  .dosen-datepicker-trigger {
+    min-height: 44px;
+    width: 100%;
+  }
+
+  .master-ttd-modal-actions,
+  .master-modal-actions-right,
+  .master-pin-modal-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

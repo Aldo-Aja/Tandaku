@@ -38,9 +38,11 @@ class MasterTtdController extends Controller
         $openModal = Session::get('_master_ttd_open_modal', '');
         $modalError = Session::get('_master_ttd_modal_error', '');
         $oldValidUntil = Session::get('_master_ttd_old_valid_until', '');
+        $oldSignatureData = Session::get('_master_ttd_old_signature', '');
         Session::remove('_master_ttd_open_modal');
         Session::remove('_master_ttd_modal_error');
         Session::remove('_master_ttd_old_valid_until');
+        Session::remove('_master_ttd_old_signature');
 
         if (!is_string($openModal) || !in_array($openModal, ['ttd', 'pin'], true)) {
             $openModal = '';
@@ -51,22 +53,29 @@ class MasterTtdController extends Controller
         if (!is_string($oldValidUntil) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $oldValidUntil) !== 1) {
             $oldValidUntil = (string) ($signatureState['active_cert']['valid_until'] ?? date('Y-m-d', strtotime('+180 days')));
         }
+        if (!is_string($oldSignatureData) || !str_starts_with($oldSignatureData, 'data:image/png;base64,')) {
+            $oldSignatureData = '';
+        }
 
         $this->render('master_ttd/index', [
-            'pageTitle'      => 'Master TTD & PIN - Tandaku',
-            'activeMenu'     => 'master_ttd',
-            'searchAction'   => '/master-ttd',
-            'userName'       => $userName,
-            'userRole'       => $userRole,
-            'signatureState' => $signatureState,
-            'documents'      => $result['items'],
-            'categories'     => $result['categories'],
-            'filters'        => $result['filters'],
-            'hasFilters'     => $result['has_filters'],
-            'pagination'     => $result['pagination'],
-            'openModal'      => $openModal,
-            'modalError'     => $modalError,
-            'oldValidUntil'  => $oldValidUntil,
+            'pageTitle'        => 'Master TTD & PIN - Tandaku',
+            'activeMenu'       => 'master_ttd',
+            'searchAction'     => '/master-ttd',
+            'userName'         => $userName,
+            'userRole'         => $userRole,
+            'signatureState'   => $signatureState,
+            'pinLock'          => User::getPinLockStatus($user),
+            'documents'        => $result['items'],
+            'categories'       => $result['categories'],
+            'filters'          => $result['filters'],
+            'hasFilters'       => $result['has_filters'],
+            'pagination'       => $result['pagination'],
+            'openModal'        => $openModal,
+            'modalError'       => $modalError,
+            'oldValidUntil'    => $oldValidUntil,
+            'oldSignatureData' => $oldSignatureData,
+            'extraStyles'      => ['/assets/css/dosen-master-ttd.css'],
+            'extraScripts'     => ['/assets/js/dosen-master-ttd.js'],
         ], 'main');
     }
 
@@ -102,6 +111,10 @@ class MasterTtdController extends Controller
             Session::set('_master_ttd_modal_error', $result['error']);
             if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $validUntil) === 1) {
                 Session::set('_master_ttd_old_valid_until', $validUntil);
+            }
+            $preservedSig = $this->validatedSignatureDataUri($signatureData);
+            if ($preservedSig !== '') {
+                Session::set('_master_ttd_old_signature', $preservedSig);
             }
             $this->redirect('/master-ttd');
             return;
@@ -180,5 +193,32 @@ class MasterTtdController extends Controller
         }
 
         return '';
+    }
+
+    /**
+     * Validasi ringan data URI PNG agar hanya citra tanda tangan PNG yang sah yang disimpan kembali ke sesi saat PIN/input gagal.
+     */
+    private function validatedSignatureDataUri(string $signatureData): string
+    {
+        $prefix = 'data:image/png;base64,';
+        $clean = trim($signatureData);
+        if (!str_starts_with($clean, $prefix) || strlen($clean) > 750000) {
+            return '';
+        }
+        $rawPng = base64_decode(substr($clean, strlen($prefix)), true);
+        if ($rawPng === false || strlen($rawPng) < 64 || strlen($rawPng) > 524288 || !str_starts_with($rawPng, "\x89PNG\r\n\x1a\n")) {
+            return '';
+        }
+        $imgInfo = @getimagesizefromstring($rawPng);
+        if (
+            !is_array($imgInfo)
+            || ($imgInfo['mime'] ?? '') !== 'image/png'
+            || (int) ($imgInfo[0] ?? 0) <= 0
+            || (int) ($imgInfo[1] ?? 0) <= 0
+            || ((int) ($imgInfo[0] ?? 0) * (int) ($imgInfo[1] ?? 0)) > 2500000
+        ) {
+            return '';
+        }
+        return $prefix . base64_encode($rawPng);
     }
 }
