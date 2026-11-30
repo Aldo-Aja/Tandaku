@@ -91,6 +91,47 @@ try {
         echo "[✓] Data awal (seed) berhasil dimasukkan.\n";
     }
 
+    // Backfill idempoten activated_at pada signing_steps untuk estimasi durasi TTD
+    $hasActivatedAt = (bool) $appPdo->query("
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'signing_steps'
+          AND column_name = 'activated_at'
+    ")->fetchColumn();
+
+    if ($hasActivatedAt) {
+        $backfillStep1 = $appPdo->exec("
+            UPDATE signing_steps ss
+            SET activated_at = d.submitted_at
+            FROM documents d
+            WHERE d.id = ss.document_id
+              AND ss.step_order = 1
+              AND ss.activated_at IS NULL
+        ");
+
+        $backfillNext = $appPdo->exec("
+            UPDATE signing_steps ss
+            SET activated_at = COALESCE(
+                (
+                    SELECT prev.acted_at
+                    FROM signing_steps prev
+                    WHERE prev.document_id = ss.document_id
+                      AND prev.step_order = ss.step_order - 1
+                    LIMIT 1
+                ),
+                d.submitted_at
+            )
+            FROM documents d
+            WHERE d.id = ss.document_id
+              AND ss.step_order > 1
+              AND ss.status IN ('active', 'completed', 'revision')
+              AND ss.activated_at IS NULL
+        ");
+
+        echo "[✓] Backfill signing_steps.activated_at selesai (step 1: {$backfillStep1}, step >1: {$backfillNext}).\n";
+    }
+
     // Verifikasi tabel users
     echo "\n--- Data Pengguna (Tabel users) ---\n";
     $usersStmt = $appPdo->query("SELECT id, name, email, role FROM users ORDER BY id ASC");

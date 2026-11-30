@@ -64,6 +64,19 @@
         }
     }
 
+    function formatEstimateDuration(hours) {
+        const safeHours = Math.max(0, Number(hours) || 0);
+        if (safeHours < 1) {
+            return '± < 1 Jam';
+        }
+        if (safeHours < 24) {
+            const rounded = Math.min(23, Math.max(1, Math.round(safeHours)));
+            return `± ${rounded} Jam`;
+        }
+        const days = safeHours / 24;
+        return `± ${days.toFixed(1).replace('.', ',')} Hari`;
+    }
+
     function setButtonLoading(btn, loadingText, defaultText) {
         if (!btn) {
             return;
@@ -118,6 +131,10 @@
         const signerError = document.getElementById('signerError');
         const btnAddSigner = document.getElementById('btnAddSigner');
         const maxSignerNotice = document.getElementById('maxSignerNotice');
+        const flowModeSelect = document.getElementById('docFlowMode');
+        const totalEstimateValue = document.getElementById('signerTotalEstimateValue');
+        const totalEstimateModePill = document.getElementById('signerTotalEstimateModePill');
+        const totalEstimateNote = document.getElementById('signerTotalEstimateNote');
         const btnSubmitForm = document.getElementById('btnSubmitForm');
 
         let currentBlobUrl = null;
@@ -313,7 +330,54 @@
                 if (removeBtn) {
                     removeBtn.setAttribute('aria-label', `Hapus ${stepLabel}`);
                 }
+
+                const badgeEl = stepEl.querySelector('.signer-estimate-badge');
+                const badgeTextEl = stepEl.querySelector('.signer-estimate-badge-text');
+                if (badgeEl && selectEl) {
+                    const selectedOpt = selectEl.options[selectEl.selectedIndex];
+                    if (selectEl.value !== '' && selectedOpt) {
+                        const badgeText = selectedOpt.dataset.badgeText || `Estimasi ${selectedOpt.dataset.estimateLabel || '± 3,0 Hari'} · SLA Prodi`;
+                        if (badgeTextEl) {
+                            badgeTextEl.textContent = badgeText;
+                        }
+                        badgeEl.classList.remove('d-none');
+                    } else {
+                        if (badgeTextEl) {
+                            badgeTextEl.textContent = '';
+                        }
+                        badgeEl.classList.add('d-none');
+                    }
+                }
             });
+
+            if (totalEstimateValue && totalEstimateNote) {
+                const isParallel = Boolean(flowModeSelect && flowModeSelect.value === 'paralel');
+                if (totalEstimateModePill) {
+                    totalEstimateModePill.textContent = isParallel ? 'Paralel' : 'Berjenjang (Sekuensial)';
+                }
+
+                const chosenHours = [];
+                selects.forEach((sel) => {
+                    if (sel.value !== '') {
+                        const opt = sel.options[sel.selectedIndex];
+                        const hrs = opt ? parseFloat(opt.dataset.estimateHours || '72') : 72;
+                        chosenHours.push(Number.isFinite(hrs) && hrs >= 0 ? hrs : 72);
+                    }
+                });
+
+                if (chosenHours.length === 0) {
+                    totalEstimateValue.textContent = 'Belum ada penandatangan dipilih';
+                    totalEstimateNote.textContent = 'Pilih dosen penandatangan untuk melihat perkiraan waktu selesai.';
+                } else {
+                    const totalHours = isParallel
+                        ? Math.max(...chosenHours)
+                        : chosenHours.reduce((acc, val) => acc + val, 0);
+                    totalEstimateValue.textContent = formatEstimateDuration(totalHours);
+                    totalEstimateNote.textContent = isParallel
+                        ? `Berdasarkan waktu tunggu terlama dari ${chosenHours.length} penandatangan (alur paralel).`
+                        : `Akumulasi ${chosenHours.length} tahap penandatangan secara berjenjang.`;
+                }
+            }
 
             const atLimit = steps.length >= MAX_SIGNERS;
             if (btnAddSigner) {
@@ -346,6 +410,10 @@
         if (signerStepsContainer) {
             signerStepsContainer.querySelectorAll('.signer-step-item').forEach(bindStepEvents);
             syncSignerControls();
+        }
+
+        if (flowModeSelect) {
+            flowModeSelect.addEventListener('change', syncSignerControls);
         }
 
         if (btnAddSigner && signerStepsContainer && signerStepTemplate) {
@@ -488,8 +556,10 @@
         const docSubjectText = document.getElementById('docSubjectText');
         const docBodyParagraph = document.getElementById('docBodyParagraph');
         const docSignersRow = document.getElementById('docSignersRow');
+        const modalEstimateTotalBox = document.getElementById('modalEstimateTotalBox');
         const formTemplateSlug = document.getElementById('formTemplateSlug');
         const formTemplateTitle = document.getElementById('formTemplateTitle');
+        const modalEstimateTotalValue = document.getElementById('modalEstimateTotalValue');
         const instantSubmitForm = document.getElementById('instantSubmitForm');
         const btnSubmitInstant = document.getElementById('btnSubmitInstant');
 
@@ -521,10 +591,16 @@
             const idLabel = signer.id_label || 'NIP';
             nipEl.textContent = `${idLabel}. ${signer.nip || '-'}`;
 
+            const estEl = document.createElement('div');
+            estEl.className = 'doc-preview-signer-est';
+            estEl.title = signer.estimate_basis || 'Standar SLA prodi (3 Hari)';
+            estEl.textContent = `Estimasi ${signer.estimate_label || '± 3,0 Hari'}`;
+
             col.appendChild(stageEl);
             col.appendChild(stampEl);
             col.appendChild(nameEl);
             col.appendChild(nipEl);
+            col.appendChild(estEl);
             return col;
         }
 
@@ -546,6 +622,12 @@
             }
             if (formTemplateTitle) {
                 formTemplateTitle.value = template.title || '';
+            }
+            if (modalEstimateTotalBox) {
+                modalEstimateTotalBox.title = template.estimate_source_summary || 'Standar SLA prodi (3 Hari per tahap)';
+            }
+            if (modalEstimateTotalValue) {
+                modalEstimateTotalValue.textContent = template.estimate_total_label || '± 3,0 Hari';
             }
             if (docBodyParagraph) {
                 docBodyParagraph.textContent =

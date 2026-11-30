@@ -2,6 +2,12 @@
 $extraStyles = $extraStyles ?? ['/assets/css/admin-monitoring.css'];
 $extraScripts = $extraScripts ?? ['/assets/js/admin-monitoring.js'];
 $activeSearchQuery = isset($searchQuery) && is_string($searchQuery) ? trim($searchQuery) : '';
+if (!isset($signerDurations) || !is_array($signerDurations)) {
+    $signerDurations = \App\Services\SigningDurationEstimator::signerAverages(
+        \App\Models\Document::resolveAdminProdiScope(\App\Helpers\Auth::user() ?? []),
+        10
+    );
+}
 ?>
 <div class="audit-trail-page">
     <div class="audit-header-section mb-4">
@@ -57,6 +63,67 @@ $activeSearchQuery = isset($searchQuery) && is_string($searchQuery) ? trim($sear
                     </div>
                 </div>
             <?php endforeach; ?>
+        </div>
+    </section>
+
+    <!-- Rata-rata durasi tanda tangan per dosen (Fase 2) -->
+    <section class="card card-custom audit-panel-card audit-signer-card p-0 overflow-hidden mb-4" aria-labelledby="signerDurationTitle">
+        <div class="card-header bg-white border-0 py-3 px-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <h2 class="card-title-main mb-1" id="signerDurationTitle">Rata-Rata Durasi TTD per Dosen</h2>
+                    <p class="panel-subtitle mb-0">Kecepatan penyelesaian tanda tangan berjenjang berdasarkan riwayat berkas yang telah disahkan.</p>
+                </div>
+                <span class="audit-log-caption">10 Penandatangan Teratas</span>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            <?php if (empty($signerDurations)): ?>
+                <div class="audit-signer-empty text-center">
+                    <i class="fa-regular fa-clock fa-2x mb-2 text-muted d-block" aria-hidden="true"></i>
+                    <p class="mb-0">Belum ada riwayat pengesahan selesai untuk menghitung rata-rata durasi TTD per dosen.</p>
+                </div>
+            <?php else: ?>
+                <div class="table-responsive">
+                    <table class="table audit-signer-table mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col" style="width: 34%;">DOSEN</th>
+                                <th scope="col" style="width: 30%;">PRODI / JABATAN</th>
+                                <th scope="col" class="text-center" style="width: 16%;">BERKAS DISAHKAN</th>
+                                <th scope="col" class="text-end" style="width: 20%;">RATA-RATA DURASI</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($signerDurations as $sd):
+                                $signerProdi = trim((string) ($sd['prodi'] ?? ''));
+                                $signerPos = trim((string) ($sd['position'] ?? ''));
+                                $prodiPosParts = array_values(array_filter([$signerProdi, $signerPos], static fn(string $v): bool => $v !== ''));
+                                $prodiPosLabel = !empty($prodiPosParts) ? implode(' · ', $prodiPosParts) : 'Dosen Penandatangan';
+                            ?>
+                                <tr>
+                                    <td>
+                                        <div class="signer-name-text fw-semibold"><?= e((string) ($sd['name'] ?? '')) ?></div>
+                                    </td>
+                                    <td>
+                                        <span class="signer-meta-text d-inline-block"><?= e($prodiPosLabel) ?></span>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="signer-count-pill font-mono"><?= (int) ($sd['completed_count'] ?? 0) ?> Berkas</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <span class="signer-duration-badge font-mono">
+                                            <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                                            <span><?= e((string) ($sd['duration_label'] ?? '< 1 Jam')) ?></span>
+                                        </span>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
         </div>
     </section>
 

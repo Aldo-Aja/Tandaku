@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Services\SigningDurationEstimator;
 use DateTimeImmutable;
 use PDO;
 use RuntimeException;
@@ -686,9 +687,10 @@ class Document
                     'average_duration' => '0,0 Hari',
                     'stuck_documents'  => '0 Berkas',
                 ],
-                'stage_durations' => $defaultStages,
-                'audit_logs'      => [],
-                'search_query'    => $cleanSearch,
+                'stage_durations'  => $defaultStages,
+                'signer_durations' => [],
+                'audit_logs'       => [],
+                'search_query'     => $cleanSearch,
             ];
         }
 
@@ -700,9 +702,10 @@ class Document
                     'average_duration' => '0,0 Hari',
                     'stuck_documents'  => '0 Berkas',
                 ],
-                'stage_durations' => $defaultStages,
-                'audit_logs'      => [],
-                'search_query'    => $cleanSearch,
+                'stage_durations'  => $defaultStages,
+                'signer_durations' => [],
+                'audit_logs'       => [],
+                'search_query'     => $cleanSearch,
             ];
         }
 
@@ -735,22 +738,6 @@ class Document
             ");
             $avgStmt->execute([':prodi' => $scopedProdi]);
             $avgDays = (float) $avgStmt->fetchColumn();
-
-            $stageStmt = $db->prepare("
-                SELECT
-                    ss.stage_name,
-                    COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(ss.acted_at, CURRENT_TIMESTAMP) - d.submitted_at)) / 86400.0), 0) AS avg_days,
-                    COUNT(*) AS total_steps
-                FROM signing_steps ss
-                JOIN documents d ON d.id = ss.document_id
-                JOIN users u ON u.id = d.owner_user_id
-                WHERE LOWER(TRIM(COALESCE(u.prodi, ''))) = LOWER(TRIM(:prodi))
-                GROUP BY ss.stage_name
-                ORDER BY avg_days DESC
-                LIMIT 5
-            ");
-            $stageStmt->execute([':prodi' => $scopedProdi]);
-            $stageRows = $stageStmt->fetchAll();
         } else {
             $totalDocs = (int) $db->query("SELECT COUNT(*) FROM documents")->fetchColumn();
             $stuckDocs = (int) $db->query("
@@ -764,18 +751,6 @@ class Document
                 FROM documents
             ");
             $avgDays = (float) $avgDaysStmt->fetchColumn();
-
-            $stageRows = $db->query("
-                SELECT
-                    ss.stage_name,
-                    COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(ss.acted_at, CURRENT_TIMESTAMP) - d.submitted_at)) / 86400.0), 0) AS avg_days,
-                    COUNT(*) AS total_steps
-                FROM signing_steps ss
-                JOIN documents d ON d.id = ss.document_id
-                GROUP BY ss.stage_name
-                ORDER BY avg_days DESC
-                LIMIT 5
-            ")->fetchAll();
         }
         $avgLabel = number_format($avgDays, 1, ',', '.') . ' Hari';
 
@@ -787,29 +762,33 @@ class Document
             ['#0284C7', '#0F172A'],
             ['#64748B', '#0F172A'],
         ];
-        if (empty($stageRows)) {
+        $stageWaitRows = \App\Services\SigningDurationEstimator::stageWaitAverages($scopedProdi);
+        if (empty($stageWaitRows)) {
             $stageDurations = $defaultStages;
         } else {
-            $maxDays = 4.0;
-            foreach ($stageRows as $sr) {
-                $dVal = max(0.0, (float) ($sr['avg_days'] ?? 0));
-                if ($dVal > $maxDays) {
-                    $maxDays = $dVal;
+            $maxHours = 0.0;
+            foreach ($stageWaitRows as $sr) {
+                $hVal = max(0.0, (float) ($sr['avg_hours'] ?? 0.0));
+                if ($hVal > $maxHours) {
+                    $maxHours = $hVal;
                 }
             }
-            foreach ($stageRows as $idx => $sr) {
-                $days = max(0.0, (float) ($sr['avg_days'] ?? 0));
-                $pct = $days > 0 ? min(100, max(10, (int) round(($days / $maxDays) * 100))) : 0;
+            foreach ($stageWaitRows as $idx => $sr) {
+                $hours = max(0.0, (float) ($sr['avg_hours'] ?? 0.0));
+                $pct = ($hours > 0.0 && $maxHours > 0.0)
+                    ? min(100, max(10, (int) round(($hours / $maxHours) * 100)))
+                    : 0;
                 [$barColor, $textColor] = $palette[$idx % count($palette)];
                 $stageDurations[] = [
-                    'stage'      => (string) $sr['stage_name'],
-                    'duration'   => number_format($days, 1, ',', '.') . ' Hari',
+                    'stage'      => (string) ($sr['stage'] ?? ''),
+                    'duration'   => (string) ($sr['duration_label'] ?? \App\Services\SigningDurationEstimator::formatDuration($hours, false)),
                     'percentage' => $pct,
                     'color'      => $barColor,
                     'text_color' => $textColor,
                 ];
             }
         }
+        $signerDurations = \App\Services\SigningDurationEstimator::signerAverages($scopedProdi, 10);
 
         if ($scopedProdi !== null) {
             $logSql = "
@@ -888,9 +867,10 @@ class Document
                 'average_duration' => $avgLabel,
                 'stuck_documents'  => $stuckDocs . ' Berkas',
             ],
-            'stage_durations' => $stageDurations,
-            'audit_logs'      => $auditLogs,
-            'search_query'    => $cleanSearch,
+            'stage_durations'  => $stageDurations,
+            'signer_durations' => $signerDurations,
+            'audit_logs'       => $auditLogs,
+            'search_query'     => $cleanSearch,
         ];
     }
 
@@ -1134,15 +1114,25 @@ class Document
                 ':size_label'         => $sizeLabel,
             ]);
 
-            $stepStmt = $db->prepare("
-                INSERT INTO signing_steps (document_id, step_order, stage_name, required_role, required_position, assigned_user_id, status, note)
-                VALUES (:document_id, :step_order, :stage_name, :required_role, :required_position, :assigned_user_id, :status, :note)
-            ");
+            $hasActivatedAtCol = self::hasStepActivatedAtColumn($db);
+            $stepSqlFirst = $hasActivatedAtCol
+                ? "INSERT INTO signing_steps (document_id, step_order, stage_name, required_role, required_position, assigned_user_id, status, activated_at, note)
+                   VALUES (:document_id, :step_order, :stage_name, :required_role, :required_position, :assigned_user_id, :status, CURRENT_TIMESTAMP, :note)"
+                : "INSERT INTO signing_steps (document_id, step_order, stage_name, required_role, required_position, assigned_user_id, status, note)
+                   VALUES (:document_id, :step_order, :stage_name, :required_role, :required_position, :assigned_user_id, :status, :note)";
+            $stepSqlPending = $hasActivatedAtCol
+                ? "INSERT INTO signing_steps (document_id, step_order, stage_name, required_role, required_position, assigned_user_id, status, activated_at, note)
+                   VALUES (:document_id, :step_order, :stage_name, :required_role, :required_position, :assigned_user_id, :status, NULL, :note)"
+                : $stepSqlFirst;
+
+            $stepStmtFirst = $db->prepare($stepSqlFirst);
+            $stepStmtPending = $db->prepare($stepSqlPending);
 
             foreach ($resolvedSigners as $idx => $sUser) {
                 $stepOrder = $idx + 1;
                 $isFirst = ($idx === 0);
-                $stepStmt->execute([
+                $targetStmt = $isFirst ? $stepStmtFirst : $stepStmtPending;
+                $targetStmt->execute([
                     ':document_id'       => $documentDbId,
                     ':step_order'        => $stepOrder,
                     ':stage_name'        => $sUser['stage_name'],
@@ -1247,13 +1237,19 @@ class Document
                 ':rn_id'        => (int) $revRow['id'],
             ]);
 
-            $updSteps = $db->prepare("
-                UPDATE signing_steps
-                SET status = 'active',
-                    note = 'Menunggu verifikasi ulang',
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE document_id = :doc_id AND status = 'revision'
-            ");
+            $revReactivateSql = self::hasStepActivatedAtColumn($db)
+                ? "UPDATE signing_steps
+                   SET status = 'active',
+                       activated_at = CURRENT_TIMESTAMP,
+                       note = 'Menunggu verifikasi ulang',
+                       updated_at = CURRENT_TIMESTAMP
+                   WHERE document_id = :doc_id AND status = 'revision'"
+                : "UPDATE signing_steps
+                   SET status = 'active',
+                       note = 'Menunggu verifikasi ulang',
+                       updated_at = CURRENT_TIMESTAMP
+                   WHERE document_id = :doc_id AND status = 'revision'";
+            $updSteps = $db->prepare($revReactivateSql);
             $updSteps->execute([':doc_id' => $docDbId]);
 
             $updDoc = $db->prepare("
@@ -1481,13 +1477,19 @@ class Document
             $signerStage = (string) ($activeStep['stage_name'] ?? 'Penandatangan');
 
             if ($nextStep) {
-                $db->prepare("
-                    UPDATE signing_steps
-                    SET status = 'active',
-                        note = 'Menunggu TTD',
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE id = :next_id
-                ")->execute([':next_id' => (int) $nextStep['id']]);
+                $nextStepSql = self::hasStepActivatedAtColumn($db)
+                    ? "UPDATE signing_steps
+                       SET status = 'active',
+                           activated_at = CURRENT_TIMESTAMP,
+                           note = 'Menunggu TTD',
+                           updated_at = CURRENT_TIMESTAMP
+                       WHERE id = :next_id"
+                    : "UPDATE signing_steps
+                       SET status = 'active',
+                           note = 'Menunggu TTD',
+                           updated_at = CURRENT_TIMESTAMP
+                       WHERE id = :next_id";
+                $db->prepare($nextStepSql)->execute([':next_id' => (int) $nextStep['id']]);
 
                 $db->prepare("
                     UPDATE documents
@@ -1915,6 +1917,8 @@ class Document
         $placeholders = implode(',', array_fill(0, count($docIds), '?'));
 
         $stepsByDoc = [];
+        $allAssignedUserIds = [];
+        $stageByUser = [];
         $stepStmt = $db->prepare("
             SELECT ss.*, u.name AS assigned_name, u.email AS assigned_email,
                    TO_CHAR(ss.acted_at AT TIME ZONE 'Asia/Jakarta', 'DD-MM-YYYY HH24:MI') AS acted_display
@@ -1926,7 +1930,17 @@ class Document
         $stepStmt->execute($docIds);
         foreach ($stepStmt->fetchAll() as $st) {
             $stepsByDoc[(int) $st['document_id']][] = $st;
+            $assignedUid = (int) ($st['assigned_user_id'] ?? 0);
+            if ($assignedUid > 0) {
+                $allAssignedUserIds[$assignedUid] = $assignedUid;
+                if (!isset($stageByUser[$assignedUid]) && !empty($st['stage_name'])) {
+                    $stageByUser[$assignedUid] = (string) $st['stage_name'];
+                }
+            }
         }
+        $estimateMap = !empty($allAssignedUserIds)
+            ? \App\Services\SigningDurationEstimator::estimateMapForUsers(array_values($allAssignedUserIds), $stageByUser)
+            : [];
 
         $versByDoc = [];
         $verStmt = $db->prepare("
@@ -2037,12 +2051,14 @@ class Document
 
             $steps = [
                 [
-                    'number' => 1,
-                    'name'   => 'Diajukan',
-                    'actor'  => self::humanRoleLabel($ownerRole),
-                    'note'   => 'Diajukan',
-                    'date'   => $submittedDatetime,
-                    'status' => 'completed',
+                    'number'         => 1,
+                    'name'           => 'Diajukan',
+                    'actor'          => self::humanRoleLabel($ownerRole),
+                    'note'           => 'Diajukan',
+                    'date'           => $submittedDatetime,
+                    'status'         => 'completed',
+                    'duration_label' => 'Diajukan ' . $submittedDisplay,
+                    'estimate_basis' => '',
                 ],
             ];
             $signerEmails = [];
@@ -2050,6 +2066,8 @@ class Document
             $currentSigner = $ownerName;
             $isActiveSigner = false;
             $isFinalStep = false;
+            $remainingHours = 0.0;
+            $remainingStepsCount = 0;
 
             $rawSteps = $stepsByDoc[$dbId] ?? [];
             $totalSigningSteps = count($rawSteps);
@@ -2059,18 +2077,55 @@ class Document
                     $signerEmails[] = $sEmail;
                 }
                 $stStatus = (string) ($st['status'] ?? 'pending');
+                $assignedUid = (int) ($st['assigned_user_id'] ?? 0);
+                $est = $estimateMap[$assignedUid] ?? [
+                    'avg_hours'  => \App\Services\SigningDurationEstimator::DEFAULT_SLA_HOURS,
+                    'label'      => \App\Services\SigningDurationEstimator::formatDuration(\App\Services\SigningDurationEstimator::DEFAULT_SLA_HOURS, true),
+                    'basis_text' => 'Estimasi standar SLA prodi',
+                ];
+
+                $stepStartTs = !empty($st['activated_at'])
+                    ? (strtotime((string) $st['activated_at']) ?: $submittedTs)
+                    : $submittedTs;
+
+                if ($stStatus === 'completed') {
+                    $actedTs = !empty($st['acted_at']) ? (strtotime((string) $st['acted_at']) ?: time()) : time();
+                    $stepHours = max(0.0, ($actedTs - $stepStartTs) / 3600.0);
+                    $stepDurationLabel = 'Selesai dalam ' . \App\Services\SigningDurationEstimator::formatDuration($stepHours, false);
+                    $stepEstimateBasis = '';
+                } elseif ($stStatus === 'active') {
+                    $waitHours = max(0.0, (time() - $stepStartTs) / 3600.0);
+                    $runningWait = \App\Services\SigningDurationEstimator::formatDuration($waitHours, false);
+                    $stepDurationLabel = 'Menunggu ' . $runningWait . ' · Estimasi ' . $est['label'];
+                    $stepEstimateBasis = (string) ($est['basis_text'] ?? '');
+                    $remainingHours += (float) ($est['avg_hours'] ?? \App\Services\SigningDurationEstimator::DEFAULT_SLA_HOURS);
+                    $remainingStepsCount++;
+                } elseif ($stStatus === 'revision') {
+                    $stepDurationLabel = 'Perlu revisi · Estimasi ulang ' . $est['label'];
+                    $stepEstimateBasis = (string) ($est['basis_text'] ?? '');
+                    $remainingHours += (float) ($est['avg_hours'] ?? \App\Services\SigningDurationEstimator::DEFAULT_SLA_HOURS);
+                    $remainingStepsCount++;
+                } else {
+                    $stepDurationLabel = 'Estimasi ' . $est['label'] . ' · ' . ($est['basis_text'] ?? 'Estimasi standar SLA prodi');
+                    $stepEstimateBasis = (string) ($est['basis_text'] ?? '');
+                    $remainingHours += (float) ($est['avg_hours'] ?? \App\Services\SigningDurationEstimator::DEFAULT_SLA_HOURS);
+                    $remainingStepsCount++;
+                }
+
                 $steps[] = [
-                    'number' => $idx + 2,
-                    'name'   => (string) $st['stage_name'],
-                    'actor'  => (string) $st['assigned_name'],
-                    'note'   => (string) ($st['note'] ?? ''),
-                    'date'   => !empty($st['acted_display']) ? (string) $st['acted_display'] : ($stStatus === 'active' ? 'Menunggu TTD' : 'Belum dimulai'),
-                    'status' => $stStatus,
+                    'number'         => $idx + 2,
+                    'name'           => (string) $st['stage_name'],
+                    'actor'          => (string) $st['assigned_name'],
+                    'note'           => (string) ($st['note'] ?? ''),
+                    'date'           => !empty($st['acted_display']) ? (string) $st['acted_display'] : ($stStatus === 'active' ? 'Menunggu TTD' : 'Belum dimulai'),
+                    'status'         => $stStatus,
+                    'duration_label' => $stepDurationLabel,
+                    'estimate_basis' => $stepEstimateBasis,
                 ];
                 if ($stStatus === 'active' || $stStatus === 'revision') {
                     $currentStage = (string) $st['stage_name'];
                     $currentSigner = (string) $st['assigned_name'];
-                    if ($stStatus === 'active' && $viewerUserId > 0 && (int) $st['assigned_user_id'] === $viewerUserId && $ownerUserId !== $viewerUserId) {
+                    if ($stStatus === 'active' && $viewerUserId > 0 && $assignedUid === $viewerUserId && $ownerUserId !== $viewerUserId) {
                         $isActiveSigner = true;
                         $isFinalStep = ($idx === ($totalSigningSteps - 1));
                     }
@@ -2082,6 +2137,10 @@ class Document
                 $currentStage = (string) ($lastStep['stage_name'] ?? 'Selesai');
                 $currentSigner = 'Tahap akhir disahkan';
             }
+
+            $estimatedRemainingLabel = ($status === 'SELESAI' || $remainingStepsCount === 0)
+                ? 'Selesai'
+                : \App\Services\SigningDurationEstimator::formatDuration($remainingHours, true);
 
             $revisionsTimeline = [];
             foreach ($rawRevs as $rr) {
@@ -2180,35 +2239,53 @@ class Document
                 'owner_kelas'       => (string) ($row['owner_kelas'] ?? ''),
                 'signer_emails'     => $signerEmails,
                 'department'        => (string) $row['department'],
-                'submitted_at'      => $submittedDisplay,
-                'submitted_iso'     => $submittedIso,
-                'signed_at'         => $signedAtDisplay,
-                'signed_iso'        => $signedAtIso,
-                'duration'          => $durationLabel,
-                'sla'               => (string) ($row['sla_label'] ?? '3 Hari'),
-                'stage'             => $currentStage,
-                'signer'            => $currentSigner,
-                'status'            => $status,
-                'admin_verified'    => $isAdminVerified,
-                'admin_verified_at' => $adminVerifiedDisplay,
-                'admin_verified_by' => $isAdminVerified && isset($row['admin_verified_by']) ? (int) $row['admin_verified_by'] : null,
-                'is_active_signer'  => $isActiveSigner,
-                'is_final_step'     => $isFinalStep,
-                'action_label'      => $actionLabel,
-                'action_url'        => $actionUrl,
-                'steps'             => $steps,
-                'revisions'         => $revisionsTimeline,
-                'files'             => $files,
-                'document_hash'     => (string) ($latestVer['document_hash'] ?? ''),
-                'encrypted_file'    => (string) ($latestVer['encrypted_file'] ?? ''),
-                'encrypted_key'     => (string) ($latestVer['encrypted_key'] ?? ''),
-                'iv'                => (string) ($latestVer['iv'] ?? ''),
-                'auth_tag'          => (string) ($latestVer['auth_tag'] ?? ''),
-                'verification_code' => (string) ($latestVer['verification_code'] ?? ''),
+                'submitted_at'              => $submittedDisplay,
+                'submitted_iso'             => $submittedIso,
+                'signed_at'                 => $signedAtDisplay,
+                'signed_iso'                => $signedAtIso,
+                'duration'                  => $durationLabel,
+                'estimated_remaining_label' => $estimatedRemainingLabel,
+                'sla'                       => (string) ($row['sla_label'] ?? '3 Hari'),
+                'stage'                     => $currentStage,
+                'signer'                    => $currentSigner,
+                'status'                    => $status,
+                'admin_verified'            => $isAdminVerified,
+                'admin_verified_at'         => $adminVerifiedDisplay,
+                'admin_verified_by'         => $isAdminVerified && isset($row['admin_verified_by']) ? (int) $row['admin_verified_by'] : null,
+                'is_active_signer'          => $isActiveSigner,
+                'is_final_step'             => $isFinalStep,
+                'action_label'              => $actionLabel,
+                'action_url'                => $actionUrl,
+                'steps'                     => $steps,
+                'revisions'                 => $revisionsTimeline,
+                'files'                     => $files,
+                'document_hash'             => (string) ($latestVer['document_hash'] ?? ''),
+                'encrypted_file'            => (string) ($latestVer['encrypted_file'] ?? ''),
+                'encrypted_key'             => (string) ($latestVer['encrypted_key'] ?? ''),
+                'iv'                        => (string) ($latestVer['iv'] ?? ''),
+                'auth_tag'                  => (string) ($latestVer['auth_tag'] ?? ''),
+                'verification_code'         => (string) ($latestVer['verification_code'] ?? ''),
             ];
         }
 
         return $results;
+    }
+
+    private static function hasStepActivatedAtColumn(PDO $db): bool
+    {
+        try {
+            $stmt = $db->query("
+                SELECT 1
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'signing_steps'
+                  AND column_name = 'activated_at'
+                LIMIT 1
+            ");
+            return (bool) $stmt->fetchColumn();
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private static function hasAdminVerifiedColumns(PDO $db): bool

@@ -31,8 +31,24 @@
                     <div class="auth-preview-doc-line is-full"></div>
                     <div class="auth-preview-doc-line is-short"></div>
                     <div class="auth-preview-doc-signbox">
-                        <i class="fa-solid fa-signature" aria-hidden="true"></i>
-                        <span>Area Pengesahan Digital</span>
+                        <svg
+                            class="auth-signature-svg"
+                            viewBox="0 0 320 96"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
+                            aria-hidden="true"
+                        >
+                            <path
+                                class="auth-signature-path"
+                                pathLength="100"
+                                d="M36 62 C44 26, 62 18, 66 36 C70 54, 48 68, 56 64 C66 59, 82 34, 90 48 C96 58, 88 66, 98 60 C110 53, 122 24, 130 38 C136 48, 122 65, 136 58 C148 52, 160 40, 168 48 C174 54, 168 62, 180 56 C194 49, 208 26, 218 36 C226 44, 210 62, 224 56 C238 50, 254 38, 276 46"
+                            />
+                            <path
+                                class="auth-signature-flourish"
+                                pathLength="100"
+                                d="M48 76 C118 68, 198 66, 278 72"
+                            />
+                        </svg>
                     </div>
                 </div>
 

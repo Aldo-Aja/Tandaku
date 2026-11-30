@@ -177,6 +177,111 @@
   background-color: var(--color-primary-strong);
 }
 
+/* Sidebar Footer Profile Dropup Menu (Figma) */
+.sidebar-footer {
+  position: relative;
+  border-top: none;
+  padding-top: 12px;
+}
+
+.sidebar-profile-menu {
+  position: relative;
+}
+
+.sidebar-profile-trigger {
+  width: 100%;
+  border: 1px solid var(--color-primary-border);
+  border-radius: 12px;
+  background-color: var(--color-bg-app);
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sidebar-profile-trigger:hover,
+.sidebar-profile-trigger[aria-expanded="true"] {
+  border-color: var(--color-primary);
+  background-color: var(--color-surface);
+  box-shadow: 0 2px 8px rgba(94, 74, 227, 0.10);
+}
+
+.sidebar-profile-trigger .user-info {
+  min-width: 0;
+}
+
+.sidebar-profile-chevron {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--color-text);
+  flex-shrink: 0;
+  transition: transform 0.18s ease;
+}
+
+.sidebar-profile-trigger[aria-expanded="true"] .sidebar-profile-chevron {
+  transform: rotate(180deg);
+}
+
+.sidebar-profile-popover {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 120;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+}
+
+.sidebar-profile-popover[hidden] {
+  display: none !important;
+}
+
+.sidebar-profile-action {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-primary-border);
+  border-radius: 10px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-profile-action:hover,
+.sidebar-profile-action:focus-visible,
+.sidebar-profile-action.active {
+  background-color: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.sidebar-profile-action.active {
+  font-weight: 700;
+}
+
+.sidebar-profile-action.is-logout:hover,
+.sidebar-profile-action.is-logout:focus-visible {
+  background-color: #FEF2F2;
+  border-color: var(--color-danger);
+  color: var(--color-danger-text);
+}
+
 /* Status Badges (>= 12px text, icon + text, WCAG AA) */
 .status-badge {
   font-size: 12px;

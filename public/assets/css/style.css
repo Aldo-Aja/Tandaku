@@ -268,16 +268,97 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
 .auth-preview-doc-signbox {
   margin-top: 6px;
   height: 92px;
+  padding: 10px 18px;
   border-radius: 14px;
   background-color: rgba(199, 210, 254, 0.45);
   border: 1.5px dashed var(--color-primary);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  color: var(--color-primary-text);
-  font-size: 13px;
-  font-weight: 600;
+  overflow: hidden;
+}
+
+.auth-signature-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.auth-signature-path,
+.auth-signature-flourish {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+
+.auth-signature-path {
+  stroke: var(--color-primary);
+  stroke-width: 3.2;
+  animation: tandakuSignatureDraw 4.2s cubic-bezier(0.37, 0, 0.22, 1) infinite;
+}
+
+.auth-signature-flourish {
+  stroke: var(--color-primary-light, #6C5AFB);
+  stroke-width: 2.2;
+  animation: tandakuSignatureFlourish 4.2s cubic-bezier(0.37, 0, 0.22, 1) infinite;
+}
+
+@keyframes tandakuSignatureDraw {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0.2;
+  }
+  8% {
+    opacity: 1;
+  }
+  52% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  80% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  94%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes tandakuSignatureFlourish {
+  0%,
+  46% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  52% {
+    opacity: 0.9;
+  }
+  68% {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+  }
+  80% {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+  }
+  94%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-signature-path,
+  .auth-signature-flourish {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
 }
 
 /* Floating Cards ("Terverifikasi" & "Aman Terenkripsi") */

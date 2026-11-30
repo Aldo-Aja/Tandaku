@@ -137,6 +137,15 @@ if ($allCompleted) {
             <div class="col-12 col-md-4 tracking-metric-col">
                 <span class="metric-label">DURASI DI TAHAP INI</span>
                 <div class="metric-value"><?= e($doc['duration']) ?></div>
+                <?php
+                $remainingEstLabel = (string) ($doc['estimated_remaining_label'] ?? '');
+                if (!$isFinished && $remainingEstLabel !== '' && $remainingEstLabel !== 'Selesai'):
+                ?>
+                    <div class="metric-estimate-note">
+                        <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                        <span>Estimasi sisa: <?= e($remainingEstLabel) ?></span>
+                    </div>
+                <?php endif; ?>
             </div>
             <div class="col-12 col-md-4 tracking-metric-col">
                 <span class="metric-label">STANDAR SLA PRODI</span>
@@ -195,9 +204,19 @@ if ($allCompleted) {
                                 <span class="marker-dot"></span>
                             <?php endif; ?>
                         </div>
+                        <?php
+                        $stepDurationLabel = (string) ($step['duration_label'] ?? '');
+                        $stepEstimateBasis = (string) ($step['estimate_basis'] ?? '');
+                        ?>
                         <div class="timeline-label-text">
                             <h3 class="step-title mb-1"><?= e($step['name']) ?></h3>
                             <p class="step-detail mb-0"><?= e($step['note']) ?> | <?= e($step['actor']) ?></p>
+                            <?php if ($stepDurationLabel !== ''): ?>
+                                <p class="step-duration-est is-<?= e($stepState) ?> mb-0"<?= $stepEstimateBasis !== '' ? ' title="' . e($stepEstimateBasis) . '"' : '' ?>>
+                                    <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                                    <span><?= e($stepDurationLabel) ?></span>
+                                </p>
+                            <?php endif; ?>
                         </div>
                     </div>
                 <?php endforeach; ?>

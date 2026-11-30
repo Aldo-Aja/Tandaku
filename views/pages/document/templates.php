@@ -177,12 +177,18 @@ if (!empty($searchCarryParams)) {
                             <div class="template-flow-block">
                                 <div class="template-flow-heading">Proses Pengiriman</div>
                                 <div class="template-flow-track">
-                                    <?php foreach ($flowSteps as $fIdx => $step):
+                                    <?php
+                                    $signersDetail = is_array($item['signers_detail'] ?? null) ? array_values($item['signers_detail']) : [];
+                                    foreach ($flowSteps as $fIdx => $step):
                                         $isFirst = ($fIdx === 0);
                                         $isLast = ($fIdx === ($flowCount - 1));
                                         $pillClass = $isLast
                                             ? 'is-stage-final'
                                             : ($isFirst ? 'is-stage-start' : 'is-stage-middle');
+                                        $stageDetail = $signersDetail[$fIdx] ?? null;
+                                        $stageTooltip = is_array($stageDetail)
+                                            ? ((string) ($stageDetail['name'] ?? $step)) . ' · Estimasi ' . ((string) ($stageDetail['estimate_label'] ?? '± 3,0 Hari'))
+                                            : '';
                                     ?>
                                         <?php if ($fIdx > 0): ?>
                                             <span class="template-flow-dashed-arrow" aria-hidden="true">
@@ -190,15 +196,19 @@ if (!empty($searchCarryParams)) {
                                                 <i class="fa-solid fa-chevron-right template-flow-chevron"></i>
                                             </span>
                                         <?php endif; ?>
-                                        <span class="template-stage-pill <?= $pillClass ?>"><?= e($step) ?></span>
+                                        <span class="template-stage-pill <?= $pillClass ?>"<?= $stageTooltip !== '' ? ' title="' . e($stageTooltip) . '"' : '' ?>><?= e($step) ?></span>
                                     <?php endforeach; ?>
                                 </div>
                             </div>
 
-                            <!-- Baris Pemeriksa (1 baris, tanpa garis pemisah, tanpa baris waktu) -->
+                            <!-- Baris Pemeriksa & Ringkasan Estimasi Durasi TTD -->
                             <div class="template-reviewer-line">
                                 <i class="fa-solid fa-users template-reviewer-icon" aria-hidden="true"></i>
                                 <span>Diperiksa: <?= e($item['reviewer']) ?></span>
+                            </div>
+                            <div class="template-estimate-line" title="<?= e($item['estimate_source_summary'] ?? 'Standar SLA prodi (3 Hari per tahap)') ?>">
+                                <i class="fa-regular fa-clock template-estimate-icon" aria-hidden="true"></i>
+                                <span>Estimasi Total TTD: <strong><?= e($item['estimate_total_label'] ?? '± 3,0 Hari') ?></strong></span>
                             </div>
                         </div>
                     </div>
@@ -344,6 +354,7 @@ if (!empty($searchCarryParams)) {
                                 </div>
                                 <div class="doc-preview-signer-name border-top pt-1"><?= e($signerInfo['name']) ?></div>
                                 <div class="doc-preview-signer-nip font-mono"><?= e($signerInfo['id_label'] ?? 'NIP') ?>. <?= e($signerInfo['nip']) ?></div>
+                                <div class="doc-preview-signer-est" title="<?= e($signerInfo['estimate_basis'] ?? 'Standar SLA prodi (3 Hari)') ?>">Estimasi <?= e($signerInfo['estimate_label'] ?? '± 3,0 Hari') ?></div>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -352,6 +363,10 @@ if (!empty($searchCarryParams)) {
 
             <!-- Footer Modal & Tombol Langsung Ajukan Dokumen -->
             <div class="modal-footer template-preview-modal-footer">
+                <div class="template-modal-estimate-summary" id="modalEstimateTotalBox" title="<?= e($defaultPreviewTemplate['estimate_source_summary'] ?? 'Standar SLA prodi (3 Hari per tahap)') ?>">
+                    <i class="fa-regular fa-clock me-1" aria-hidden="true"></i>
+                    <span>Estimasi Total TTD: <strong id="modalEstimateTotalValue"><?= e($defaultPreviewTemplate['estimate_total_label'] ?? '± 3,0 Hari') ?></strong></span>
+                </div>
                 <form action="/ajukan/instant" method="POST" id="instantSubmitForm" class="m-0">
                     <?= \App\Helpers\Csrf::field() ?>
                     <input type="hidden" name="template_slug" id="formTemplateSlug" value="<?= e($defaultPreviewTemplate['slug']) ?>">

@@ -909,3 +909,92 @@
     min-width: 0;
   }
 }
+
+/* --------------------------------------------------------------------------
+   6. Rata-Rata Durasi TTD per Dosen (Audit Dashboard)
+   -------------------------------------------------------------------------- */
+.audit-signer-card {
+  border: 1px solid var(--color-primary-border, #C7D2FE);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.audit-signer-card .card-title-main {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.audit-signer-card .panel-subtitle {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+
+.audit-signer-card .card-header {
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+.audit-signer-card .audit-signer-table thead th {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  background-color: var(--color-bg-app, #F8FAFC);
+  border-bottom: 1px solid var(--color-border);
+  padding: 12px 20px;
+}
+
+.audit-signer-card .audit-signer-table tbody td {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 13px;
+  color: var(--color-text-body);
+}
+
+.audit-signer-card .audit-signer-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.audit-signer-card .signer-name-text {
+  font-size: 13.5px;
+  color: var(--color-text-heading, #0F172A);
+}
+
+.audit-signer-card .signer-meta-text {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.audit-signer-card .signer-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background-color: #F1F5F9;
+  color: #334155;
+  border: 1px solid #E2E8F0;
+}
+
+.audit-signer-card .signer-duration-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background-color: #EEF2FF;
+  color: #4338CA;
+  border: 1px solid #C7D2FE;
+}
+
+.audit-signer-card .audit-signer-empty {
+  padding: 36px 24px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}

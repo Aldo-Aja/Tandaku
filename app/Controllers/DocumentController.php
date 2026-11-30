@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\Database;
 use App\Helpers\Auth;
 use App\Helpers\Csrf;
 use App\Helpers\Session;
 use App\Models\Document;
+use App\Services\SigningDurationEstimator;
+use PDO;
+use Throwable;
 
 class DocumentController extends Controller
 {
@@ -175,6 +179,7 @@ class DocumentController extends Controller
 
         $catalog = $this->templateCatalog($user);
         $filtered = $this->filterTemplates($catalog, $_GET);
+        $templatesWithEstimates = $this->enrichTemplatesWithEstimates($filtered['items']);
         $studentData = $this->studentProfileForUser($user);
 
         $this->render('document/templates', [
@@ -183,7 +188,7 @@ class DocumentController extends Controller
             'userName'          => $userName,
             'userRole'          => $userRole,
             'searchAction'      => '/ajukan',
-            'templates'         => $filtered['items'],
+            'templates'         => $templatesWithEstimates,
             'allTemplatesCount' => count($catalog),
             'statuses'          => $filtered['statuses'],
             'categories'        => $filtered['categories'],
@@ -329,7 +334,7 @@ class DocumentController extends Controller
         $maxUploadBytes = $this->maxUploadBytes();
         $maxUploadLabel = $this->maxUploadLabel($maxUploadBytes);
 
-        $signers = $this->signerCatalogForUser($user);
+        $signers = $this->attachEstimatesToSigners($this->signerCatalogForUser($user));
         $oldForm = Session::get('_old_minta_form');
         Session::remove('_old_minta_form');
 
@@ -716,12 +721,283 @@ class DocumentController extends Controller
                 continue;
             }
             $list[] = [
-                'id'   => $signer['id'],
-                'name' => $signer['name'],
-                'role' => $signer['role'],
+                'id'    => $signer['id'],
+                'name'  => $signer['name'],
+                'role'  => $signer['role'],
+                'stage' => $signer['stage'] ?? $signer['role'],
+                'email' => $signer['email'] ?? '',
             ];
         }
         return $list;
+    }
+
+    /**
+     * Petakan email & nama penandatangan direktori ke user_id PostgreSQL sebenarnya.
+     *
+     * @param array<int, string> $emails
+     * @param array<int, string> $names
+     * @return array{by_email: array<string, int>, by_name: array<string, int>}
+     */
+    private function lookupUserIdsByEmailOrName(array $emails, array $names): array
+    {
+        $byEmail = [];
+        $byName = [];
+
+        $cleanEmails = [];
+        foreach ($emails as $email) {
+            $norm = strtolower(trim($email));
+            if ($norm !== '' && !in_array($norm, $cleanEmails, true)) {
+                $cleanEmails[] = $norm;
+            }
+        }
+
+        $cleanNames = [];
+        foreach ($names as $name) {
+            $norm = mb_strtolower(trim($name), 'UTF-8');
+            if ($norm !== '' && !in_array($norm, $cleanNames, true)) {
+                $cleanNames[] = $norm;
+            }
+        }
+
+        if (empty($cleanEmails) && empty($cleanNames)) {
+            return ['by_email' => $byEmail, 'by_name' => $byName];
+        }
+
+        try {
+            $db = Database::getConnection();
+            if (!$db) {
+                return ['by_email' => $byEmail, 'by_name' => $byName];
+            }
+
+            $whereParts = [];
+            $params = [];
+            if (!empty($cleanEmails)) {
+                $phs = [];
+                foreach ($cleanEmails as $idx => $em) {
+                    $ph = ':em_' . $idx;
+                    $phs[] = $ph;
+                    $params[$ph] = $em;
+                }
+                $whereParts[] = 'LOWER(email) IN (' . implode(', ', $phs) . ')';
+            }
+            if (!empty($cleanNames)) {
+                $phs = [];
+                foreach ($cleanNames as $idx => $nm) {
+                    $ph = ':nm_' . $idx;
+                    $phs[] = $ph;
+                    $params[$ph] = $nm;
+                }
+                $whereParts[] = 'LOWER(TRIM(name)) IN (' . implode(', ', $phs) . ')';
+            }
+
+            $stmt = $db->prepare("
+                SELECT id, LOWER(email) AS email_key, LOWER(TRIM(name)) AS name_key
+                FROM users
+                WHERE " . implode(' OR ', $whereParts) . "
+                ORDER BY (role IN ('dosen', 'mahasiswa_berpangkat')) DESC, id ASC
+            ");
+            foreach ($params as $ph => $val) {
+                $stmt->bindValue($ph, $val, PDO::PARAM_STR);
+            }
+            $stmt->execute();
+
+            foreach ($stmt->fetchAll() as $row) {
+                $uid = (int) ($row['id'] ?? 0);
+                if ($uid <= 0) {
+                    continue;
+                }
+                $eKey = (string) ($row['email_key'] ?? '');
+                $nKey = (string) ($row['name_key'] ?? '');
+                if ($eKey !== '' && !isset($byEmail[$eKey])) {
+                    $byEmail[$eKey] = $uid;
+                }
+                if ($nKey !== '' && !isset($byName[$nKey])) {
+                    $byName[$nKey] = $uid;
+                }
+            }
+        } catch (Throwable) {
+            // Fallback tetap aman ke stage/SLA default bila database tidak tersedia
+        }
+
+        return ['by_email' => $byEmail, 'by_name' => $byName];
+    }
+
+    /**
+     * Lampirkan estimasi durasi TTD per dosen ke daftar pemilih penandatangan.
+     *
+     * @param array<int, array<string, mixed>> $signers
+     * @return array<int, array<string, mixed>>
+     */
+    private function attachEstimatesToSigners(array $signers): array
+    {
+        if (empty($signers)) {
+            return [];
+        }
+
+        $emails = array_map(static fn(array $s): string => (string) ($s['email'] ?? ''), $signers);
+        $names = array_map(static fn(array $s): string => (string) ($s['name'] ?? ''), $signers);
+        $lookup = $this->lookupUserIdsByEmailOrName($emails, $names);
+
+        $signerIds = [];
+        $stageByUser = [];
+        $resolvedUidByKey = [];
+
+        foreach ($signers as $idx => $s) {
+            $emailKey = strtolower(trim((string) ($s['email'] ?? '')));
+            $nameKey = mb_strtolower(trim((string) ($s['name'] ?? '')), 'UTF-8');
+            $uid = $lookup['by_email'][$emailKey] ?? ($lookup['by_name'][$nameKey] ?? 0);
+            $resolvedUidByKey[$idx] = $uid;
+            if ($uid > 0) {
+                $signerIds[] = $uid;
+                $stageByUser[$uid] = (string) ($s['stage'] ?? $s['role'] ?? '');
+            }
+        }
+
+        $estimateMap = !empty($signerIds)
+            ? SigningDurationEstimator::estimateMapForUsers($signerIds, $stageByUser)
+            : [];
+
+        $enriched = [];
+        foreach ($signers as $idx => $s) {
+            $uid = $resolvedUidByKey[$idx] ?? 0;
+            $stageName = (string) ($s['stage'] ?? $s['role'] ?? '');
+            $est = ($uid > 0 && isset($estimateMap[$uid]))
+                ? $estimateMap[$uid]
+                : SigningDurationEstimator::estimateForUser(0, $stageName);
+
+            unset($s['email']);
+            $s['user_id'] = $uid;
+            $s['estimate_hours'] = (float) ($est['avg_hours'] ?? SigningDurationEstimator::DEFAULT_SLA_HOURS);
+            $s['estimate_label'] = (string) ($est['label'] ?? '± 3,0 Hari');
+            $s['estimate_short'] = (string) ($est['short_label'] ?? '~3,0h');
+            $s['sample_count'] = (int) ($est['sample_count'] ?? 0);
+            $s['estimate_basis'] = (string) ($est['basis_text'] ?? 'Standar SLA prodi (3 Hari)');
+            $s['estimate_source'] = (string) ($est['source'] ?? 'default_sla');
+            $enriched[] = $s;
+        }
+
+        return $enriched;
+    }
+
+    /**
+     * Lampirkan estimasi durasi per penandatangan dan total waktu TTD ke daftar template dokumen.
+     *
+     * @param array<int, array<string, mixed>> $templates
+     * @return array<int, array<string, mixed>>
+     */
+    private function enrichTemplatesWithEstimates(array $templates): array
+    {
+        if (empty($templates)) {
+            return [];
+        }
+
+        $dirById = [];
+        foreach (Document::signersDirectory() as $entry) {
+            $dirById[(string) $entry['id']] = $entry;
+        }
+
+        $emails = [];
+        $names = [];
+        foreach ($templates as $tpl) {
+            foreach ((array) ($tpl['signer_ids'] ?? []) as $sid) {
+                $dirEntry = $dirById[(string) $sid] ?? null;
+                if ($dirEntry !== null && !empty($dirEntry['email'])) {
+                    $emails[] = (string) $dirEntry['email'];
+                }
+            }
+            foreach ((array) ($tpl['signers_detail'] ?? []) as $sd) {
+                if (!empty($sd['name'])) {
+                    $names[] = (string) $sd['name'];
+                }
+            }
+        }
+
+        $lookup = $this->lookupUserIdsByEmailOrName($emails, $names);
+
+        $allUserIds = [];
+        $stageByUser = [];
+        foreach ($templates as $tpl) {
+            $signerIds = array_values((array) ($tpl['signer_ids'] ?? []));
+            foreach ((array) ($tpl['signers_detail'] ?? []) as $sIdx => $sd) {
+                $sid = (string) ($signerIds[$sIdx] ?? '');
+                $dirEmail = strtolower(trim((string) ($dirById[$sid]['email'] ?? '')));
+                $nameKey = mb_strtolower(trim((string) ($sd['name'] ?? '')), 'UTF-8');
+                $uid = ($dirEmail !== '' ? ($lookup['by_email'][$dirEmail] ?? 0) : 0);
+                if ($uid <= 0 && $nameKey !== '') {
+                    $uid = $lookup['by_name'][$nameKey] ?? 0;
+                }
+                if ($uid > 0) {
+                    $allUserIds[] = $uid;
+                    $stageByUser[$uid] = (string) ($sd['stage'] ?? $sd['role'] ?? '');
+                }
+            }
+        }
+
+        $estimateMap = !empty($allUserIds)
+            ? SigningDurationEstimator::estimateMapForUsers($allUserIds, $stageByUser)
+            : [];
+
+        $enriched = [];
+        foreach ($templates as $tpl) {
+            $signerIds = array_values((array) ($tpl['signer_ids'] ?? []));
+            $updatedSigners = [];
+            $tplUserIds = [];
+            $fallbackHours = 0.0;
+            $hasUnmatchedUser = false;
+
+            foreach ((array) ($tpl['signers_detail'] ?? []) as $sIdx => $sd) {
+                $sid = (string) ($signerIds[$sIdx] ?? '');
+                $dirEmail = strtolower(trim((string) ($dirById[$sid]['email'] ?? '')));
+                $nameKey = mb_strtolower(trim((string) ($sd['name'] ?? '')), 'UTF-8');
+                $uid = ($dirEmail !== '' ? ($lookup['by_email'][$dirEmail] ?? 0) : 0);
+                if ($uid <= 0 && $nameKey !== '') {
+                    $uid = $lookup['by_name'][$nameKey] ?? 0;
+                }
+
+                $stageName = (string) ($sd['stage'] ?? $sd['role'] ?? '');
+                $est = ($uid > 0 && isset($estimateMap[$uid]))
+                    ? $estimateMap[$uid]
+                    : SigningDurationEstimator::estimateForUser(0, $stageName);
+
+                if ($uid > 0) {
+                    $tplUserIds[] = $uid;
+                } else {
+                    $hasUnmatchedUser = true;
+                    $fallbackHours += (float) ($est['avg_hours'] ?? SigningDurationEstimator::DEFAULT_SLA_HOURS);
+                }
+
+                $sd['estimate_hours'] = (float) ($est['avg_hours'] ?? SigningDurationEstimator::DEFAULT_SLA_HOURS);
+                $sd['estimate_label'] = (string) ($est['label'] ?? '± 3,0 Hari');
+                $sd['estimate_short'] = (string) ($est['short_label'] ?? '~3,0h');
+                $sd['sample_count'] = (int) ($est['sample_count'] ?? 0);
+                $sd['estimate_basis'] = (string) ($est['basis_text'] ?? 'Standar SLA prodi (3 Hari)');
+                $updatedSigners[] = $sd;
+            }
+
+            $totalEst = SigningDurationEstimator::estimateTotalForSigners($tplUserIds, 'sequential');
+            if ($hasUnmatchedUser && empty($tplUserIds)) {
+                $totalEst['source_summary'] = 'Berdasarkan standar SLA prodi (3 Hari per tahap)';
+            }
+
+            $sumSignerHours = round(array_sum(array_map(
+                static fn(array $sd): float => (float) ($sd['estimate_hours'] ?? 0.0),
+                $updatedSigners
+            )), 2);
+
+            if (!empty($updatedSigners) && ($hasUnmatchedUser || abs($sumSignerHours - (float) ($totalEst['total_hours'] ?? 0.0)) > 0.01)) {
+                $totalEst['total_hours'] = $sumSignerHours;
+                $totalEst['total_days'] = round($sumSignerHours / 24.0, 2);
+                $totalEst['label'] = SigningDurationEstimator::formatDuration($sumSignerHours, true);
+            }
+
+            $tpl['signers_detail'] = $updatedSigners;
+            $tpl['estimate_total_hours'] = (float) ($totalEst['total_hours'] ?? 0.0);
+            $tpl['estimate_total_label'] = (string) ($totalEst['label'] ?? '± 3,0 Hari');
+            $tpl['estimate_source_summary'] = (string) ($totalEst['source_summary'] ?? 'Standar SLA prodi (3 Hari per tahap)');
+            $enriched[] = $tpl;
+        }
+
+        return $enriched;
     }
 
     // Pratinjau berkas PDF inline setelah otorisasi pemilik / penandatangan terverifikasi (GET /dokumen/pratinjau?id=...)

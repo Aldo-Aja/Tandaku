@@ -44,6 +44,53 @@ $stepLabels = [
     'Urutan Ketiga',
     'Urutan Keempat',
 ];
+
+$formatSignerBadge = static function (array $signer): string {
+    $estLabel = (string) ($signer['estimate_label'] ?? '± 3,0 Hari');
+    $samples = (int) ($signer['sample_count'] ?? 0);
+    $source = (string) ($signer['estimate_source'] ?? 'default_sla');
+    if ($samples >= 1 && $source === 'user_history') {
+        return "Estimasi {$estLabel} · Histori {$samples} berkas";
+    }
+    if ($samples >= 1 && $source === 'stage_history') {
+        return "Estimasi {$estLabel} · Histori tahap ({$samples} berkas)";
+    }
+    return "Estimasi {$estLabel} · SLA Prodi";
+};
+
+$renderSignerOptions = static function (string $selectedId = '') use ($signersList, $formatSignerBadge): void {
+    foreach ($signersList as $signer) {
+        $sid = (string) ($signer['id'] ?? '');
+        $roleLabel = (string) ($signer['stage'] ?? $signer['role'] ?? 'Dosen');
+        $estLabel = (string) ($signer['estimate_label'] ?? '± 3,0 Hari');
+        $estHours = (string) ($signer['estimate_hours'] ?? '72');
+        $estShort = (string) ($signer['estimate_short'] ?? '~3,0h');
+        $sampleCount = (int) ($signer['sample_count'] ?? 0);
+        $estBasis = (string) ($signer['estimate_basis'] ?? 'Standar SLA prodi (3 Hari)');
+        $estSource = (string) ($signer['estimate_source'] ?? 'default_sla');
+        $badgeText = $formatSignerBadge($signer);
+        ?>
+        <option
+            value="<?= e($sid) ?>"
+            data-estimate-hours="<?= e($estHours) ?>"
+            data-estimate-label="<?= e($estLabel) ?>"
+            data-estimate-short="<?= e($estShort) ?>"
+            data-sample-count="<?= $sampleCount ?>"
+            data-estimate-basis="<?= e($estBasis) ?>"
+            data-estimate-source="<?= e($estSource) ?>"
+            data-badge-text="<?= e($badgeText) ?>"
+            <?= $selectedId !== '' && $selectedId === $sid ? 'selected' : '' ?>
+        >
+            <?= e((string) ($signer['name'] ?? '')) ?> (<?= e($roleLabel) ?> · Estimasi <?= e($estLabel) ?>)
+        </option>
+        <?php
+    }
+};
+
+$signerLookupById = [];
+foreach ($signersList as $signerEntry) {
+    $signerLookupById[(string) ($signerEntry['id'] ?? '')] = $signerEntry;
+}
 ?>
 <div class="submission-page">
     <!-- Header Halaman (Figma 61:2791) -->
@@ -246,11 +293,7 @@ $stepLabels = [
                                     required
                                 >
                                     <option value="" disabled <?= $selectedIdStr === '' ? 'selected' : '' ?>>Pilih dosen untuk ditanda tangani</option>
-                                    <?php foreach ($signersList as $signer): ?>
-                                        <option value="<?= e($signer['id']) ?>" <?= $selectedIdStr === (string) $signer['id'] ? 'selected' : '' ?>>
-                                            <?= e($signer['name']) ?> (<?= e($signer['role']) ?>)
-                                        </option>
-                                    <?php endforeach; ?>
+                                    <?php $renderSignerOptions($selectedIdStr); ?>
                                 </select>
                                 <img
                                     src="/assets/images/icon_chevron_down.svg"
@@ -260,6 +303,15 @@ $stepLabels = [
                                     class="signer-select-chevron"
                                     aria-hidden="true"
                                 >
+                            </div>
+                            <?php
+                            $selectedBadgeText = ($selectedIdStr !== '' && isset($signerLookupById[$selectedIdStr]))
+                                ? $formatSignerBadge($signerLookupById[$selectedIdStr])
+                                : '';
+                            ?>
+                            <div class="signer-estimate-badge <?= $selectedBadgeText === '' ? 'd-none' : '' ?>" aria-live="polite">
+                                <i class="fa-regular fa-clock signer-estimate-icon" aria-hidden="true"></i>
+                                <span class="signer-estimate-badge-text"><?= e($selectedBadgeText) ?></span>
                             </div>
                         </div>
                     <?php endforeach; ?>
@@ -292,6 +344,25 @@ $stepLabels = [
                 >
                     <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
                     Batas maksimal <?= (int) $maxSignersCount ?> penandatangan telah tercapai.
+                </div>
+
+                <!-- Ringkasan Estimasi Total Waktu TTD Live -->
+                <div class="signer-total-estimate-box" id="signerTotalEstimateBox" aria-live="polite">
+                    <div class="signer-total-estimate-top">
+                        <span class="signer-total-estimate-title">
+                            <i class="fa-regular fa-clock me-1" aria-hidden="true"></i>
+                            Estimasi Total Waktu TTD
+                        </span>
+                        <span class="signer-total-mode-pill" id="signerTotalEstimateModePill">
+                            <?= e($flowModeOptions[$selectedFlowMode] ?? 'Berjenjang (Sekuensial)') ?>
+                        </span>
+                    </div>
+                    <div class="signer-total-estimate-value font-mono" id="signerTotalEstimateValue">
+                        Belum ada penandatangan dipilih
+                    </div>
+                    <div class="signer-total-estimate-note" id="signerTotalEstimateNote">
+                        Pilih dosen penandatangan untuk melihat perkiraan waktu selesai.
+                    </div>
                 </div>
 
                 <!-- Garis Pemisah -->
@@ -333,11 +404,7 @@ $stepLabels = [
             <label class="visually-hidden"></label>
             <select name="signers[]" class="form-select signer-dropdown-select is-placeholder" aria-describedby="signerError" required>
                 <option value="" disabled selected>Pilih dosen untuk ditanda tangani</option>
-                <?php foreach ($signersList as $signer): ?>
-                    <option value="<?= e($signer['id']) ?>">
-                        <?= e($signer['name']) ?> (<?= e($signer['role']) ?>)
-                    </option>
-                <?php endforeach; ?>
+                <?php $renderSignerOptions(''); ?>
             </select>
             <img
                 src="/assets/images/icon_chevron_down.svg"
@@ -347,6 +414,10 @@ $stepLabels = [
                 class="signer-select-chevron"
                 aria-hidden="true"
             >
+        </div>
+        <div class="signer-estimate-badge d-none" aria-live="polite">
+            <i class="fa-regular fa-clock signer-estimate-icon" aria-hidden="true"></i>
+            <span class="signer-estimate-badge-text"></span>
         </div>
     </div>
 </template>

@@ -111,4 +111,35 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+  // Dropup menu akun di footer sidebar
+  const profileMenu = document.getElementById('sidebarProfileMenu');
+  const profileTrigger = document.getElementById('sidebarProfileTrigger');
+  const profilePopover = document.getElementById('sidebarProfilePopover');
+
+  if (profileMenu && profileTrigger && profilePopover) {
+    const setProfileMenuOpen = (open) => {
+      profilePopover.hidden = !open;
+      profileTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+
+    profileTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isCurrentlyOpen = profileTrigger.getAttribute('aria-expanded') === 'true';
+      setProfileMenuOpen(!isCurrentlyOpen);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!profileMenu.contains(e.target) && !profilePopover.hidden) {
+        setProfileMenuOpen(false);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !profilePopover.hidden) {
+        setProfileMenuOpen(false);
+        profileTrigger.focus();
+      }
+    });
+  }
 });

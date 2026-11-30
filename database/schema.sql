@@ -121,12 +121,16 @@ CREATE TABLE IF NOT EXISTS signing_steps (
     assigned_user_id INT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'completed', 'revision')),
     note VARCHAR(255) NOT NULL DEFAULT '',
+    activated_at TIMESTAMPTZ NULL,
     acted_at TIMESTAMPTZ NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_doc_step_order UNIQUE (document_id, step_order)
 );
 
+ALTER TABLE signing_steps ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ NULL;
+
 CREATE INDEX IF NOT EXISTS idx_signing_steps_assigned ON signing_steps(assigned_user_id, status);
+CREATE INDEX IF NOT EXISTS idx_signing_steps_signer_completed ON signing_steps(assigned_user_id, status) WHERE acted_at IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS signatures (
     id SERIAL PRIMARY KEY,
