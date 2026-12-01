@@ -156,6 +156,7 @@ $anchorJson = (string) json_encode($resolvedAnchor, JSON_UNESCAPED_SLASHES | JSO
         <div
             class="signing-pdf-sheet-frame"
             id="pdfSheetFrame"
+            data-doc-id="<?= e($docId ?? '') ?>"
             data-pdf-url="<?= e($previewUrl) ?>"
             data-sig-src="<?= e($sigSrc) ?>"
             data-sig-aspect="<?= e((string) $sigAspectRatio) ?>"

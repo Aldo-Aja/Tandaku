@@ -650,6 +650,7 @@
         let hasManualInteraction = false;
         let isScanningAnchors = false;
         let fallbackReason = 'no_match';
+        let preferredFallbackPage = totalPages;
         let snapHighlightTimer = null;
 
         const initialSigAspect = (function () {
@@ -1123,8 +1124,12 @@
                 ((/^\(\s*[._\-…\s]{3,}\s*\)$/.test(segObj.text) && segObj.widthFrac <= 0.58) ||
                     (/^\(\s*\)$/.test(segObj.text) && segObj.widthFrac >= 0.08 && segObj.widthFrac <= 0.58));
 
+            let bodyCharCount = 0;
             for (let i = 0; i < segments.length; i++) {
                 const seg = segments[i];
+                if (seg.topFrac >= 0.22 && seg.bottomFrac <= 0.94) {
+                    bodyCharCount += seg.text.replace(/\s+/g, '').length;
+                }
                 let nearestAbove = null;
                 let nearestBelow = null;
                 let hasNipBelow = false;
@@ -1174,11 +1179,11 @@
                 seg.hasNipOrPlaceholderInBlockBelow = hasNipOrPlaceholderInBlockBelow;
             }
 
-            return { vpWidth: vp.width, vpHeight: vp.height, pageCharCount, segments };
+            return { vpWidth: vp.width, vpHeight: vp.height, pageCharCount, bodyCharCount, segments };
         }
 
         async function scanPdfForSignatureAnchors() {
-            if (!pdfDoc) return { candidates: [], totalChars: 0 };
+            if (!pdfDoc) return { candidates: [], totalChars: 0, preferredFallbackPage: totalPages };
 
             const identity = extractSignerIdentity(anchorContext.signer_name || '', anchorContext.signer_nip || '');
             const stagePatterns = buildStageSearchPatterns(anchorContext.stage || '', anchorContext.position || '');
@@ -1202,7 +1207,10 @@
             const tier1 = [];
             const tier2 = [];
             const tier3 = [];
+            const tier4 = [];
             let totalChars = 0;
+            let highestBodyContentPage = 0;
+            let highestAnyContentPage = 0;
 
             for (let idx = 0; idx < pageOrder.length; idx++) {
                 const pNo = pageOrder[idx];
@@ -1217,6 +1225,12 @@
                 }
 
                 totalChars += pageData.pageCharCount;
+                if (pageData.bodyCharCount >= 20 && pNo > highestBodyContentPage) {
+                    highestBodyContentPage = pNo;
+                }
+                if (pageData.pageCharCount >= 10 && pNo > highestAnyContentPage) {
+                    highestAnyContentPage = pNo;
+                }
                 const segs = pageData.segments;
 
                 for (let s = 0; s < segs.length; s++) {
@@ -1386,6 +1400,39 @@
                             vpWidth: pageData.vpWidth,
                             vpHeight: pageData.vpHeight,
                         });
+                        continue;
+                    }
+
+                    // Tier 4: Blok tanda tangan generik (mis. PIHAK PERTAMA/KEDUA, MENGETAHUI, KETUA, dsb.) dengan ruang kosong di bawahnya
+                    if (
+                        seg.text.length <= 56 &&
+                        seg.widthFrac <= 0.55 &&
+                        seg.topFrac >= 0.30 &&
+                        seg.emptyGapBelowPt >= 24 &&
+                        !seg.hasLeftLabelColon &&
+                        /\b(pihak\s+(?:pertama|kedua|ketiga|i{1,3})|mengetahui|menyetujui|mengesahkan|hormat\s+kami|penanggung\s*jawab|yang\s+membuat|ketua(?:\s+himpunan|\s+jurusan|\s+panitia)?|koordinator|pembimbing|dekan|direktur|sekretaris|bendahara)\b/i.test(seg.text)
+                    ) {
+                        const afterLabel = seg.nearestBelow;
+                        const lowerBound = afterLabel && afterLabel.top - seg.bottom >= 24 && afterLabel.top - seg.bottom <= 180 ? afterLabel.topFrac : null;
+                        let score = 58 + pageRecencyBonus;
+                        if (seg.emptyGapBelowPt >= 36) score += 20;
+                        if (seg.colCount >= 2) score += 12;
+                        if (lowerBound !== null) score += 14;
+                        tier4.push({
+                            page: pNo,
+                            priority: 4,
+                            score,
+                            kind: 'stage',
+                            label: seg.text,
+                            centerXFrac: seg.centerXFrac,
+                            mode: 'below',
+                            refTopFrac: seg.topFrac,
+                            refBottomFrac: seg.bottomFrac,
+                            upperLimitFrac: null,
+                            lowerLimitFrac: lowerBound,
+                            vpWidth: pageData.vpWidth,
+                            vpHeight: pageData.vpHeight,
+                        });
                     }
                 }
             }
@@ -1420,7 +1467,11 @@
             let resolved = finalizeTierCandidates(tier1);
             if (resolved.length === 0) resolved = finalizeTierCandidates(tier2);
             if (resolved.length === 0) resolved = finalizeTierCandidates(tier3);
-            return { candidates: resolved, totalChars };
+            if (resolved.length === 0) resolved = finalizeTierCandidates(tier4);
+            const smartFallbackPage = highestBodyContentPage > 0
+                ? highestBodyContentPage
+                : (highestAnyContentPage > 0 ? highestAnyContentPage : totalPages);
+            return { candidates: resolved, totalChars, preferredFallbackPage: smartFallbackPage };
         }
 
         function applyCandidateByIndex(idx, animateSnap) {
@@ -1463,7 +1514,8 @@
 
         function applyFallbackPlacement() {
             activeCandidateIndex = -1;
-            const fb = computeSafeFallbackPlacement(totalPages);
+            const targetFallbackPage = Math.max(1, Math.min(totalPages, preferredFallbackPage || totalPages));
+            const fb = computeSafeFallbackPlacement(targetFallbackPage);
             sigPlacement.page = fb.page;
             sigPlacement.x = fb.x;
             sigPlacement.y = fb.y;
@@ -1640,6 +1692,7 @@
                 const scanResult = await scanPdfForSignatureAnchors();
                 isScanningAnchors = false;
                 anchorCandidates = scanResult.candidates;
+                preferredFallbackPage = scanResult.preferredFallbackPage || totalPages;
                 fallbackReason = scanResult.totalChars < 10 ? 'scanned_pdf' : 'no_match';
 
                 if (!hasManualInteraction) {
@@ -1647,7 +1700,7 @@
                         currentPage = anchorCandidates[0].page;
                         applyCandidateByIndex(0, true);
                     } else {
-                        currentPage = totalPages;
+                        currentPage = preferredFallbackPage;
                         applyFallbackPlacement();
                     }
                 } else {
@@ -1666,6 +1719,25 @@
         })();
 
         if (draggableSigImg) {
+            const detailVisualMode = document.getElementById('detailVisualMode');
+            const viewerDocId = pdfSheetFrame ? (pdfSheetFrame.getAttribute('data-doc-id') || '') : '';
+            const initialSigSrc = draggableSigImg.getAttribute('src') || '';
+
+            const syncVisualModePreview = () => {
+                if (!detailVisualMode || !viewerDocId) return;
+                const mode = detailVisualMode.value || 'qr_and_signature';
+                if (mode === 'signature_only') {
+                    if (initialSigSrc) draggableSigImg.src = initialSigSrc;
+                } else {
+                    draggableSigImg.src = `/pengesahan/qr-preview?id=${encodeURIComponent(viewerDocId)}&mode=${encodeURIComponent(mode)}`;
+                }
+            };
+
+            if (detailVisualMode && viewerDocId) {
+                detailVisualMode.addEventListener('change', syncVisualModePreview);
+                syncVisualModePreview();
+            }
+
             draggableSigImg.addEventListener('load', () => {
                 if (!hasManualInteraction) {
                     if (activeCandidateIndex >= 0 && activeCandidateIndex < anchorCandidates.length) {

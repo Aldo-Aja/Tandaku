@@ -246,7 +246,7 @@ class DocumentController extends Controller
 
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
-        if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true)) {
+        if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true) || !Auth::can('ajukan_dokumen')) {
             Session::setFlash('danger', 'Akses ditolak: role Anda tidak memiliki izin mengajukan dokumen.');
             $this->redirect('/dokumen');
             return;
@@ -394,7 +394,7 @@ class DocumentController extends Controller
 
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
-        if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true)) {
+        if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true) || !Auth::can('ajukan_dokumen')) {
             Session::setFlash('danger', 'Akses ditolak: role Anda tidak memiliki izin mengajukan dokumen.');
             $this->redirect('/dokumen');
             return;
@@ -628,6 +628,22 @@ class DocumentController extends Controller
             return;
         }
 
+        // Opsi kompresi otomatis PDF sebelum masuk ke antrean pengesahan
+        if ($this->scalarInput($_POST, 'auto_compress') === '1') {
+            try {
+                $rawUploaded = file_get_contents($destPath);
+                if (is_string($rawUploaded)) {
+                    $compRes = \App\Services\PdfToolkit::compress($rawUploaded, 'medium');
+                    if (!$compRes['already_optimal'] && $compRes['compressed_bytes'] > 0) {
+                        file_put_contents($destPath, $compRes['bytes'], LOCK_EX);
+                        $fileSize = $compRes['compressed_bytes'];
+                    }
+                }
+            } catch (Throwable) {
+                // Abaikan bila struktur PDF tidak bisa dikompres; tetap gunakan berkas asli
+            }
+        }
+
         $sizeLabel = $fileSize >= 1048576
             ? number_format($fileSize / 1048576, 1) . ' MB'
             : max(1, (int) round($fileSize / 1024)) . ' KB';
@@ -638,6 +654,7 @@ class DocumentController extends Controller
         $doc = Document::recordSubmission($user, [
             'title'       => $title,
             'category'    => $category,
+            'flow_mode'   => $flowMode,
             'signers'     => $signers,
             'size'        => $sizeLabel,
             'file_name'   => $uploadedName,
@@ -1092,6 +1109,155 @@ class DocumentController extends Controller
     }
 
     /**
+     * Unduh dokumen dengan pengaturan ukuran (kompresi) dan/atau penggabungan (merge) PDF tambahan.
+     * Endpoint: POST /dokumen/unduh-kustom
+     */
+    public function downloadCustom(): void
+    {
+        Auth::requireAuth();
+
+        $user = Auth::user();
+        $userRole = $user['role'] ?? 'mahasiswa';
+        if (Document::isAdminRole($userRole)) {
+            Session::setFlash('danger', 'Akses ditolak: Admin hanya dapat melihat metadata dokumen, bukan mengunduh isi berkas.');
+            $this->redirect('/dokumen');
+            return;
+        }
+
+        $csrfToken = $this->scalarInput($_POST, '_csrf_token');
+        if (!Csrf::validate($csrfToken)) {
+            Session::setFlash('danger', 'Sesi formulir kedaluwarsa. Silakan ulangi kembali.');
+            $this->redirect('/dokumen');
+            return;
+        }
+
+        $docId = $this->scalarInput($_POST, 'doc_id');
+        $doc = Document::findForUser($docId, $user);
+        if ($doc === null) {
+            Session::setFlash('danger', 'Dokumen tidak ditemukan atau Anda tidak memiliki hak akses untuk mengunduh berkas ini.');
+            $this->redirect('/dokumen');
+            return;
+        }
+
+        $resolved = $this->resolveDocumentPdf($doc);
+        if (!$resolved['ok']) {
+            Session::setFlash('danger', $resolved['error']);
+            $this->redirect('/dokumen');
+            return;
+        }
+
+        $pdfBytes = $resolved['bytes'];
+        $safeFilename = $resolved['filename'];
+
+        // 1. Jika opsi Merge Dokumen diaktifkan, gabungkan berkas tambahan yang valid
+        $mergeEnabled = $this->scalarInput($_POST, 'merge_enabled') === '1';
+        if ($mergeEnabled && isset($_FILES['merge_files']) && is_array($_FILES['merge_files']['name'] ?? null)) {
+            $mergeInputs = [$pdfBytes];
+            $files = $_FILES['merge_files'];
+            $count = count($files['name']);
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+
+            for ($i = 0; $i < $count; $i++) {
+                $err = (int) ($files['error'][$i] ?? UPLOAD_ERR_NO_FILE);
+                if ($err === UPLOAD_ERR_NO_FILE) {
+                    continue;
+                }
+                if ($err !== UPLOAD_ERR_OK) {
+                    Session::setFlash('danger', 'Gagal mengunggah salah satu berkas PDF tambahan untuk digabungkan.');
+                    $this->redirect('/dokumen');
+                    return;
+                }
+                $tmpPath = (string) ($files['tmp_name'][$i] ?? '');
+                $origName = (string) ($files['name'][$i] ?? '');
+                $size = (int) ($files['size'][$i] ?? 0);
+                $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+                $mime = $tmpPath !== '' && is_file($tmpPath) ? (string) $finfo->file($tmpPath) : '';
+                $extraBytes = ($tmpPath !== '' && is_readable($tmpPath)) ? file_get_contents($tmpPath) : false;
+
+                if (
+                    $ext !== 'pdf'
+                    || $mime !== 'application/pdf'
+                    || $size <= 0
+                    || $size > 10485760
+                    || !is_string($extraBytes)
+                    || !str_starts_with(ltrim(substr($extraBytes, 0, 1024)), '%PDF-')
+                ) {
+                    Session::setFlash('danger', 'Setiap berkas tambahan untuk Merge Dokumen wajib berupa PDF valid (maks. 10 MB).');
+                    $this->redirect('/dokumen');
+                    return;
+                }
+                $mergeInputs[] = $extraBytes;
+            }
+
+            if (count($mergeInputs) >= 2) {
+                try {
+                    $merged = \App\Services\PdfToolkit::merge($mergeInputs);
+                    $pdfBytes = $merged['bytes'];
+                    $base = pathinfo($safeFilename, PATHINFO_FILENAME) ?: 'dokumen';
+                    $safeFilename = $base . '_merged.pdf';
+                } catch (Throwable $e) {
+                    Session::setFlash('danger', 'Gagal menggabungkan PDF: ' . $e->getMessage());
+                    $this->redirect('/dokumen');
+                    return;
+                }
+            }
+        }
+
+        // Kompres ukuran PDF sesuai target MB/KB dari slider
+        $sizeUnit = strtolower($this->scalarInput($_POST, 'size_unit')) === 'kb' ? 'kb' : 'mb';
+        $rawTarget = $this->scalarInput($_POST, 'target_size');
+        if ($rawTarget === '') {
+            $rawTarget = $this->scalarInput($_POST, 'target_mb');
+        }
+        if ($sizeUnit === 'kb') {
+            $targetKb = max(50.0, min(10240.0, (float) ($rawTarget ?: '500')));
+            $targetBytes = (int) round($targetKb * 1024);
+        } else {
+            $targetMb = max(0.5, min(10.0, (float) ($rawTarget ?: '1')));
+            $targetBytes = (int) round($targetMb * 1048576);
+        }
+        $level = $targetBytes <= 1048576 ? 'high' : ($targetBytes <= 3145728 ? 'medium' : 'low');
+
+        $didCompress = false;
+        if (strlen($pdfBytes) > $targetBytes || $targetBytes <= 1048576) {
+            try {
+                $comp = \App\Services\PdfToolkit::compress($pdfBytes, $level);
+                if (!$comp['already_optimal'] && $comp['compressed_bytes'] > 0) {
+                    $pdfBytes = $comp['bytes'];
+                    $didCompress = true;
+                }
+            } catch (Throwable) {
+                // Tetap kirim PDF terakhir bila struktur tidak mendukung kompresi ulang
+            }
+        }
+
+        // Jika PDF berubah akibat kompresi/merge resmi Tandaku, daftarkan hash variannya agar tetap lolos Verifikasi Publik
+        if (($didCompress || $mergeEnabled) && $pdfBytes !== $resolved['bytes'] && strtoupper((string) ($doc['status'] ?? '')) === 'SELESAI') {
+            try {
+                $variantHash = \App\Services\HashMachine::compute($pdfBytes)['document_hash'] ?? '';
+                if ($variantHash !== '') {
+                    Document::recordExportVariantByDocCode(
+                        (string) ($doc['id'] ?? ''),
+                        $variantHash,
+                        $mergeEnabled ? 'merged' : 'compressed',
+                        isset($user['id']) ? (int) $user['id'] : null
+                    );
+                }
+            } catch (Throwable) {
+                // Abaikan jika gagal menghitung/mencatat varian
+            }
+        }
+
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="' . str_replace('"', '', $safeFilename) . '"');
+        header('Content-Length: ' . strlen($pdfBytes));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store, max-age=0');
+        echo $pdfBytes;
+        exit;
+    }
+
+    /**
      * Resolusi byte PDF dokumen secara aman di memori (dekripsi AES-256-GCM .enc jika final, atau berkas unggahan, atau receipt fallback).
      *
      * @return array{ok: bool, bytes: string, filename: string, error: string}
@@ -1202,24 +1368,25 @@ class DocumentController extends Controller
                 $db = \App\Core\Database::getConnection();
                 if ($db) {
                     $stmt = $db->prepare("
-                        SELECT assigned_user_id
+                        SELECT DISTINCT assigned_user_id
                         FROM signing_steps
                         WHERE document_id = :doc_id AND status = 'active'
-                        ORDER BY step_order ASC
-                        LIMIT 1
                     ");
                     $stmt->execute([':doc_id' => $docDbId]);
-                    $firstSignerUid = (int) $stmt->fetchColumn();
-                    if ($firstSignerUid > 0 && $firstSignerUid !== $ownerUid) {
-                        \App\Models\Notification::create(
-                            $firstSignerUid,
-                            'Permintaan Tanda Tangan Baru',
-                            "{$ownerName} mengajukan dokumen '{$docTitle}' ({$docCode}) untuk ditandatangani.",
-                            'signing',
-                            $docDbId,
-                            null,
-                            '/pengesahan?id=' . rawurlencode($docCode)
-                        );
+                    $activeSignerUids = $stmt->fetchAll(\PDO::FETCH_COLUMN);
+                    foreach ($activeSignerUids as $rawUid) {
+                        $signerUid = (int) $rawUid;
+                        if ($signerUid > 0 && $signerUid !== $ownerUid) {
+                            \App\Models\Notification::create(
+                                $signerUid,
+                                'Permintaan Tanda Tangan Baru',
+                                "{$ownerName} mengajukan dokumen '{$docTitle}' ({$docCode}) untuk ditandatangani.",
+                                'signing',
+                                $docDbId,
+                                null,
+                                '/pengesahan?id=' . rawurlencode($docCode)
+                            );
+                        }
                     }
                 }
             }
@@ -1237,106 +1404,37 @@ class DocumentController extends Controller
 
         $selfIds = $user !== null ? $this->selfSignerIdsForUser($user) : [];
 
-        $rawTemplates = [
-            [
-                'slug'            => 'surat-pengantar-magang',
-                'title'           => 'Surat Pengantar Magang',
-                'category'        => 'Magang',
-                'doc_category'    => 'Kerjasama & Magang',
-                'status'          => 'Baru Diperbarui',
-                'description'     => 'Pengantar resmi jurusan untuk permohonan magang industri atau PKL ke perusahaan mitra.',
-                'flow'            => ['Dosbing', 'Kaprodi', 'Kajur'],
-                'signer_ids'      => ['1', '3', '4'],
-                'reviewer'        => 'Admin Prodi',
-                'version_number'  => 'Versi 2.1',
-                'updated_iso'     => '2026-10-12',
-                'updated_display' => '12-10-2026',
-                'letter_number'   => '0842/PL3.18/TIK/AK/2026',
-                'body_paragraph'  => 'Adalah benar mahasiswa aktif pada Jurusan Teknik Informatika dan Komputer Politeknik Negeri Jakarta. Surat ini diterbitkan sebagai pengantar resmi untuk permohonan pelaksanaan Magang Industri / Praktik Kerja Lapangan (PKL) pada perusahaan mitra.',
-            ],
-            [
-                'slug'            => 'surat-rekomendasi-magang',
-                'title'           => 'Surat Rekomendasi Magang',
-                'category'        => 'Magang',
-                'doc_category'    => 'Kerjasama & Magang',
+        $rawTemplates = [];
+        foreach (\App\Models\DocumentTemplate::all(true) as $dt) {
+            $flowLabels = [];
+            foreach ($dt['signer_ids'] ?? [] as $sid) {
+                $flowLabels[] = isset($directory[(string) $sid])
+                    ? (string) ($directory[(string) $sid]['stage'] ?? $directory[(string) $sid]['name'])
+                    : 'Dosen';
+            }
+            $rawTemplates[] = [
+                'slug'            => $dt['slug'],
+                'title'           => $dt['title'],
+                'category'        => $dt['category'],
+                'doc_category'    => $dt['category'],
                 'status'          => 'Aktif',
-                'description'     => 'Rekomendasi resmi dari program studi untuk kebutuhan seleksi program magang mahasiswa.',
-                'flow'            => ['Dosbing', 'Kaprodi'],
-                'signer_ids'      => ['1', '3'],
-                'reviewer'        => 'Admin Prodi',
-                'version_number'  => 'Versi 1.4',
-                'updated_iso'     => '2026-09-28',
-                'updated_display' => '28-09-2026',
-                'letter_number'   => '0794/PL3.18/TIK/AK/2026',
-                'body_paragraph'  => 'Menerangkan bahwa mahasiswa tersebut memiliki rekam jejak akademik yang baik, berintegritas tinggi, dan direkomendasikan secara resmi oleh Program Studi untuk mengikuti seleksi program magang pada instansi yang dituju.',
-            ],
-            [
-                'slug'            => 'surat-keterangan-mahasiswa-aktif',
-                'title'           => 'Surat Keterangan Mahasiswa Aktif',
-                'category'        => 'Keterangan',
-                'doc_category'    => 'Administrasi Akademik',
-                'status'          => 'Aktif',
-                'description'     => 'Bukti status mahasiswa aktif untuk keperluan beasiswa, instansi, atau administrasi resmi.',
-                'flow'            => ['Dosbing', 'Kajur'],
-                'signer_ids'      => ['1', '4'],
-                'reviewer'        => 'Bagian Akademik',
-                'version_number'  => 'Versi 3.0',
-                'updated_iso'     => '2026-09-02',
-                'updated_display' => '02-09-2026',
-                'letter_number'   => '0712/PL3.18/TIK/AK/2026',
-                'body_paragraph'  => 'Menerangkan dengan sesungguhnya bahwa mahasiswa yang bersangkutan berstatus aktif mengikuti perkuliahan pada Semester Ganjil Tahun Akademik 2026/2027 dan tidak sedang menerima sanksi akademik.',
-            ],
-            [
-                'slug'            => 'surat-keterangan-lulus',
-                'title'           => 'Surat Keterangan Lulus (SKL)',
-                'category'        => 'Akademik',
-                'doc_category'    => 'Akademik / Tugas Akhir',
-                'status'          => 'Aktif',
-                'description'     => 'Keterangan kelulusan resmi setelah sidang tugas akhir sebelum ijazah diterbitkan.',
-                'flow'            => ['Dosbing', 'Kaprodi', 'Kajur'],
-                'signer_ids'      => ['1', '3', '4'],
-                'reviewer'        => 'Kasubag Akademik',
-                'version_number'  => 'Versi 1.2',
-                'updated_iso'     => '2026-08-15',
-                'updated_display' => '15-08-2026',
-                'letter_number'   => '0650/PL3.18/TIK/AK/2026',
-                'body_paragraph'  => 'Menerangkan bahwa mahasiswa yang bersangkutan telah dinyatakan LULUS dalam Sidang Tugas Akhir pada Program Studi D4 Teknik Informatika dan telah memenuhi seluruh syarat yudisium kelulusan.',
-            ],
-            [
-                'slug'            => 'surat-persetujuan-mbkm',
-                'title'           => 'Surat Persetujuan MBKM',
-                'category'        => 'Kegiatan',
-                'doc_category'    => 'Kegiatan & Lomba',
-                'status'          => 'Aktif',
-                'description'     => 'Persetujuan jurusan untuk mengikuti program MBKM dan konversi SKS di luar kampus.',
-                'flow'            => ['Dosbing', 'Kaprodi', 'Kajur'],
-                'signer_ids'      => ['1', '3', '4'],
-                'reviewer'        => 'Koordinator MBKM',
-                'version_number'  => 'Versi 2.0',
-                'updated_iso'     => '2026-08-30',
-                'updated_display' => '30-08-2026',
-                'letter_number'   => '0689/PL3.18/TIK/AK/2026',
-                'body_paragraph'  => 'Pimpinan jurusan menyetujui mahasiswa tersebut untuk mengikuti kegiatan Magang dan Studi Independen Bersertifikat (MSIB) Kampus Merdeka di luar kampus dengan pengakuan konversi 20 SKS.',
-            ],
-            [
-                'slug'            => 'surat-rekomendasi-lomba',
-                'title'           => 'Surat Rekomendasi Lomba',
-                'category'        => 'Kegiatan',
-                'doc_category'    => 'Kegiatan & Lomba',
-                'status'          => 'Baru Diperbarui',
-                'description'     => 'Rekomendasi jurusan sebagai delegasi resmi PNJ dalam kompetisi tingkat nasional.',
-                'flow'            => ['Dosbing', 'Kaprodi', 'Kajur'],
-                'signer_ids'      => ['1', '3', '4'],
-                'reviewer'        => 'Bagian Kemahasiswaan',
-                'version_number'  => 'Versi 1.1',
-                'updated_iso'     => '2026-10-09',
-                'updated_display' => '09-10-2026',
-                'letter_number'   => '0819/PL3.18/TIK/KM/2026',
-                'body_paragraph'  => 'Pimpinan jurusan memberikan rekomendasi dan izin resmi kepada mahasiswa tersebut sebagai delegasi resmi Jurusan Teknik Informatika dan Komputer Politeknik Negeri Jakarta dalam mengikuti perlombaan tingkat nasional.',
-            ],
-        ];
+                'description'     => $dt['description'] !== '' ? $dt['description'] : 'Template resmi yang diterbitkan Admin Tandaku.',
+                'flow'            => !empty($flowLabels) ? $flowLabels : ['Dosen'],
+                'signer_ids'      => $dt['signer_ids'],
+                'reviewer'        => $dt['creator_name'] ?? 'Admin',
+                'version_number'  => 'Resmi',
+                'updated_iso'     => $dt['updated_at'],
+                'updated_display' => date('d-m-Y', strtotime((string) $dt['updated_at'])),
+                'letter_number'   => 'TEMPLATE-RESMI',
+                'body_paragraph'  => $dt['description'] !== '' ? $dt['description'] : 'Dokumen template resmi jurusan.',
+                'stored_pdf_file' => $dt['stored_pdf_file'],
+                'fields'          => $dt['fields'],
+                'is_db_template'  => true,
+            ];
+        }
 
         $catalog = [];
+
         foreach ($rawTemplates as $tpl) {
             $filteredIds = [];
             $filteredFlow = [];
@@ -1524,6 +1622,8 @@ class DocumentController extends Controller
             'name'        => $userName,
             'nim'         => $nim,
             'prodi'       => $prodi,
+            'kelas'       => trim((string) ($user['kelas'] ?? 'TI-3A')),
+            'email'       => $email,
             'jurusan'     => 'Jurusan Teknik Informatika & Komputer (TIK)',
             'institution' => 'Politeknik Negeri Jakarta',
             'semester'    => $role === 'dosen'
@@ -1547,6 +1647,10 @@ class DocumentController extends Controller
 
     private function buildTemplatePdf(array $template, array $studentData): string
     {
+        if (!empty($template['is_db_template']) && !empty($template['stored_pdf_file'])) {
+            return \App\Models\DocumentTemplate::buildFilledPdf($template, $studentData);
+        }
+
         $escPdf = static function (string $text): string {
             $ascii = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text);
             if ($ascii === false) {

@@ -1957,6 +1957,40 @@ class User
     }
 
     /**
+     * Periksa apakah pengguna memiliki izin runtime untuk task_key tertentu berdasarkan tabel role_permissions.
+     */
+    public static function hasRolePermission(?array $user, string $taskKey): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        $role = strtolower(trim((string) ($user['role'] ?? 'mahasiswa')));
+
+        if (
+            $role === 'mahasiswa_berpangkat'
+            && in_array($taskKey, ['ttd_dokumen', 'catatan_revisi', 'pengesahan_final', 'bulk_sign'], true)
+        ) {
+            return self::hasActiveSigningAuthority($user);
+        }
+
+        $columnKey = match ($role) {
+            'super_admin', 'admin_jurusan' => 'admin',
+            'admin_prodi'                  => 'admin_prodi',
+            'dosen'                        => 'dosen',
+            default                        => 'mahasiswa',
+        };
+
+        foreach (self::getRolePermissionsMatrix() as $row) {
+            if (($row['task_key'] ?? '') === $taskKey) {
+                return !empty($row[$columnKey]);
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Perbarui hak akses peran tertentu dengan menegakkan invarian keamanan keras + audit log.
      */
     public static function updateGroupPermissions(array $actorUser, string $group, array $submittedKeys): array

@@ -79,6 +79,7 @@ CREATE INDEX IF NOT EXISTS idx_documents_submitted_at ON documents(submitted_at 
 
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS admin_verified_at TIMESTAMPTZ NULL;
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS admin_verified_by INT NULL REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS flow_mode VARCHAR(20) NOT NULL DEFAULT 'berjenjang';
 
 CREATE TABLE IF NOT EXISTS document_versions (
     id SERIAL PRIMARY KEY,
@@ -224,3 +225,33 @@ ALTER TABLE users ADD CONSTRAINT users_role_check
     CHECK (role IN ('super_admin', 'admin_prodi', 'admin_jurusan', 'dosen', 'mahasiswa_berpangkat', 'mahasiswa'));
 
 ALTER TABLE role_permissions ADD COLUMN IF NOT EXISTS allow_admin_prodi BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS document_export_variants (
+    id SERIAL PRIMARY KEY,
+    document_id INT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    document_version_id INT NOT NULL REFERENCES document_versions(id) ON DELETE CASCADE,
+    variant_hash CHAR(64) NOT NULL,
+    variant_type VARCHAR(24) NOT NULL DEFAULT 'compressed',
+    created_by INT NULL REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_doc_export_variant_hash UNIQUE (document_version_id, variant_hash)
+);
+
+CREATE INDEX IF NOT EXISTS idx_doc_export_variants_hash ON document_export_variants(variant_hash);
+
+CREATE TABLE IF NOT EXISTS document_templates (
+    id SERIAL PRIMARY KEY,
+    slug VARCHAR(120) UNIQUE NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    category VARCHAR(120) NOT NULL DEFAULT 'Administrasi Akademik',
+    description TEXT NOT NULL DEFAULT '',
+    stored_pdf_file VARCHAR(255) NOT NULL,
+    signer_ids_json TEXT NOT NULL DEFAULT '[]',
+    fields_json TEXT NOT NULL DEFAULT '[]',
+    is_published BOOLEAN NOT NULL DEFAULT FALSE,
+    created_by INT NULL REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_document_templates_published ON document_templates(is_published, updated_at DESC);

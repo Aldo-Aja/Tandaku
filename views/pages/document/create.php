@@ -252,6 +252,18 @@ foreach ($signersList as $signerEntry) {
                     </div>
 
                     <div id="fileUploadError" class="submission-field-error mt-2 d-none" role="alert"></div>
+
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 px-1">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" value="1" id="autoCompressPdf" name="auto_compress">
+                            <label class="form-check-label small text-muted" for="autoCompressPdf">
+                                Kompres ukuran PDF otomatis saat diunggah
+                            </label>
+                        </div>
+                        <a href="/alat-pdf?tab=merge" class="small text-decoration-none">
+                            <i class="fa-solid fa-object-group me-1" aria-hidden="true"></i>Perlu gabung beberapa PDF? Buka Alat PDF
+                        </a>
+                    </div>
                 </div>
             </section>
 

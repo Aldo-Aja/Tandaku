@@ -874,3 +874,181 @@
     min-height: 44px;
   }
 }
+
+/* Popover Atur Unduh & Merge Dokumen (Figma Prototype) */
+.mhs-download-popover-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.mhs-download-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  background: #ffffff;
+  border: 1px solid #d5d9eb;
+  border-radius: 14px;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
+  padding: 16px;
+  z-index: 1080;
+}
+
+.mhs-dl-section {
+  margin-bottom: 16px;
+}
+
+.mhs-dl-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 10px;
+}
+
+.mhs-dl-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mhs-unit-toggle {
+  position: relative;
+  width: 68px;
+  height: 28px;
+  padding: 2px;
+  border: none;
+  border-radius: 8px;
+  background: #c7d2fe;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.mhs-unit-thumb {
+  width: 34px;
+  height: 24px;
+  border-radius: 6px;
+  background: #5e4ae3;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateX(0);
+  transition: transform 0.2s ease;
+}
+
+.mhs-unit-toggle[data-unit="kb"] .mhs-unit-thumb {
+  transform: translateX(30px);
+}
+
+.mhs-dl-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mhs-dl-range {
+  flex: 1 1 auto;
+  accent-color: #5e4ae3;
+  cursor: pointer;
+}
+
+.mhs-dl-number {
+  width: 56px;
+  height: 32px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  background: #ffffff;
+}
+
+.mhs-dl-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mhs-dl-toggle-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: #1e293b;
+}
+
+.mhs-dl-switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.mhs-dl-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.mhs-dl-switch-slider {
+  position: absolute;
+  inset: 0;
+  background: #e2e8f0;
+  border-radius: 999px;
+  transition: background-color 0.2s ease;
+}
+
+.mhs-dl-switch-slider::before {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  left: 3px;
+  top: 3px;
+  background: #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+  transition: transform 0.2s ease;
+}
+
+.mhs-dl-switch input:checked + .mhs-dl-switch-slider {
+  background: #5e4ae3;
+}
+
+.mhs-dl-switch input:checked + .mhs-dl-switch-slider::before {
+  transform: translateX(20px);
+}
+
+.mhs-dl-merge-files {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.mhs-dl-submit-btn {
+  width: 100%;
+  height: 38px;
+  border: none;
+  border-radius: 8px;
+  background: #5e4ae3;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.mhs-dl-submit-btn:hover {
+  background: #4f3cd1;
+}

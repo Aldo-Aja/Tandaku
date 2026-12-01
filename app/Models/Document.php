@@ -1061,6 +1061,8 @@ class Document
         $title = (string) ($payload['title'] ?? 'Dokumen Pengajuan');
         $sizeLabel = (string) ($payload['size'] ?? '100 KB');
         $category = (string) ($payload['category'] ?? 'Administrasi Akademik');
+        $flowMode = (($payload['flow_mode'] ?? 'berjenjang') === 'paralel') ? 'paralel' : 'berjenjang';
+        $isParallelFlow = ($flowMode === 'paralel');
         $safeBaseName = trim((string) preg_replace('/[^A-Za-z0-9_\-]+/', '_', $title), '_');
         if ($safeBaseName === '') {
             $safeBaseName = 'dokumen';
@@ -1089,18 +1091,26 @@ class Document
                 } while ($exists);
             }
 
-            $docStmt = $db->prepare("
-                INSERT INTO documents (doc_code, title, category, owner_user_id, department, status, current_step_order, sla_label)
-                VALUES (:doc_code, :title, :category, :owner_user_id, :department, 'MENUNGGU TTD', 1, '3 Hari')
-                RETURNING id
-            ");
-            $docStmt->execute([
+            $hasFlowModeCol = self::hasFlowModeColumn($db);
+            $docSql = $hasFlowModeCol
+                ? "INSERT INTO documents (doc_code, title, category, owner_user_id, department, status, current_step_order, sla_label, flow_mode)
+                   VALUES (:doc_code, :title, :category, :owner_user_id, :department, 'MENUNGGU TTD', 1, '3 Hari', :flow_mode)
+                   RETURNING id"
+                : "INSERT INTO documents (doc_code, title, category, owner_user_id, department, status, current_step_order, sla_label)
+                   VALUES (:doc_code, :title, :category, :owner_user_id, :department, 'MENUNGGU TTD', 1, '3 Hari')
+                   RETURNING id";
+            $docParams = [
                 ':doc_code'      => $docCode,
                 ':title'         => $title,
                 ':category'      => $category,
                 ':owner_user_id' => $ownerId,
                 ':department'    => 'Jurusan Teknik Informatika & Komputer PNJ',
-            ]);
+            ];
+            if ($hasFlowModeCol) {
+                $docParams[':flow_mode'] = $flowMode;
+            }
+            $docStmt = $db->prepare($docSql);
+            $docStmt->execute($docParams);
             $documentDbId = (int) $docStmt->fetchColumn();
 
             $verStmt = $db->prepare("
@@ -1130,8 +1140,8 @@ class Document
 
             foreach ($resolvedSigners as $idx => $sUser) {
                 $stepOrder = $idx + 1;
-                $isFirst = ($idx === 0);
-                $targetStmt = $isFirst ? $stepStmtFirst : $stepStmtPending;
+                $isActiveNow = ($idx === 0 || $isParallelFlow);
+                $targetStmt = $isActiveNow ? $stepStmtFirst : $stepStmtPending;
                 $targetStmt->execute([
                     ':document_id'       => $documentDbId,
                     ':step_order'        => $stepOrder,
@@ -1139,8 +1149,8 @@ class Document
                     ':required_role'     => $sUser['required_role'],
                     ':required_position' => $sUser['stage_name'],
                     ':assigned_user_id'  => $sUser['user_id'],
-                    ':status'            => $isFirst ? 'active' : 'pending',
-                    ':note'              => $isFirst ? 'Menunggu TTD' : 'Belum dimulai',
+                    ':status'            => $isActiveNow ? 'active' : 'pending',
+                    ':note'              => $isActiveNow ? 'Menunggu TTD' : 'Belum dimulai',
                 ]);
             }
 
@@ -1357,24 +1367,25 @@ class Document
         }
 
         $activeStmt = $db->prepare("
-            SELECT step_order FROM signing_steps
+            SELECT id, step_order FROM signing_steps
             WHERE document_id = :doc_id AND assigned_user_id = :uid AND status = 'active'
             ORDER BY step_order ASC
             LIMIT 1
         ");
         $activeStmt->execute([':doc_id' => $docDbId, ':uid' => $signerId]);
-        $activeOrder = $activeStmt->fetchColumn();
-        if ($activeOrder === false) {
+        $activeRow = $activeStmt->fetch();
+        if (!$activeRow) {
             return true;
         }
 
-        $nextStmt = $db->prepare("
+        // Berlaku untuk alur berjenjang maupun paralel: final bila tidak ada tahap lain yang belum selesai
+        $remainingStmt = $db->prepare("
             SELECT 1 FROM signing_steps
-            WHERE document_id = :doc_id AND step_order > :step_order
+            WHERE document_id = :doc_id AND id <> :active_id AND status <> 'completed'
             LIMIT 1
         ");
-        $nextStmt->execute([':doc_id' => $docDbId, ':step_order' => (int) $activeOrder]);
-        return !(bool) $nextStmt->fetchColumn();
+        $remainingStmt->execute([':doc_id' => $docDbId, ':active_id' => (int) $activeRow['id']]);
+        return !(bool) $remainingStmt->fetchColumn();
     }
 
     /**
@@ -1461,15 +1472,14 @@ class Document
             ]);
 
             $nextStepStmt = $db->prepare("
-                SELECT id, step_order FROM signing_steps
-                WHERE document_id = :doc_id AND step_order > :current_order
+                SELECT id, step_order, status FROM signing_steps
+                WHERE document_id = :doc_id AND status <> 'completed'
                 ORDER BY step_order ASC
                 LIMIT 1
                 FOR UPDATE
             ");
             $nextStepStmt->execute([
-                ':doc_id'        => $docDbId,
-                ':current_order' => (int) $activeStep['step_order'],
+                ':doc_id' => $docDbId,
             ]);
             $nextStep = $nextStepStmt->fetch();
 
@@ -1477,19 +1487,21 @@ class Document
             $signerStage = (string) ($activeStep['stage_name'] ?? 'Penandatangan');
 
             if ($nextStep) {
-                $nextStepSql = self::hasStepActivatedAtColumn($db)
-                    ? "UPDATE signing_steps
-                       SET status = 'active',
-                           activated_at = CURRENT_TIMESTAMP,
-                           note = 'Menunggu TTD',
-                           updated_at = CURRENT_TIMESTAMP
-                       WHERE id = :next_id"
-                    : "UPDATE signing_steps
-                       SET status = 'active',
-                           note = 'Menunggu TTD',
-                           updated_at = CURRENT_TIMESTAMP
-                       WHERE id = :next_id";
-                $db->prepare($nextStepSql)->execute([':next_id' => (int) $nextStep['id']]);
+                if (($nextStep['status'] ?? '') !== 'active') {
+                    $nextStepSql = self::hasStepActivatedAtColumn($db)
+                        ? "UPDATE signing_steps
+                           SET status = 'active',
+                               activated_at = CURRENT_TIMESTAMP,
+                               note = 'Menunggu TTD',
+                               updated_at = CURRENT_TIMESTAMP
+                           WHERE id = :next_id"
+                        : "UPDATE signing_steps
+                           SET status = 'active',
+                               note = 'Menunggu TTD',
+                               updated_at = CURRENT_TIMESTAMP
+                           WHERE id = :next_id";
+                    $db->prepare($nextStepSql)->execute([':next_id' => (int) $nextStep['id']]);
+                }
 
                 $db->prepare("
                     UPDATE documents
@@ -2303,6 +2315,22 @@ class Document
         }
     }
 
+    private static function hasFlowModeColumn(PDO $db): bool
+    {
+        try {
+            $stmt = $db->query("
+                SELECT 1 FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'documents'
+                  AND column_name = 'flow_mode'
+                LIMIT 1
+            ");
+            return (bool) $stmt->fetchColumn();
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     private static function hasUserProfileColumns(PDO $db): bool
     {
         try {
@@ -2504,10 +2532,103 @@ class Document
         }
 
         if ($matchedRow === null) {
+            try {
+                $tblExists = (bool) $db->query("
+                    SELECT 1 FROM information_schema.tables
+                    WHERE table_schema = 'public' AND table_name = 'document_export_variants'
+                    LIMIT 1
+                ")->fetchColumn();
+                if ($tblExists) {
+                    $vStmt = $db->query("
+                        SELECT dev.variant_hash,
+                               dv.id AS document_version_id,
+                               dv.document_id,
+                               dv.document_hash,
+                               d.title,
+                               d.doc_code,
+                               d.submitted_at,
+                               u.name AS owner_name,
+                               u.email AS owner_email,
+                               vc.code AS verification_code
+                        FROM document_export_variants dev
+                        JOIN document_versions dv ON dv.id = dev.document_version_id
+                        JOIN documents d ON d.id = dv.document_id
+                        JOIN users u ON u.id = d.owner_user_id
+                        LEFT JOIN verification_codes vc ON vc.document_version_id = dv.id
+                        WHERE d.status = 'SELESAI'
+                          AND dv.is_final = TRUE
+                        ORDER BY dev.id DESC
+                    ");
+                    foreach ($vStmt->fetchAll() as $vRow) {
+                        $varHash = strtolower(trim((string) ($vRow['variant_hash'] ?? '')));
+                        if ($varHash !== '' && hash_equals($varHash, $uploadedHash)) {
+                            $matchedRow = $vRow;
+                            break;
+                        }
+                    }
+                }
+            } catch (Throwable) {
+                // Abaikan bila tabel varian belum tersedia
+            }
+        }
+
+        if ($matchedRow === null) {
             return ['valid' => false];
         }
 
         return self::buildPublicVerificationPayload($db, $matchedRow);
+    }
+
+    /**
+     * Catat hash varian resmi hasil kompresi / penggabungan oleh server Tandaku saat pengunduhan dokumen final.
+     */
+    public static function recordExportVariantByDocCode(
+        string $docCode,
+        string $variantHash,
+        string $variantType = 'compressed',
+        ?int $actorUserId = null
+    ): void {
+        $cleanHash = strtolower(trim($variantHash));
+        if (preg_match('/^[a-f0-9]{64}$/', $cleanHash) !== 1) {
+            return;
+        }
+        $db = Database::getConnection();
+        if (!$db) {
+            return;
+        }
+
+        try {
+            $stmt = $db->prepare("
+                SELECT d.id AS document_id, dv.id AS document_version_id
+                FROM documents d
+                JOIN document_versions dv ON dv.document_id = d.id
+                WHERE d.doc_code = :code
+                  AND d.status = 'SELESAI'
+                  AND dv.is_final = TRUE
+                ORDER BY dv.version_no DESC
+                LIMIT 1
+            ");
+            $stmt->execute([':code' => $docCode]);
+            $row = $stmt->fetch();
+            if (!$row) {
+                return;
+            }
+
+            $ins = $db->prepare("
+                INSERT INTO document_export_variants (document_id, document_version_id, variant_hash, variant_type, created_by)
+                VALUES (:doc_id, :ver_id, :vhash, :vtype, :uid)
+                ON CONFLICT (document_version_id, variant_hash) DO NOTHING
+            ");
+            $ins->execute([
+                ':doc_id' => (int) $row['document_id'],
+                ':ver_id' => (int) $row['document_version_id'],
+                ':vhash'  => $cleanHash,
+                ':vtype'  => in_array($variantType, ['compressed', 'merged'], true) ? $variantType : 'compressed',
+                ':uid'    => ($actorUserId !== null && $actorUserId > 0) ? $actorUserId : null,
+            ]);
+        } catch (Throwable) {
+            // Jangan gagalkan unduhan jika pencatatan varian tidak tersedia
+        }
     }
 
     /**

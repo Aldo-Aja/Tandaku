@@ -262,6 +262,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const docMetaEl = document.getElementById('completedPreviewDocMeta');
   const downloadLinkEl = document.getElementById('completedPreviewDownloadLink');
   const trackingLinkEl = document.getElementById('completedPreviewTrackingLink');
+  const customDownloadDocIdEl = document.getElementById('customDownloadDocId');
+  const btnToggleDownloadOptions = document.getElementById('btnToggleDownloadOptions');
+  const completedDownloadPopover = document.getElementById('completedDownloadPopover');
+  const customDownloadSizeRange = document.getElementById('customDownloadSizeRange');
+  const customDownloadSizeNumber = document.getElementById('customDownloadSizeNumber');
+  const customDownloadSizeLabel = document.getElementById('customDownloadSizeLabel');
+  const customDownloadSizeUnit = document.getElementById('customDownloadSizeUnit');
+  const btnToggleSizeUnit = document.getElementById('btnToggleSizeUnit');
+  const sizeUnitThumb = document.getElementById('sizeUnitThumb');
+  const toggleMergeDoc = document.getElementById('toggleMergeDoc');
+  const mergeFileInputWrap = document.getElementById('mergeFileInputWrap');
+  const mergeExtraFilesInput = document.getElementById('mergeExtraFilesInput');
   const canvasEl = document.getElementById('completedPreviewPdfCanvas');
   const statusBoxEl = document.getElementById('completedPreviewStatusBox');
   const statusTextEl = document.getElementById('completedPreviewStatusText');
@@ -372,6 +384,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (downloadLinkEl) {
       downloadLinkEl.setAttribute('href', downloadUrl);
     }
+    if (customDownloadDocIdEl) {
+      customDownloadDocIdEl.value = docId;
+    }
+    if (completedDownloadPopover && btnToggleDownloadOptions) {
+      completedDownloadPopover.classList.add('d-none');
+      btnToggleDownloadOptions.setAttribute('aria-expanded', 'false');
+    }
     if (trackingLinkEl) {
       trackingLinkEl.setAttribute('href', trackingUrl);
     }
@@ -451,6 +470,94 @@ document.addEventListener('DOMContentLoaded', () => {
         renderPage();
       }
     });
+  }
+
+  if (btnToggleDownloadOptions && completedDownloadPopover) {
+    btnToggleDownloadOptions.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const willShow = completedDownloadPopover.classList.contains('d-none');
+      completedDownloadPopover.classList.toggle('d-none', !willShow);
+      btnToggleDownloadOptions.setAttribute('aria-expanded', willShow ? 'true' : 'false');
+    });
+
+    completedDownloadPopover.addEventListener('click', (event) => {
+      event.stopPropagation();
+    });
+
+    document.addEventListener('click', () => {
+      if (!completedDownloadPopover.classList.contains('d-none')) {
+        completedDownloadPopover.classList.add('d-none');
+        btnToggleDownloadOptions.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
+  if (customDownloadSizeRange && customDownloadSizeNumber) {
+    const applyUnitMode = (unit) => {
+      const isKb = unit === 'kb';
+      if (customDownloadSizeUnit) customDownloadSizeUnit.value = isKb ? 'kb' : 'mb';
+      if (btnToggleSizeUnit) btnToggleSizeUnit.setAttribute('data-unit', isKb ? 'kb' : 'mb');
+      if (sizeUnitThumb) sizeUnitThumb.textContent = isKb ? 'KB' : 'MB';
+      if (customDownloadSizeLabel) {
+        customDownloadSizeLabel.textContent = isKb ? 'Ukuran (dalam KB)' : 'Ukuran (dalam MB)';
+      }
+
+      if (isKb) {
+        customDownloadSizeRange.min = '50';
+        customDownloadSizeRange.max = '1024';
+        customDownloadSizeRange.step = '50';
+        customDownloadSizeRange.value = '500';
+        customDownloadSizeNumber.min = '50';
+        customDownloadSizeNumber.max = '1024';
+        customDownloadSizeNumber.step = '50';
+        customDownloadSizeNumber.value = '500';
+      } else {
+        customDownloadSizeRange.min = '0.5';
+        customDownloadSizeRange.max = '10';
+        customDownloadSizeRange.step = '0.5';
+        customDownloadSizeRange.value = '1';
+        customDownloadSizeNumber.min = '0.5';
+        customDownloadSizeNumber.max = '10';
+        customDownloadSizeNumber.step = '0.5';
+        customDownloadSizeNumber.value = '1';
+      }
+    };
+
+    if (btnToggleSizeUnit) {
+      btnToggleSizeUnit.addEventListener('click', () => {
+        const current = btnToggleSizeUnit.getAttribute('data-unit') === 'kb' ? 'kb' : 'mb';
+        applyUnitMode(current === 'mb' ? 'kb' : 'mb');
+      });
+    }
+
+    customDownloadSizeRange.addEventListener('input', () => {
+      customDownloadSizeNumber.value = customDownloadSizeRange.value;
+    });
+    customDownloadSizeNumber.addEventListener('input', () => {
+      const isKb = customDownloadSizeUnit && customDownloadSizeUnit.value === 'kb';
+      const minVal = isKb ? 50 : 0.5;
+      const maxVal = isKb ? 1024 : 10;
+      const val = parseFloat(customDownloadSizeNumber.value || String(minVal));
+      if (!Number.isNaN(val)) {
+        const clamped = Math.max(minVal, Math.min(maxVal, val));
+        customDownloadSizeRange.value = String(clamped);
+      }
+    });
+  }
+
+  if (toggleMergeDoc && mergeFileInputWrap) {
+    const syncMergeFilesVisibility = () => {
+      const enabled = toggleMergeDoc.checked;
+      mergeFileInputWrap.classList.toggle('d-none', !enabled);
+      if (mergeExtraFilesInput) {
+        mergeExtraFilesInput.required = enabled;
+        if (!enabled) {
+          mergeExtraFilesInput.value = '';
+        }
+      }
+    };
+    toggleMergeDoc.addEventListener('change', syncMergeFilesVisibility);
+    syncMergeFilesVisibility();
   }
 
   modalEl.addEventListener('hidden.bs.modal', () => {

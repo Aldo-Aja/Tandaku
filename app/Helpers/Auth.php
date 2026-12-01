@@ -211,4 +211,10 @@ class Auth
             exit;
         }
     }
+
+    // Cek izin dinamis dari matriks role_permissions
+    public static function can(string $taskKey): bool
+    {
+        return User::hasRolePermission(self::user(), $taskKey);
+    }
 }

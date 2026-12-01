@@ -7,7 +7,7 @@ namespace App\Services;
 use RuntimeException;
 
 /**
- * PdfSignatureStamper — membubuhkan gambar tanda tangan (PNG) pada posisi bebas di halaman PDF.
+ * PdfSignatureStamper â€” membubuhkan gambar tanda tangan (PNG) pada posisi bebas di halaman PDF.
  *
  * Teknik: incremental update (objek baru ditambahkan di akhir berkas, isi asli tidak diubah).
  * Mendukung xref tabel klasik maupun xref stream + object stream (PDF 1.5+), halaman ber-/Rotate,
@@ -51,6 +51,41 @@ final class PdfSignatureStamper
         }
         $self = new self($pdfBytes);
         return $self->apply($stamps);
+    }
+
+    /**
+     * Bubuhkan watermark teks kecil di footer pojok kiri bawah pada setiap halaman PDF (DESIGN.md Â§9).
+     * Bekerja untuk PDF internal maupun PDF eksternal (terkompresi, multi-halaman, ber-Rotate) via incremental update.
+     */
+    public static function stampFooterWatermark(string $pdfBytes, string $watermarkText): string
+    {
+        $cleanText = trim((string) (preg_replace('/[^\x20-\x7E]/', '', $watermarkText) ?? ''));
+        if ($cleanText === '') {
+            return $pdfBytes;
+        }
+        if (!str_starts_with(ltrim(substr($pdfBytes, 0, 1024)), '%PDF-')) {
+            throw new RuntimeException('Berkas bukan PDF yang valid.');
+        }
+        $self = new self($pdfBytes);
+        return $self->applyFooterWatermark($cleanText);
+    }
+
+    /**
+     * Bubuhkan teks isian otomatis (Nama, NIM, Prodi, Kelas, Tanggal, dll.) pada posisi koordinat halaman PDF.
+     *
+     * @param list<array{text: string, page: int, x: float, y: float, size?: float}> $textFields
+     *        x,y = titik kiri-atas teks dalam pecahan (0..1) dari lebar/tinggi tampilan halaman.
+     */
+    public static function stampTextFields(string $pdfBytes, array $textFields): string
+    {
+        if ($textFields === []) {
+            return $pdfBytes;
+        }
+        if (!str_starts_with(ltrim(substr($pdfBytes, 0, 1024)), '%PDF-')) {
+            throw new RuntimeException('Berkas bukan PDF yang valid.');
+        }
+        $self = new self($pdfBytes);
+        return $self->applyTextFields($textFields);
     }
 
     // ------------------------------------------------------------------ orkestrasi
@@ -195,6 +230,366 @@ final class PdfSignatureStamper
         }
 
         // Rakit incremental update
+        $out = $this->pdf;
+        if (!str_ends_with($out, "\n")) {
+            $out .= "\n";
+        }
+        $entries = [];
+        ksort($newObjects);
+        foreach ($newObjects as $num => $body) {
+            $entries[$num] = [strlen($out), $newGens[$num] ?? 0];
+            $out .= $body;
+        }
+        $xrefPos = strlen($out);
+        $out .= "xref\n";
+        $nums = array_keys($entries);
+        $i = 0;
+        while ($i < count($nums)) {
+            $start = $nums[$i];
+            $j = $i;
+            while ($j + 1 < count($nums) && $nums[$j + 1] === $nums[$j] + 1) {
+                $j++;
+            }
+            $out .= $start . ' ' . ($j - $i + 1) . "\n";
+            for ($k = $i; $k <= $j; $k++) {
+                [$off, $g] = $entries[$nums[$k]];
+                $out .= sprintf("%010d %05d n \n", $off, $g);
+            }
+            $i = $j + 1;
+        }
+        $size = max($nextObj, max($nums) + 1);
+        $trailer = "<< /Size {$size} /Root " . $this->ser($rootRef) . " /Prev {$this->prevStartXref}";
+        foreach (['Info', 'ID'] as $key) {
+            if (isset($this->trailer[$key])) {
+                $trailer .= " /{$key} " . $this->ser($this->trailer[$key]);
+            }
+        }
+        $trailer .= ' >>';
+        $out .= "trailer\n{$trailer}\nstartxref\n{$xrefPos}\n%%EOF\n";
+        return $out;
+    }
+
+    private function applyFooterWatermark(string $watermarkText): string
+    {
+        $this->loadXref();
+        if (isset($this->trailer['Encrypt'])) {
+            throw new RuntimeException('PDF terenkripsi tidak dapat dibubuhi watermark.');
+        }
+        $rootRef = $this->trailer['Root'] ?? null;
+        if (!is_array($rootRef) || ($rootRef['k'] ?? '') !== 'ref') {
+            throw new RuntimeException('Struktur PDF tidak memiliki Root.');
+        }
+
+        $root = $this->resolve($rootRef);
+        $pagesRoot = $root['v']['Pages'] ?? null;
+        if (!is_array($pagesRoot) || ($pagesRoot['k'] ?? '') !== 'ref') {
+            throw new RuntimeException('Struktur PDF tidak memiliki daftar halaman.');
+        }
+        $leaves = [];
+        $this->collectPages($pagesRoot['n'], $leaves, 0);
+        if ($leaves === []) {
+            throw new RuntimeException('PDF tidak memiliki halaman.');
+        }
+
+        $nextObj = max((int) ($this->trailer['Size']['v'] ?? 0), ($this->xref === [] ? 0 : max(array_keys($this->xref)) + 1));
+        $newObjects = [];
+        $newGens = [];
+        $alloc = function () use (&$nextObj): int {
+            return $nextObj++;
+        };
+
+        $fontObj = $alloc();
+        $newObjects[$fontObj] = "{$fontObj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n";
+
+        $escapedText = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $watermarkText);
+
+        foreach ($leaves as $pageObjNum) {
+            $pageNode = $this->getObject($pageObjNum)['node'];
+            if (($pageNode['k'] ?? '') !== 'dict') {
+                continue;
+            }
+            $page = $pageNode['v'];
+
+            $mediaBox = $this->boxValues($this->inherited($pageObjNum, 'CropBox') ?? $this->inherited($pageObjNum, 'MediaBox'));
+            if ($mediaBox === null) {
+                $mediaBox = [0.0, 0.0, 595.0, 842.0];
+            }
+            [$llx, $lly, $urx, $ury] = $mediaBox;
+            $rotNode = $this->inherited($pageObjNum, 'Rotate');
+            $rotate = $rotNode !== null ? ((int) round((float) ($this->resolve($rotNode)['v'] ?? 0)) % 360 + 360) % 360 : 0;
+            if (!in_array($rotate, [0, 90, 180, 270], true)) {
+                $rotate = 0;
+            }
+            $W = $urx - $llx;
+            $H = $ury - $lly;
+            $dispW = ($rotate % 180 === 0) ? $W : $H;
+            $dispH = ($rotate % 180 === 0) ? $H : $W;
+
+            $t = fn(float $du, float $dv): array => match ($rotate) {
+                90      => [$llx + $dv, $lly + $du],
+                180     => [$urx - $du, $lly + $dv],
+                270     => [$urx - $dv, $ury - $du],
+                default => [$llx + $du, $ury - $dv],
+            };
+
+            $du = min(24.0, max(6.0, $dispW * 0.04));
+            $dv = max(12.0, $dispH - 18.0);
+            [$e, $f] = $t($du, $dv);
+            [$rx, $ry] = $t($du + 1.0, $dv);
+            [$ux, $uy] = $t($du, $dv - 1.0);
+            $a = $rx - $e;
+            $b = $ry - $f;
+            $c = $ux - $e;
+            $d = $uy - $f;
+
+            $wmOps = sprintf(
+                "q\nBT\n/TdWmFont 8 Tf\n0.392 0.455 0.545 rg\n%s %s %s %s %s %s Tm\n(%s) Tj\nET\nQ\n",
+                $this->num($a),
+                $this->num($b),
+                $this->num($c),
+                $this->num($d),
+                $this->num($e),
+                $this->num($f),
+                $escapedText
+            );
+
+            $resNode = $this->inherited($pageObjNum, 'Resources');
+            $resolved = $resNode !== null ? $this->resolve($resNode) : null;
+            $resources = (is_array($resolved) && ($resolved['k'] ?? '') === 'dict') ? $resolved['v'] : [];
+            $fontNode = $resources['Font'] ?? null;
+            $fontResolved = $fontNode !== null ? $this->resolve($fontNode) : null;
+            $fonts = (is_array($fontResolved) && ($fontResolved['k'] ?? '') === 'dict') ? $fontResolved['v'] : [];
+            $fonts['TdWmFont'] = ['k' => 'ref', 'n' => $fontObj, 'g' => 0];
+            $resources['Font'] = ['k' => 'dict', 'v' => $fonts];
+
+            $qObj = $alloc();
+            $newObjects[$qObj] = $this->streamObject($qObj, '', "q\n");
+            $bigQObj = $alloc();
+            $newObjects[$bigQObj] = $this->streamObject($bigQObj, '', "Q\n");
+            $wmObj = $alloc();
+            $newObjects[$wmObj] = $this->streamObject($wmObj, '', $wmOps);
+
+            $contentsList = [];
+            if (isset($page['Contents'])) {
+                $cont = $page['Contents'];
+                if (($cont['k'] ?? '') === 'ref') {
+                    $rc = $this->resolve($cont);
+                    if (is_array($rc) && ($rc['k'] ?? '') === 'arr') {
+                        $contentsList = $rc['v'];
+                    } else {
+                        $contentsList = [$cont];
+                    }
+                } elseif (($cont['k'] ?? '') === 'arr') {
+                    $contentsList = $cont['v'];
+                }
+            }
+            array_unshift($contentsList, ['k' => 'ref', 'n' => $qObj, 'g' => 0]);
+            $contentsList[] = ['k' => 'ref', 'n' => $bigQObj, 'g' => 0];
+            $contentsList[] = ['k' => 'ref', 'n' => $wmObj, 'g' => 0];
+
+            $page['Resources'] = ['k' => 'dict', 'v' => $resources];
+            $page['Contents'] = ['k' => 'arr', 'v' => $contentsList];
+            $page['Type'] = ['k' => 'raw', 'v' => '/P#61ge'];
+
+            $gen = (int) ($this->xref[$pageObjNum]['gen'] ?? 0);
+            $newObjects[$pageObjNum] = "{$pageObjNum} {$gen} obj\n" . $this->ser(['k' => 'dict', 'v' => $page]) . "\nendobj\n";
+            $newGens[$pageObjNum] = $gen;
+        }
+
+        $out = $this->pdf;
+        if (!str_ends_with($out, "\n")) {
+            $out .= "\n";
+        }
+        $entries = [];
+        ksort($newObjects);
+        foreach ($newObjects as $num => $body) {
+            $entries[$num] = [strlen($out), $newGens[$num] ?? 0];
+            $out .= $body;
+        }
+        $xrefPos = strlen($out);
+        $out .= "xref\n";
+        $nums = array_keys($entries);
+        $i = 0;
+        while ($i < count($nums)) {
+            $start = $nums[$i];
+            $j = $i;
+            while ($j + 1 < count($nums) && $nums[$j + 1] === $nums[$j] + 1) {
+                $j++;
+            }
+            $out .= $start . ' ' . ($j - $i + 1) . "\n";
+            for ($k = $i; $k <= $j; $k++) {
+                [$off, $g] = $entries[$nums[$k]];
+                $out .= sprintf("%010d %05d n \n", $off, $g);
+            }
+            $i = $j + 1;
+        }
+        $size = max($nextObj, max($nums) + 1);
+        $trailer = "<< /Size {$size} /Root " . $this->ser($rootRef) . " /Prev {$this->prevStartXref}";
+        foreach (['Info', 'ID'] as $key) {
+            if (isset($this->trailer[$key])) {
+                $trailer .= " /{$key} " . $this->ser($this->trailer[$key]);
+            }
+        }
+        $trailer .= ' >>';
+        $out .= "trailer\n{$trailer}\nstartxref\n{$xrefPos}\n%%EOF\n";
+        return $out;
+    }
+
+    /**
+     * @param list<array{text: string, page: int, x: float, y: float, size?: float}> $textFields
+     */
+    private function applyTextFields(array $textFields): string
+    {
+        $this->loadXref();
+        if (isset($this->trailer['Encrypt'])) {
+            throw new RuntimeException('PDF terenkripsi tidak dapat diisi teks otomatis.');
+        }
+        $rootRef = $this->trailer['Root'] ?? null;
+        if (!is_array($rootRef) || ($rootRef['k'] ?? '') !== 'ref') {
+            throw new RuntimeException('Struktur PDF tidak memiliki Root.');
+        }
+
+        $root = $this->resolve($rootRef);
+        $pagesRoot = $root['v']['Pages'] ?? null;
+        if (!is_array($pagesRoot) || ($pagesRoot['k'] ?? '') !== 'ref') {
+            throw new RuntimeException('Struktur PDF tidak memiliki daftar halaman.');
+        }
+        $leaves = [];
+        $this->collectPages($pagesRoot['n'], $leaves, 0);
+        if ($leaves === []) {
+            throw new RuntimeException('PDF tidak memiliki halaman.');
+        }
+
+        $nextObj = max((int) ($this->trailer['Size']['v'] ?? 0), ($this->xref === [] ? 0 : max(array_keys($this->xref)) + 1));
+        $newObjects = [];
+        $newGens = [];
+        $alloc = function () use (&$nextObj): int {
+            return $nextObj++;
+        };
+
+        $fontObj = $alloc();
+        $newObjects[$fontObj] = "{$fontObj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n";
+
+        $byPage = [];
+        foreach ($textFields as $tf) {
+            $txt = trim((string) (preg_replace('/[^\x20-\x7E]/', ' ', (string) ($tf['text'] ?? '')) ?? ''));
+            if ($txt === '') {
+                continue;
+            }
+            $idx = max(1, min(count($leaves), (int) ($tf['page'] ?? 1))) - 1;
+            $byPage[$idx][] = [
+                'text' => $txt,
+                'x'    => max(0.0, min(0.95, (float) ($tf['x'] ?? 0.2))),
+                'y'    => max(0.0, min(0.97, (float) ($tf['y'] ?? 0.2))),
+                'size' => max(7.0, min(24.0, (float) ($tf['size'] ?? 11.0))),
+            ];
+        }
+
+        if ($byPage === []) {
+            return $this->pdf;
+        }
+
+        foreach ($byPage as $pageIdx => $items) {
+            $pageObjNum = $leaves[$pageIdx];
+            $pageNode = $this->getObject($pageObjNum)['node'];
+            if (($pageNode['k'] ?? '') !== 'dict') {
+                continue;
+            }
+            $page = $pageNode['v'];
+
+            $mediaBox = $this->boxValues($this->inherited($pageObjNum, 'CropBox') ?? $this->inherited($pageObjNum, 'MediaBox'));
+            if ($mediaBox === null) {
+                $mediaBox = [0.0, 0.0, 595.0, 842.0];
+            }
+            [$llx, $lly, $urx, $ury] = $mediaBox;
+            $rotNode = $this->inherited($pageObjNum, 'Rotate');
+            $rotate = $rotNode !== null ? ((int) round((float) ($this->resolve($rotNode)['v'] ?? 0)) % 360 + 360) % 360 : 0;
+            if (!in_array($rotate, [0, 90, 180, 270], true)) {
+                $rotate = 0;
+            }
+            $W = $urx - $llx;
+            $H = $ury - $lly;
+            $dispW = ($rotate % 180 === 0) ? $W : $H;
+            $dispH = ($rotate % 180 === 0) ? $H : $W;
+
+            $t = fn(float $du, float $dv): array => match ($rotate) {
+                90      => [$llx + $dv, $lly + $du],
+                180     => [$urx - $du, $lly + $dv],
+                270     => [$urx - $dv, $ury - $du],
+                default => [$llx + $du, $ury - $dv],
+            };
+
+            $ops = "q\n";
+            foreach ($items as $item) {
+                $fontSize = $item['size'];
+                $du = $item['x'] * $dispW;
+                // Baseline sedikit turun agar titik acuan y adalah tepi atas teks
+                $dv = min($dispH - 4.0, $item['y'] * $dispH + ($fontSize * 0.85));
+                [$e, $f] = $t($du, $dv);
+                [$rx, $ry] = $t($du + 1.0, $dv);
+                [$ux, $uy] = $t($du, $dv - 1.0);
+                $a = $rx - $e;
+                $b = $ry - $f;
+                $c = $ux - $e;
+                $d = $uy - $f;
+                $escaped = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $item['text']);
+                $ops .= sprintf(
+                    "BT\n/TdTplFont %s Tf\n0.059 0.090 0.165 rg\n%s %s %s %s %s %s Tm\n(%s) Tj\nET\n",
+                    $this->num($fontSize),
+                    $this->num($a),
+                    $this->num($b),
+                    $this->num($c),
+                    $this->num($d),
+                    $this->num($e),
+                    $this->num($f),
+                    $escaped
+                );
+            }
+            $ops .= "Q\n";
+
+            $resNode = $this->inherited($pageObjNum, 'Resources');
+            $resolved = $resNode !== null ? $this->resolve($resNode) : null;
+            $resources = (is_array($resolved) && ($resolved['k'] ?? '') === 'dict') ? $resolved['v'] : [];
+            $fontNode = $resources['Font'] ?? null;
+            $fontResolved = $fontNode !== null ? $this->resolve($fontNode) : null;
+            $fonts = (is_array($fontResolved) && ($fontResolved['k'] ?? '') === 'dict') ? $fontResolved['v'] : [];
+            $fonts['TdTplFont'] = ['k' => 'ref', 'n' => $fontObj, 'g' => 0];
+            $resources['Font'] = ['k' => 'dict', 'v' => $fonts];
+
+            $qObj = $alloc();
+            $newObjects[$qObj] = $this->streamObject($qObj, '', "q\n");
+            $bigQObj = $alloc();
+            $newObjects[$bigQObj] = $this->streamObject($bigQObj, '', "Q\n");
+            $txtObj = $alloc();
+            $newObjects[$txtObj] = $this->streamObject($txtObj, '', $ops);
+
+            $contentsList = [];
+            if (isset($page['Contents'])) {
+                $cont = $page['Contents'];
+                if (($cont['k'] ?? '') === 'ref') {
+                    $rc = $this->resolve($cont);
+                    if (is_array($rc) && ($rc['k'] ?? '') === 'arr') {
+                        $contentsList = $rc['v'];
+                    } else {
+                        $contentsList = [$cont];
+                    }
+                } elseif (($cont['k'] ?? '') === 'arr') {
+                    $contentsList = $cont['v'];
+                }
+            }
+            array_unshift($contentsList, ['k' => 'ref', 'n' => $qObj, 'g' => 0]);
+            $contentsList[] = ['k' => 'ref', 'n' => $bigQObj, 'g' => 0];
+            $contentsList[] = ['k' => 'ref', 'n' => $txtObj, 'g' => 0];
+
+            $page['Resources'] = ['k' => 'dict', 'v' => $resources];
+            $page['Contents'] = ['k' => 'arr', 'v' => $contentsList];
+            $page['Type'] = ['k' => 'raw', 'v' => '/P#61ge'];
+
+            $gen = (int) ($this->xref[$pageObjNum]['gen'] ?? 0);
+            $newObjects[$pageObjNum] = "{$pageObjNum} {$gen} obj\n" . $this->ser(['k' => 'dict', 'v' => $page]) . "\nendobj\n";
+            $newGens[$pageObjNum] = $gen;
+        }
+
         $out = $this->pdf;
         if (!str_ends_with($out, "\n")) {
             $out .= "\n";

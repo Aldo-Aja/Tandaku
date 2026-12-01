@@ -34,6 +34,12 @@ if (in_array($currentRole, ['super_admin', 'admin_prodi', 'admin_jurusan'], true
             'icon'  => 'fa-solid fa-users-gear',
         ],
         [
+            'id'    => 'template_admin',
+            'label' => 'Template Dokumen',
+            'url'   => '/template-admin',
+            'icon'  => 'fa-solid fa-file-circle-plus',
+        ],
+        [
             'id'    => 'notifikasi',
             'label' => 'Notifikasi',
             'url'   => '/notifikasi',

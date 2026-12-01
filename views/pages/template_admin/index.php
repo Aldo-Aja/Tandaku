@@ -1,0 +1,416 @@
+<?php
+$tplList = is_array($templates ?? null) ? $templates : [];
+$signersList = is_array($signers ?? null) ? $signers : [];
+$categories = [
+    'Administrasi Akademik',
+    'Kerjasama & Magang',
+    'Akademik / Tugas Akhir',
+    'Kegiatan & Lomba',
+    'Kemahasiswaan',
+    'Penelitian',
+];
+$publishedCount = count(array_filter($tplList, static fn(array $t): bool => !empty($t['is_published'])));
+?>
+<div class="document-page admin-monitoring-page tpl-admin-page">
+    <div class="page-header-strip mb-4">
+        <span class="page-eyebrow">MANAJEMEN TEMPLATE PUBLIK</span>
+        <h1 class="page-title mb-1">Template Dokumen</h1>
+        <p class="page-subtitle mb-0">Unggah PDF template resmi, atur posisi token isian otomatis (<code>{{Nama}}</code>, <code>{{NIM}}</code>, dll.), tinjau hasil preview, lalu terbitkan ke mahasiswa.</p>
+    </div>
+
+    <?php partial('alert'); ?>
+
+    <div class="row g-4 align-items-start">
+        <!-- Form Unggah Template Baru -->
+        <div class="col-lg-5">
+            <div class="dashboard-table-card admin-monitoring-card tpl-admin-card">
+                <div class="dashboard-table-header">
+                    <h2 class="section-card-title mb-0">Unggah Template PDF Baru</h2>
+                    <span class="admin-queue-count-pill font-mono">Draft</span>
+                </div>
+
+                <form action="/template-admin/store" method="POST" enctype="multipart/form-data" class="tpl-admin-form" id="tplUploadForm">
+                    <?= \App\Helpers\Csrf::field() ?>
+
+                    <div class="tpl-field-group">
+                        <label for="tplTitle" class="doc-filter-label">Judul Template</label>
+                        <input type="text" class="form-control tpl-input" id="tplTitle" name="title" maxlength="200" placeholder="Mis. Surat Pengantar Magang" required>
+                    </div>
+
+                    <div class="tpl-field-group">
+                        <label for="tplCategory" class="doc-filter-label">Kategori Dokumen</label>
+                        <select class="form-select tpl-input" id="tplCategory" name="category">
+                            <?php foreach ($categories as $cat): ?>
+                                <option value="<?= e($cat) ?>"><?= e($cat) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="tpl-field-group">
+                        <label for="tplDesc" class="doc-filter-label">Deskripsi Singkat</label>
+                        <textarea class="form-control tpl-input" id="tplDesc" name="description" rows="2" placeholder="Keterangan singkat kegunaan surat template..."></textarea>
+                    </div>
+
+                    <!-- Pemilih Penandatangan Khusus Dosen (Klik Langsung + Searchbar, Tanpa Ctrl/Cmd) -->
+                    <div class="tpl-field-group">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <label for="dosenSignerSearch" class="doc-filter-label mb-0">Penandatangan Default (Khusus Dosen)</label>
+                            <span class="small text-muted font-mono" id="selectedDosenCount">0 dipilih</span>
+                        </div>
+
+                        <div class="tpl-search-wrap mb-2">
+                            <i class="fa-solid fa-magnifying-glass tpl-search-icon" aria-hidden="true"></i>
+                            <input
+                                type="search"
+                                class="form-control tpl-input tpl-search-input"
+                                id="dosenSignerSearch"
+                                placeholder="Cari nama atau jabatan dosen..."
+                                autocomplete="off"
+                            >
+                        </div>
+
+                        <div id="selectedDosenChips" class="tpl-selected-chips mb-2" aria-live="polite"></div>
+                        <div id="selectedDosenHiddenInputs"></div>
+
+                        <div class="tpl-dosen-list" id="dosenSignerList" role="listbox" aria-label="Daftar Dosen Penandatangan">
+                            <?php if (empty($signersList)): ?>
+                                <div class="p-3 text-center small text-muted">Belum ada akun dosen aktif di sistem.</div>
+                            <?php else: ?>
+                                <?php foreach ($signersList as $s): ?>
+                                    <?php
+                                    $sid = (string) ($s['id'] ?? '');
+                                    $sName = (string) ($s['name'] ?? 'Dosen');
+                                    $sStage = (string) ($s['stage'] ?? ($s['role'] ?? 'Dosen'));
+                                    ?>
+                                    <button
+                                        type="button"
+                                        class="tpl-dosen-item"
+                                        data-signer-id="<?= e($sid) ?>"
+                                        data-signer-name="<?= e($sName) ?>"
+                                        data-signer-stage="<?= e($sStage) ?>"
+                                        data-search-text="<?= e(strtolower($sName . ' ' . $sStage)) ?>"
+                                        aria-pressed="false"
+                                    >
+                                        <span class="tpl-dosen-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
+                                        <span class="tpl-dosen-meta">
+                                            <span class="tpl-dosen-name"><?= e($sName) ?></span>
+                                            <span class="tpl-dosen-stage"><?= e($sStage) ?></span>
+                                        </span>
+                                        <span class="tpl-dosen-order-badge d-none"></span>
+                                    </button>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                            <div id="dosenSearchEmpty" class="p-3 text-center small text-muted d-none">
+                                Nama dosen tidak ditemukan.
+                            </div>
+                        </div>
+                        <div class="form-text mt-1">Klik langsung nama dosen sesuai urutan tanda tangan (tidak perlu menekan Ctrl/Cmd).</div>
+                    </div>
+
+                    <div class="tpl-field-group">
+                        <label for="tplPdfFile" class="doc-filter-label">Berkas PDF Template (Maks. 10 MB)</label>
+                        <input type="file" class="form-control tpl-input" id="tplPdfFile" name="template_pdf" accept=".pdf,application/pdf" required>
+                        <div class="form-text">Gunakan token <code>{{Nama}}</code>, <code>{{NIM}}</code>, <code>{{Prodi}}</code>, <code>{{Kelas}}</code>, <code>{{Tanggal}}</code> atau label <code>Nama :</code> di PDF agar terdeteksi otomatis.</div>
+                    </div>
+
+                    <button type="submit" class="btn-tpl-primary w-100 mt-2">
+                        <i class="fa-solid fa-cloud-arrow-up me-2" aria-hidden="true"></i>Unggah &amp; Atur Posisi Field
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Daftar Template Terdaftar -->
+        <div class="col-lg-7">
+            <div class="dashboard-table-card document-list-card admin-monitoring-card">
+                <div class="dashboard-table-header document-table-header">
+                    <h2 class="section-card-title mb-0">Daftar Template Dokumen</h2>
+                    <span class="admin-queue-count-pill font-mono"><?= $publishedCount ?> Publik / <?= count($tplList) ?> Total</span>
+                </div>
+
+                <?php if (empty($tplList)): ?>
+                    <div class="p-4">
+                        <?php partial('empty-state', [
+                            'title'    => 'Belum ada template unggahan Admin',
+                            'subtitle' => 'Unggah berkas PDF template di sebelah kiri untuk mengatur posisi {{Nama}} dkk, preview hasil, dan menerbitkannya ke mahasiswa.',
+                        ]); ?>
+                    </div>
+                <?php else: ?>
+                    <div class="table-responsive document-table-responsive">
+                        <table class="table document-table admin-monitoring-table mb-0 align-middle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">TEMPLATE</th>
+                                    <th scope="col">FIELD</th>
+                                    <th scope="col">STATUS</th>
+                                    <th scope="col" class="text-end">AKSI</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($tplList as $tpl): ?>
+                                    <tr>
+                                        <td>
+                                            <div class="doc-title-cell"><?= e($tpl['title']) ?></div>
+                                            <div class="doc-sub-cell"><?= e($tpl['category']) ?> &middot; <?= e($tpl['updated_display'] ?: $tpl['updated_at']) ?></div>
+                                        </td>
+                                        <td>
+                                            <span class="font-mono small text-muted"><?= count($tpl['fields'] ?? []) ?> token</span>
+                                        </td>
+                                        <td>
+                                            <?php if (!empty($tpl['is_published'])): ?>
+                                                <span class="status-badge status-selesai"><span class="status-dot"></span>Publik</span>
+                                            <?php else: ?>
+                                                <span class="status-badge status-menunggu"><span class="status-dot"></span>Draft</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-end">
+                                            <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                                                <a href="/template-admin/editor?id=<?= (int) $tpl['id'] ?>" class="btn-table-action">
+                                                    Atur &amp; Preview
+                                                </a>
+                                                <form action="/template-admin/publish" method="POST" class="d-inline">
+                                                    <?= \App\Helpers\Csrf::field() ?>
+                                                    <input type="hidden" name="id" value="<?= (int) $tpl['id'] ?>">
+                                                    <input type="hidden" name="publish" value="<?= !empty($tpl['is_published']) ? '0' : '1' ?>">
+                                                    <button type="submit" class="btn-tpl-inline <?= !empty($tpl['is_published']) ? 'is-muted' : 'is-publish' ?>">
+                                                        <?= !empty($tpl['is_published']) ? 'Tarik' : 'Terbitkan' ?>
+                                                    </button>
+                                                </form>
+                                                <form action="/template-admin/delete" method="POST" class="d-inline" onsubmit="return confirm('Hapus template ini?');">
+                                                    <?= \App\Helpers\Csrf::field() ?>
+                                                    <input type="hidden" name="id" value="<?= (int) $tpl['id'] ?>">
+                                                    <button type="submit" class="btn-tpl-inline is-danger" title="Hapus template" aria-label="Hapus template">
+                                                        <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.tpl-admin-card { padding: 0; overflow: hidden; }
+.tpl-admin-form { padding: 20px 24px 24px; }
+.tpl-field-group { margin-bottom: 16px; }
+.tpl-input {
+    border: 1px solid #d5d9eb;
+    border-radius: 10px;
+    font-size: 14px;
+    padding: 9px 12px;
+    color: #0f172a;
+}
+.tpl-input:focus {
+    border-color: #5e4ae3;
+    box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+}
+.tpl-search-wrap { position: relative; }
+.tpl-search-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 13px;
+    pointer-events: none;
+}
+.tpl-search-input { padding-left: 34px; }
+.tpl-selected-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tpl-selected-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #eef2ff;
+    color: #3730a3;
+    border: 1px solid #c7d2fe;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.tpl-selected-chip button {
+    border: none;
+    background: transparent;
+    color: #4f46e5;
+    padding: 0;
+    line-height: 1;
+    cursor: pointer;
+    font-size: 14px;
+}
+.tpl-dosen-list {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    max-height: 220px;
+    overflow-y: auto;
+    background: #ffffff;
+}
+.tpl-dosen-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: none;
+    border-bottom: 1px solid #f1f5f9;
+    background: #ffffff;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+.tpl-dosen-item:last-child { border-bottom: none; }
+.tpl-dosen-item:hover { background: #f8fafc; }
+.tpl-dosen-item.is-selected { background: #f5f3ff; }
+.tpl-dosen-check {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    border: 1.5px solid #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: transparent;
+    flex-shrink: 0;
+}
+.tpl-dosen-item.is-selected .tpl-dosen-check {
+    background: #5e4ae3;
+    border-color: #5e4ae3;
+    color: #ffffff;
+}
+.tpl-dosen-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.tpl-dosen-name { font-size: 13px; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tpl-dosen-stage { font-size: 11.5px; color: #64748b; }
+.tpl-dosen-order-badge {
+    min-width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: #5e4ae3;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+}
+.btn-tpl-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 42px;
+    padding: 0 18px;
+    border: none;
+    border-radius: 10px;
+    background: #5e4ae3;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+.btn-tpl-primary:hover { background: #4f3cd1; color: #ffffff; }
+.btn-tpl-inline {
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid #d5d9eb;
+    background: #ffffff;
+    color: #334155;
+    cursor: pointer;
+}
+.btn-tpl-inline.is-publish { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+.btn-tpl-inline.is-danger { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const searchInput = document.getElementById('dosenSignerSearch');
+    const items = Array.from(document.querySelectorAll('#dosenSignerList .tpl-dosen-item'));
+    const emptyEl = document.getElementById('dosenSearchEmpty');
+    const chipsEl = document.getElementById('selectedDosenChips');
+    const hiddenWrap = document.getElementById('selectedDosenHiddenInputs');
+    const countEl = document.getElementById('selectedDosenCount');
+    const selectedOrder = [];
+
+    const syncSelectionUI = () => {
+        if (countEl) countEl.textContent = `${selectedOrder.length} dipilih`;
+        if (chipsEl) chipsEl.innerHTML = '';
+        if (hiddenWrap) hiddenWrap.innerHTML = '';
+
+        selectedOrder.forEach((id, idx) => {
+            const btn = items.find((el) => el.getAttribute('data-signer-id') === id);
+            if (!btn) return;
+            const name = btn.getAttribute('data-signer-name') || 'Dosen';
+
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = 'signer_ids[]';
+            hidden.value = id;
+            hiddenWrap.appendChild(hidden);
+
+            const chip = document.createElement('span');
+            chip.className = 'tpl-selected-chip';
+            chip.innerHTML = `<span>${idx + 1}. ${name}</span><button type="button" aria-label="Hapus ${name}">&times;</button>`;
+            chip.querySelector('button').addEventListener('click', () => {
+                const pos = selectedOrder.indexOf(id);
+                if (pos >= 0) selectedOrder.splice(pos, 1);
+                syncSelectionUI();
+            });
+            chipsEl.appendChild(chip);
+        });
+
+        items.forEach((el) => {
+            const id = el.getAttribute('data-signer-id') || '';
+            const idx = selectedOrder.indexOf(id);
+            const isSel = idx >= 0;
+            el.classList.toggle('is-selected', isSel);
+            el.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+            const badge = el.querySelector('.tpl-dosen-order-badge');
+            if (badge) {
+                badge.textContent = isSel ? String(idx + 1) : '';
+                badge.classList.toggle('d-none', !isSel);
+            }
+        });
+    };
+
+    items.forEach((el) => {
+        el.addEventListener('click', () => {
+            const id = el.getAttribute('data-signer-id') || '';
+            if (!id) return;
+            const idx = selectedOrder.indexOf(id);
+            if (idx >= 0) selectedOrder.splice(idx, 1);
+            else selectedOrder.push(id);
+            syncSelectionUI();
+        });
+    });
+
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            const q = searchInput.value.trim().toLowerCase();
+            let visibleCount = 0;
+            items.forEach((el) => {
+                const hay = el.getAttribute('data-search-text') || '';
+                const show = q === '' || hay.includes(q);
+                el.classList.toggle('d-none', !show);
+                if (show) visibleCount++;
+            });
+            if (emptyEl) emptyEl.classList.toggle('d-none', visibleCount > 0);
+        });
+    }
+
+    if (items.length > 0) {
+        const firstId = items[0].getAttribute('data-signer-id');
+        if (firstId) selectedOrder.push(firstId);
+    }
+    syncSelectionUI();
+});
+</script>

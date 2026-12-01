@@ -11,6 +11,7 @@ use App\Helpers\Session;
 use App\Models\Document;
 use App\Models\User;
 use App\Services\ProsesKriptografi;
+use App\Services\QrCodeService;
 use Throwable;
 
 class SigningController extends Controller
@@ -310,10 +311,15 @@ class SigningController extends Controller
             return;
         }
 
+        $visualMode = strtolower($this->scalarInput($_POST, 'visual_mode'));
+        if (!in_array($visualMode, ['qr_and_signature', 'signature_only', 'qr_only'], true)) {
+            $visualMode = 'qr_and_signature';
+        }
+
         $sigState = User::getSignatureState($user);
         $sigDataUri = (string) ($sigState['preview_src'] ?? '');
         $sigPngBin = Document::decodePngDataUri($sigDataUri);
-        if (($sigState['active_cert'] ?? null) === null || $sigPngBin === null) {
+        if ($visualMode !== 'qr_only' && (($sigState['active_cert'] ?? null) === null || $sigPngBin === null)) {
             Session::setFlash('danger', 'Anda belum memiliki Tanda Tangan Digital aktif. Silakan gambar dan simpan TTD di menu Master TTD & PIN terlebih dahulu.');
             $this->redirect('/master-ttd');
             return;
@@ -327,9 +333,13 @@ class SigningController extends Controller
             return;
         }
 
+        $stampAsset = $this->resolveStampAssetForMode($visualMode, (string) $doc['id'], $sigPngBin, $sigDataUri);
+        $stampBin = $stampAsset['bin'];
+        $stampDataUri = $stampAsset['data_uri'];
+
         $rawPdfBytes = $this->resolveSourcePdfBytes($doc, $user);
         $totalPages = max(1, count(\App\Services\HashMachine::extractDeterministicPages($rawPdfBytes)));
-        $placement = $this->extractPlacementFromPost($_POST, $totalPages, $sigDataUri);
+        $placement = $this->extractPlacementFromPost($_POST, $totalPages, $stampDataUri);
 
         $cryptoResult = [];
         $isFinalStep = Document::isFinalSigningStep($doc, $user);
@@ -337,7 +347,7 @@ class SigningController extends Controller
             if ($isFinalStep) {
                 $allStamps = Document::signatureStampsForDocument((int) ($doc['db_id'] ?? 0));
                 $allStamps[] = [
-                    'image' => $sigPngBin,
+                    'image' => $stampBin,
                     'page'  => $placement['page'],
                     'x'     => $placement['x'],
                     'y'     => $placement['y'],
@@ -383,7 +393,7 @@ class SigningController extends Controller
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
 
-        if (!in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true)) {
+        if (!in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true) || !Auth::can('bulk_sign')) {
             Session::setFlash('danger', 'Akses ditolak: role Anda tidak diizinkan melakukan Bulk Sign.');
             $this->redirect('/dokumen');
             return;
@@ -449,10 +459,15 @@ class SigningController extends Controller
             $validDocs[] = $doc;
         }
 
+        $visualMode = strtolower($this->scalarInput($_POST, 'visual_mode'));
+        if (!in_array($visualMode, ['qr_and_signature', 'signature_only', 'qr_only'], true)) {
+            $visualMode = 'qr_and_signature';
+        }
+
         $sigState = User::getSignatureState($user);
         $sigDataUri = (string) ($sigState['preview_src'] ?? '');
         $sigPngBin = Document::decodePngDataUri($sigDataUri);
-        if (($sigState['active_cert'] ?? null) === null || $sigPngBin === null) {
+        if ($visualMode !== 'qr_only' && (($sigState['active_cert'] ?? null) === null || $sigPngBin === null)) {
             Session::setFlash('danger', 'Anda belum memiliki Tanda Tangan Digital aktif. Silakan gambar dan simpan TTD di menu Master TTD & PIN terlebih dahulu.');
             $this->redirect('/master-ttd');
             return;
@@ -483,41 +498,42 @@ class SigningController extends Controller
             return;
         }
 
-        $bulkNaturalW = $this->computeNaturalSignatureWidth($sigPngBin);
-
-        $defaultPlacement = [
-            'image' => $sigDataUri,
-            'page'  => 1,
-            'x'     => 0.62,
-            'y'     => 0.74,
-            'w'     => $bulkNaturalW,
-        ];
-
         $finalizedBatch = [];
         $finalizedCount = 0;
         try {
             foreach ($validDocs as $docItem) {
+                $docStampAsset = $this->resolveStampAssetForMode($visualMode, (string) $docItem['id'], $sigPngBin, $sigDataUri);
+                $docStampBin = $docStampAsset['bin'];
+                $docPlacement = [
+                    'image' => $docStampAsset['data_uri'],
+                    'page'  => 1,
+                    'x'     => 0.62,
+                    'y'     => 0.74,
+                    'w'     => $this->computeNaturalSignatureWidth($docStampBin),
+                ];
+
                 $isFinal = Document::isFinalSigningStep($docItem, $user);
                 $crypto = [];
                 if ($isFinal) {
                     $allStamps = Document::signatureStampsForDocument((int) ($docItem['db_id'] ?? 0));
                     $allStamps[] = [
-                        'image' => $sigPngBin,
-                        'page'  => $defaultPlacement['page'],
-                        'x'     => $defaultPlacement['x'],
-                        'y'     => $defaultPlacement['y'],
-                        'w'     => $defaultPlacement['w'],
+                        'image' => $docStampBin,
+                        'page'  => $docPlacement['page'],
+                        'x'     => $docPlacement['x'],
+                        'y'     => $docPlacement['y'],
+                        'w'     => $docPlacement['w'],
                     ];
                     $crypto = ProsesKriptografi::finalize($docItem, $user, null, null, $allStamps);
                     $finalizedCount++;
                 }
                 $finalizedBatch[] = [
-                    'doc'    => $docItem,
-                    'crypto' => $crypto,
+                    'doc'       => $docItem,
+                    'crypto'    => $crypto,
+                    'placement' => $docPlacement,
                 ];
             }
             foreach ($finalizedBatch as $batchEntry) {
-                Document::recordSignature($user, $batchEntry['doc'], $batchEntry['crypto'], $defaultPlacement);
+                Document::recordSignature($user, $batchEntry['doc'], $batchEntry['crypto'], $batchEntry['placement']);
             }
         } catch (Throwable) {
             // Bersihkan berkas .enc yang sudah telanjur dibuat pada batch ini bila terjadi kegagalan di tengah
@@ -553,7 +569,7 @@ class SigningController extends Controller
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
 
-        if (!in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true)) {
+        if (!in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true) || !Auth::can('catatan_revisi')) {
             Session::setFlash('danger', 'Akses ditolak: role Anda tidak diizinkan mengirimkan catatan revisi peninjau.');
             $this->redirect('/dokumen');
             return;
@@ -1008,5 +1024,81 @@ class SigningController extends Controller
         } catch (Throwable) {
             // Abaikan error notifikasi agar permintaan revisi tetap aman
         }
+    }
+
+    /**
+     * Pratinjau PNG QR Code berlogo PNJ (atau komposit QR + TTD) untuk kotak draggable di viewer PDF.
+     */
+    public function qrPreview(): void
+    {
+        Auth::requireAuth();
+
+        $user = Auth::user();
+        $userRole = $user['role'] ?? 'mahasiswa';
+        if (!in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true)) {
+            http_response_code(403);
+            exit;
+        }
+
+        $docId = $this->scalarInput($_GET, 'id');
+        $mode = strtolower($this->scalarInput($_GET, 'mode'));
+        if (!in_array($mode, ['qr_and_signature', 'qr_only', 'signature_only'], true)) {
+            $mode = 'qr_and_signature';
+        }
+
+        $doc = Document::findForSigning($docId, $user);
+        if ($doc === null) {
+            http_response_code(404);
+            exit;
+        }
+
+        $sigState = User::getSignatureState($user);
+        $sigDataUri = (string) ($sigState['preview_src'] ?? '');
+        $sigPngBin = Document::decodePngDataUri($sigDataUri);
+
+        if ($mode === 'signature_only' && $sigPngBin !== null) {
+            $png = $sigPngBin;
+        } else {
+            $asset = $this->resolveStampAssetForMode($mode, (string) $doc['id'], $sigPngBin, $sigDataUri);
+            $png = $asset['bin'];
+        }
+
+        header('Content-Type: image/png');
+        header('Cache-Control: private, no-store, max-age=0');
+        header('X-Content-Type-Options: nosniff');
+        echo $png;
+    }
+
+    /**
+     * @return array{bin: string, data_uri: string}
+     */
+    private function resolveStampAssetForMode(
+        string $visualMode,
+        string $docCode,
+        ?string $sigPngBin,
+        string $sigDataUri
+    ): array {
+        if ($visualMode === 'signature_only' && $sigPngBin !== null) {
+            return [
+                'bin'      => $sigPngBin,
+                'data_uri' => $sigDataUri,
+            ];
+        }
+
+        $qrSize = $visualMode === 'qr_only' ? 320 : 260;
+        $qrPng = QrCodeService::generateVerificationQrPng($docCode, '', $qrSize);
+
+        if ($visualMode === 'qr_and_signature' && $sigPngBin !== null) {
+            $comboPng = QrCodeService::composeQrAndSignaturePng($qrPng, $sigPngBin);
+            return [
+                'bin'      => $comboPng,
+                'data_uri' => 'data:image/png;base64,' . base64_encode($comboPng),
+            ];
+        }
+
+        return [
+            'bin'      => $qrPng,
+            'data_uri' => 'data:image/png;base64,' . base64_encode($qrPng),
+        ];
     }
 }

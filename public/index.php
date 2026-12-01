@@ -100,6 +100,66 @@ switch ($uri) {
         $auditController->index();
         break;
 
+    case '/template-admin':
+        $tplAdminController = new \App\Controllers\TemplateAdminController();
+        $tplAdminController->index();
+        break;
+
+    case '/template-admin/store':
+        $tplAdminController = new \App\Controllers\TemplateAdminController();
+        if ($method === 'POST') {
+            $tplAdminController->store();
+        } else {
+            header('Location: /template-admin');
+            exit;
+        }
+        break;
+
+    case '/template-admin/editor':
+        $tplAdminController = new \App\Controllers\TemplateAdminController();
+        $tplAdminController->editor();
+        break;
+
+    case '/template-admin/raw-pdf':
+        $tplAdminController = new \App\Controllers\TemplateAdminController();
+        $tplAdminController->rawPdf();
+        break;
+
+    case '/template-admin/preview-filled':
+        $tplAdminController = new \App\Controllers\TemplateAdminController();
+        $tplAdminController->previewFilled();
+        break;
+
+    case '/template-admin/save-fields':
+        $tplAdminController = new \App\Controllers\TemplateAdminController();
+        if ($method === 'POST') {
+            $tplAdminController->saveFields();
+        } else {
+            header('Location: /template-admin');
+            exit;
+        }
+        break;
+
+    case '/template-admin/publish':
+        $tplAdminController = new \App\Controllers\TemplateAdminController();
+        if ($method === 'POST') {
+            $tplAdminController->togglePublish();
+        } else {
+            header('Location: /template-admin');
+            exit;
+        }
+        break;
+
+    case '/template-admin/delete':
+        $tplAdminController = new \App\Controllers\TemplateAdminController();
+        if ($method === 'POST') {
+            $tplAdminController->delete();
+        } else {
+            header('Location: /template-admin');
+            exit;
+        }
+        break;
+
     case '/revisi':
     case '/catatan-revisi':
         $revisionController = new \App\Controllers\RevisionController();
@@ -130,6 +190,11 @@ switch ($uri) {
     case '/pengesahan/preview':
         $signingController = new \App\Controllers\SigningController();
         $signingController->previewPdf();
+        break;
+
+    case '/pengesahan/qr-preview':
+        $signingController = new \App\Controllers\SigningController();
+        $signingController->qrPreview();
         break;
 
     case '/pengesahan/sign':
@@ -188,6 +253,16 @@ switch ($uri) {
     case '/dokumen/unduh':
         $documentController = new \App\Controllers\DocumentController();
         $documentController->download();
+        break;
+
+    case '/dokumen/unduh-kustom':
+        $documentController = new \App\Controllers\DocumentController();
+        if ($method === 'POST') {
+            $documentController->downloadCustom();
+        } else {
+            header('Location: /dokumen');
+            exit;
+        }
         break;
 
     case '/dokumen/pratinjau':
@@ -416,6 +491,36 @@ switch ($uri) {
         } else {
             $verificationController->index();
         }
+        break;
+
+    case '/alat-pdf':
+        $pdfToolController = new \App\Controllers\PdfToolController();
+        $pdfToolController->index();
+        break;
+
+    case '/alat-pdf/compress':
+        $pdfToolController = new \App\Controllers\PdfToolController();
+        if ($method === 'POST') {
+            $pdfToolController->compress();
+        } else {
+            header('Location: /alat-pdf?tab=compress');
+            exit;
+        }
+        break;
+
+    case '/alat-pdf/merge':
+        $pdfToolController = new \App\Controllers\PdfToolController();
+        if ($method === 'POST') {
+            $pdfToolController->merge();
+        } else {
+            header('Location: /alat-pdf?tab=merge');
+            exit;
+        }
+        break;
+
+    case '/alat-pdf/unduh':
+        $pdfToolController = new \App\Controllers\PdfToolController();
+        $pdfToolController->download();
         break;
 
     default:

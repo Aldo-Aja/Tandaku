@@ -129,13 +129,29 @@ class ProsesKriptografi
     }
 
     /**
+     * Format teks watermark footer pojok kiri bawah beserta tanggal dan jam pengesahan final (WIB).
+     */
+    private static function formatFooterWatermark(string $docId, string $verificationCode): string
+    {
+        $nowWib = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Jakarta')))->format('d-m-Y H:i');
+        return "{$docId} . Kode: {$verificationCode} . Disahkan: {$nowWib} WIB";
+    }
+
+    /**
      * Sisipkan watermark footer pojok kiri bawah ke PDF sederhana yang dihasilkan aplikasi tanpa merusak berkas eksternal.
      */
     private static function applyFooterWatermarkIfSupported(string $pdfBytes, string $docId, string $verificationCode): string
     {
-        $watermark = "{$docId} . Kode: {$verificationCode}";
-        if (str_contains($pdfBytes, $watermark)) {
+        $watermark = self::formatFooterWatermark($docId, $verificationCode);
+        if (str_contains($pdfBytes, "{$docId} . Kode: {$verificationCode}")) {
             return $pdfBytes;
+        }
+
+        // Gunakan PdfSignatureStamper agar semua PDF (internal maupun eksternal terkompresi/multi-halaman) mendapat watermark footer pojok kiri bawah
+        try {
+            return PdfSignatureStamper::stampFooterWatermark($pdfBytes, $watermark);
+        } catch (Throwable) {
+            // Fallback ke penyisipan stream sederhana jika struktur PDF tidak didukung stamper
         }
 
         $esc = static fn(string $s): string => str_replace(
@@ -189,7 +205,7 @@ class ProsesKriptografi
         $title = (string) ($doc['title'] ?? 'Dokumen Resmi Jurusan TIK PNJ');
         $owner = (string) ($doc['owner'] ?? 'Mahasiswa');
         $signerName = (string) ($signerUser['name'] ?? ($doc['signer'] ?? 'Dosen Penandatangan'));
-        $watermark = "{$docId} . Kode: {$verificationCode}";
+        $watermark = self::formatFooterWatermark($docId, $verificationCode);
 
         $esc = static fn(string $s): string => str_replace(
             ['\\', '(', ')'],

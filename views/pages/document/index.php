@@ -332,15 +332,105 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                     </div>
                 </div>
 
-                <div class="mhs-preview-header-actions">
+                <div class="mhs-preview-header-actions position-relative">
                     <a href="/pelacakan/detail" id="completedPreviewTrackingLink" class="btn-mhs-modal-secondary">
                         <i class="fa-solid fa-route" aria-hidden="true"></i>
                         <span>Pelacakan Berkas</span>
                     </a>
-                    <a href="/dokumen/unduh" id="completedPreviewDownloadLink" class="btn-mhs-modal-primary">
-                        <i class="fa-solid fa-download" aria-hidden="true"></i>
-                        <span>Unduh PDF</span>
-                    </a>
+                    <div class="mhs-download-popover-wrap">
+                        <button
+                            type="button"
+                            id="btnToggleDownloadOptions"
+                            class="btn-mhs-modal-primary"
+                            aria-expanded="false"
+                            aria-controls="completedDownloadPopover"
+                        >
+                            <span>Atur Unduh</span>
+                        </button>
+
+                        <div
+                            id="completedDownloadPopover"
+                            class="mhs-download-popover d-none"
+                            role="dialog"
+                            aria-label="Pengaturan Unduh dan Merge Dokumen"
+                        >
+                            <form
+                                action="/dokumen/unduh-kustom"
+                                method="POST"
+                                enctype="multipart/form-data"
+                                id="completedCustomDownloadForm"
+                            >
+                                <?= \App\Helpers\Csrf::field() ?>
+                                <input type="hidden" name="doc_id" id="customDownloadDocId" value="">
+
+                                <div class="mhs-dl-section">
+                                    <div class="mhs-dl-label-row">
+                                        <label for="customDownloadSizeNumber" class="mhs-dl-label mb-0" id="customDownloadSizeLabel">Ukuran (dalam MB)</label>
+                                        <input type="hidden" name="size_unit" id="customDownloadSizeUnit" value="mb">
+                                        <button
+                                            type="button"
+                                            class="mhs-unit-toggle"
+                                            id="btnToggleSizeUnit"
+                                            data-unit="mb"
+                                            aria-label="Ubah satuan ukuran antara MB dan KB"
+                                        >
+                                            <span class="mhs-unit-thumb" id="sizeUnitThumb">MB</span>
+                                        </button>
+                                    </div>
+                                    <div class="mhs-dl-slider-row">
+                                        <input
+                                            type="range"
+                                            class="mhs-dl-range"
+                                            id="customDownloadSizeRange"
+                                            min="0.5"
+                                            max="10"
+                                            step="0.5"
+                                            value="1"
+                                            aria-label="Slider ukuran maksimal"
+                                        >
+                                        <input
+                                            type="number"
+                                            class="mhs-dl-number"
+                                            id="customDownloadSizeNumber"
+                                            name="target_size"
+                                            min="0.5"
+                                            max="10"
+                                            step="0.5"
+                                            value="1"
+                                        >
+                                    </div>
+                                </div>
+
+                                <div class="mhs-dl-section">
+                                    <div class="mhs-dl-label">Merge File</div>
+                                    <div class="mhs-dl-toggle-row">
+                                        <span class="mhs-dl-toggle-text">Merge Dokumen</span>
+                                        <label class="mhs-dl-switch" aria-label="Aktifkan Merge Dokumen">
+                                            <input type="checkbox" name="merge_enabled" value="1" id="toggleMergeDoc">
+                                            <span class="mhs-dl-switch-slider"></span>
+                                        </label>
+                                    </div>
+                                    <div id="mergeFileInputWrap" class="mhs-dl-merge-files d-none">
+                                        <label for="mergeExtraFilesInput" class="form-label small text-muted mb-1">
+                                            Pilih berkas PDF tambahan untuk digabungkan:
+                                        </label>
+                                        <input
+                                            type="file"
+                                            class="form-control form-control-sm"
+                                            id="mergeExtraFilesInput"
+                                            name="merge_files[]"
+                                            accept=".pdf,application/pdf"
+                                            multiple
+                                        >
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="mhs-dl-submit-btn" id="btnConfirmCustomDownload">
+                                    Unduh
+                                </button>
+                            </form>
+                        </div>
+                    </div>
                     <button type="button" class="mhs-preview-close-btn" data-bs-dismiss="modal" aria-label="Tutup pratinjau">
                         <img src="/assets/images/icon_modal_close.svg" alt="" width="15" height="15" aria-hidden="true">
                     </button>
