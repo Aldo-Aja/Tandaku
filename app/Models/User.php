@@ -579,7 +579,7 @@ class User
                 if (($effectiveUntil - $now) > 0) {
                     return [
                         'ok'    => false,
-                        'error' => 'Terlalu banyak percobaan password yang gagal. Fitur Reset PIN dikunci sementara selama 15 menit demi keamanan.',
+                        'error' => 'Terlalu banyak percobaan kata sandi yang gagal. Fitur Atur Ulang PIN dikunci sementara selama 15 menit demi keamanan.',
                     ];
                 }
                 Session::remove($resetRateKey);
@@ -591,7 +591,7 @@ class User
         if ($password === '') {
             return [
                 'ok'    => false,
-                'error' => 'Password akun wajib diisi untuk mereset PIN.',
+                'error' => 'Kata sandi akun wajib diisi untuk mengatur ulang PIN.',
             ];
         }
 
@@ -670,8 +670,8 @@ class User
                 return [
                     'ok'    => false,
                     'error' => $remaining === 0
-                        ? 'Terlalu banyak percobaan password yang gagal. Fitur Reset PIN dikunci sementara selama 15 menit demi keamanan.'
-                        : "Password akun yang Anda masukkan tidak sesuai. Sisa percobaan: {$remaining}.",
+                        ? 'Terlalu banyak percobaan kata sandi yang gagal. Fitur Atur Ulang PIN dikunci sementara selama 15 menit demi keamanan.'
+                        : "Kata sandi akun yang Anda masukkan tidak sesuai. Sisa percobaan: {$remaining}.",
                 ];
             }
 
@@ -692,7 +692,7 @@ class User
             self::resetDbPinFailures($db, $userId);
 
             $activity = sprintf(
-                'Keamanan Akun: %s mereset PIN 6-digit melalui verifikasi password',
+                'Keamanan Akun: %s mengatur ulang PIN 6-digit melalui verifikasi kata sandi',
                 (string) ($existing['name'] ?? 'Pengguna')
             );
             $payloadHash = hash('sha256', (string) json_encode([
@@ -708,7 +708,7 @@ class User
             }
             return [
                 'ok'    => false,
-                'error' => 'Gagal mereset PIN ke basis data. Silakan coba kembali.',
+                'error' => 'Gagal mengatur ulang PIN ke basis data. Silakan coba kembali.',
             ];
         }
 
@@ -1247,8 +1247,8 @@ class User
         $q = self::scalarInput($queryParams, 'q');
         $sort = strtolower(self::scalarInput($queryParams, 'sort')) === 'asc' ? 'asc' : 'desc';
 
-        $perPageRaw = (int) ($queryParams['per_page'] ?? 10);
-        $perPage = in_array($perPageRaw, $perPageOptions, true) ? $perPageRaw : 10;
+        $perPageRaw = (int) ($queryParams['per_page'] ?? 5);
+        $perPage = in_array($perPageRaw, $perPageOptions, true) ? $perPageRaw : 5;
         $page = max(1, (int) ($queryParams['page'] ?? 1));
 
         $emptyResult = [
@@ -2035,7 +2035,7 @@ class User
                 ':id'     => $targetUserId,
             ]);
 
-            $actionLabel = $cleanStatus === 'inactive' ? 'Deactive Akun' : 'Aktifkan Akun';
+            $actionLabel = $cleanStatus === 'inactive' ? 'Nonaktifkan Akun' : 'Aktifkan Akun';
             $activity = sprintf(
                 '%s: %s mengubah status akun #%d %s (%s) [status: %s -> %s]',
                 $actionLabel,
@@ -2484,15 +2484,15 @@ class User
                 $errors['password'] = 'Kata sandi wajib diisi minimal 8 karakter.';
             }
             if ($passwordConfirm === '') {
-                $errors['password_confirmation'] = 'Verifikasi password wajib diisi.';
+                $errors['password_confirmation'] = 'Verifikasi kata sandi wajib diisi.';
             } elseif (!hash_equals($password, $passwordConfirm)) {
-                $errors['password_confirmation'] = 'Verifikasi password tidak cocok dengan password.';
+                $errors['password_confirmation'] = 'Verifikasi kata sandi tidak cocok dengan kata sandi.';
             }
         } elseif ($password !== '' || $passwordConfirm !== '') {
             if (strlen($password) < 8 || strlen($password) > 128) {
                 $errors['password'] = 'Kata sandi baru minimal 8 karakter (atau kosongkan bila tidak diubah).';
             } elseif (!hash_equals($password, $passwordConfirm)) {
-                $errors['password_confirmation'] = 'Verifikasi password tidak cocok dengan password baru.';
+                $errors['password_confirmation'] = 'Verifikasi kata sandi tidak cocok dengan kata sandi baru.';
             }
         }
 
@@ -2684,10 +2684,10 @@ class User
             ['task_key' => 'ttd_dokumen',      'task_label' => 'Tanda Tangani Dokumen',    'sort_order' => 3, 'allow_mahasiswa' => false, 'allow_dosen' => true,  'allow_admin' => false, 'allow_admin_prodi' => false],
             ['task_key' => 'catatan_revisi',   'task_label' => 'Beri Catatan Revisi',      'sort_order' => 4, 'allow_mahasiswa' => false, 'allow_dosen' => true,  'allow_admin' => false, 'allow_admin_prodi' => false],
             ['task_key' => 'pengesahan_final', 'task_label' => 'Pengesahan Final PDF',     'sort_order' => 5, 'allow_mahasiswa' => false, 'allow_dosen' => true,  'allow_admin' => false, 'allow_admin_prodi' => false],
-            ['task_key' => 'bulk_sign',        'task_label' => 'Bulk Sign Dokumen',        'sort_order' => 6, 'allow_mahasiswa' => false, 'allow_dosen' => true,  'allow_admin' => false, 'allow_admin_prodi' => false],
-            ['task_key' => 'akses_audit',      'task_label' => 'Akses Audit Trail Hash',   'sort_order' => 7, 'allow_mahasiswa' => false, 'allow_dosen' => false, 'allow_admin' => true,  'allow_admin_prodi' => true],
+            ['task_key' => 'bulk_sign',        'task_label' => 'TTD Massal Dokumen',        'sort_order' => 6, 'allow_mahasiswa' => false, 'allow_dosen' => true,  'allow_admin' => false, 'allow_admin_prodi' => false],
+            ['task_key' => 'akses_audit',      'task_label' => 'Akses Jejak Audit Hash',   'sort_order' => 7, 'allow_mahasiswa' => false, 'allow_dosen' => false, 'allow_admin' => true,  'allow_admin_prodi' => true],
             ['task_key' => 'kelola_peran',     'task_label' => 'Kelola Pengguna & Peran',  'sort_order' => 8, 'allow_mahasiswa' => false, 'allow_dosen' => false, 'allow_admin' => true,  'allow_admin_prodi' => true],
-            ['task_key' => 'master_ttd_pin',   'task_label' => 'Atur Master TTD & PIN',    'sort_order' => 9, 'allow_mahasiswa' => true,  'allow_dosen' => true,  'allow_admin' => false, 'allow_admin_prodi' => false],
+            ['task_key' => 'master_ttd_pin',   'task_label' => 'Kelola TTD & PIN',         'sort_order' => 9, 'allow_mahasiswa' => true,  'allow_dosen' => true,  'allow_admin' => false, 'allow_admin_prodi' => false],
         ];
     }
 
@@ -2911,19 +2911,19 @@ class User
         }
 
         if ($currentPassword === '') {
-            $errors['current_password'] = 'Password lama wajib diisi.';
+            $errors['current_password'] = 'Kata sandi lama wajib diisi.';
         }
 
         if (mb_strlen($newPassword, 'UTF-8') < 8) {
-            $errors['new_password'] = 'Password baru minimal terdiri dari 8 karakter.';
+            $errors['new_password'] = 'Kata sandi baru minimal terdiri dari 8 karakter.';
         } elseif (mb_strlen($newPassword, 'UTF-8') > 128) {
-            $errors['new_password'] = 'Password baru maksimal 128 karakter.';
+            $errors['new_password'] = 'Kata sandi baru maksimal 128 karakter.';
         }
 
         if ($confirmPassword === '') {
-            $errors['confirm_password'] = 'Verifikasi password baru wajib diisi.';
+            $errors['confirm_password'] = 'Verifikasi kata sandi baru wajib diisi.';
         } elseif (!hash_equals($newPassword, $confirmPassword)) {
-            $errors['confirm_password'] = 'Verifikasi password baru tidak cocok dengan password baru.';
+            $errors['confirm_password'] = 'Verifikasi kata sandi baru tidak cocok dengan kata sandi baru.';
         }
 
         if (!empty($errors)) {
@@ -2960,7 +2960,7 @@ class User
                 $db->rollBack();
                 return [
                     'ok'     => false,
-                    'errors' => ['current_password' => 'Password lama yang Anda masukkan tidak sesuai.'],
+                    'errors' => ['current_password' => 'Kata sandi lama yang Anda masukkan tidak sesuai.'],
                 ];
             }
 
@@ -2977,7 +2977,7 @@ class User
             ]);
 
             $activity = sprintf(
-                'Keamanan Akun: %s memperbarui password akun',
+                'Keamanan Akun: %s memperbarui kata sandi akun',
                 (string) ($existing['name'] ?? 'Pengguna')
             );
             $payloadHash = hash('sha256', (string) json_encode([
@@ -2999,7 +2999,7 @@ class User
             }
             return [
                 'ok'     => false,
-                'errors' => ['general' => 'Gagal menyimpan password baru ke basis data.'],
+                'errors' => ['general' => 'Gagal menyimpan kata sandi baru ke basis data.'],
             ];
         }
     }

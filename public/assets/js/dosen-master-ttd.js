@@ -778,7 +778,7 @@ document.addEventListener('DOMContentLoaded', function () {
     updateTtdForm.addEventListener('submit', function (e) {
       if (isPinLockedState) {
         e.preventDefault();
-        showTtdError('Terlalu banyak percobaan PIN yang gagal. Input PIN dikunci sementara selama 15 menit demi keamanan.');
+        showTtdError('Terlalu banyak percobaan PIN yang gagal. Kolom PIN dikunci sementara selama 15 menit demi keamanan.');
         return;
       }
       var pinCtrl = pinControllers['ttdPinDigit'];
@@ -883,7 +883,7 @@ document.addEventListener('DOMContentLoaded', function () {
     updatePinForm.addEventListener('submit', function (e) {
       if (isPinLockedState) {
         e.preventDefault();
-        showPinModalError('Terlalu banyak percobaan PIN yang gagal. Input PIN dikunci sementara selama 15 menit demi keamanan.');
+        showPinModalError('Terlalu banyak percobaan PIN yang gagal. Kolom PIN dikunci sementara selama 15 menit demi keamanan.');
         return;
       }
       var oldCtrl = pinControllers['oldPinDigit'];
@@ -961,7 +961,7 @@ document.addEventListener('DOMContentLoaded', function () {
       var isHidden = resetPinPasswordInput.type === 'password';
       resetPinPasswordInput.type = isHidden ? 'text' : 'password';
       btnToggleResetPinPassword.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
-      btnToggleResetPinPassword.setAttribute('aria-label', isHidden ? 'Sembunyikan password' : 'Tampilkan password');
+      btnToggleResetPinPassword.setAttribute('aria-label', isHidden ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
       var icon = btnToggleResetPinPassword.querySelector('i');
       if (icon) {
         icon.classList.toggle('fa-eye', !isHidden);
@@ -983,7 +983,7 @@ document.addEventListener('DOMContentLoaded', function () {
       }
       if (btnToggleResetPinPassword) {
         btnToggleResetPinPassword.setAttribute('aria-pressed', 'false');
-        btnToggleResetPinPassword.setAttribute('aria-label', 'Tampilkan password');
+        btnToggleResetPinPassword.setAttribute('aria-label', 'Tampilkan kata sandi');
         var icon = btnToggleResetPinPassword.querySelector('i');
         if (icon) {
           icon.classList.add('fa-eye');
@@ -1010,7 +1010,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       if (pwdVal === '') {
         e.preventDefault();
-        showResetPinModalError('Password akun wajib diisi untuk mereset PIN.');
+        showResetPinModalError('Kata sandi akun wajib diisi untuk mengatur ulang PIN.');
         if (resetPinPasswordInput) { resetPinPasswordInput.focus(); }
         return;
       }

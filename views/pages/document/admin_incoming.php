@@ -8,7 +8,7 @@ $docsList = isset($documents) && is_array($documents) ? array_values($documents)
 $pag = $pagination ?? [
     'total'       => count($docsList),
     'total_all'   => count($docsList),
-    'per_page'    => 10,
+    'per_page'    => 5,
     'per_options' => [3, 5, 10, 25, 50],
     'page'        => 1,
     'total_pages' => 1,
@@ -36,7 +36,7 @@ $preservedParams = array_filter([
 $buildIncomingUrl = static function (array $overrides) use ($pag, $preservedParams): string {
     $params = array_merge($preservedParams, [
         'page'     => (int) ($pag['page'] ?? 1),
-        'per_page' => (int) ($pag['per_page'] ?? 10),
+        'per_page' => (int) ($pag['per_page'] ?? 5),
         'sort'     => (string) ($pag['sort'] ?? 'desc'),
     ], $overrides);
 
@@ -50,7 +50,7 @@ $buildIncomingUrl = static function (array $overrides) use ($pag, $preservedPara
     return empty($clean) ? '/dokumen' : ('/dokumen?' . http_build_query($clean));
 };
 
-$resetUrl = ((int) ($pag['per_page'] ?? 10) !== 10)
+$resetUrl = ((int) ($pag['per_page'] ?? 5) !== 5)
     ? '/dokumen?' . http_build_query(['per_page' => (int) $pag['per_page']])
     : '/dokumen';
 $clearSearchUrl = $buildIncomingUrl(['q' => '', 'page' => 1]);
@@ -68,10 +68,13 @@ $previewPayloads = [];
 ?>
 <div class="document-page admin-monitoring-page">
     <!-- Header Halaman Persetujuan Dokumen Masuk (Figma 54:3903 & 54:4098) -->
-    <div class="page-header-strip mb-4">
-        <span class="page-eyebrow">PERSETUJUAN DOKUMEN</span>
-        <h1 class="page-title mb-1">Persetujuan Dokumen Masuk</h1>
-        <p class="page-subtitle mb-0">Verifikasi kelengkapan administrasi pengajuan dokumen mahasiswa Jurusan TIK sebelum dan selama proses pengesahan.</p>
+    <div class="page-header-strip page-header-with-search mb-4">
+        <div>
+            <span class="page-eyebrow">PERSETUJUAN DOKUMEN</span>
+            <h1 class="page-title mb-1">Persetujuan Dokumen Masuk</h1>
+            <p class="page-subtitle mb-0">Verifikasi kelengkapan administrasi pengajuan dokumen mahasiswa Jurusan TIK sebelum dan selama proses pengesahan.</p>
+        </div>
+        <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
     </div>
 
     <!-- Card Tabel Semua Dokumen Terdaftar -->
@@ -94,7 +97,7 @@ $previewPayloads = [];
         <!-- Bar Filter Status, Kategori, Rentang Tanggal, & Reset (Figma 61:6664) -->
         <form method="get" action="/dokumen" class="document-filter-bar admin-doc-filter-bar" data-admin-filter-form aria-label="Filter persetujuan dokumen masuk">
             <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
-            <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 10) ?>">
+            <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 5) ?>">
             <?php if (($activeFilters['q'] ?? '') !== ''): ?>
                 <input type="hidden" name="q" value="<?= e($activeFilters['q']) ?>">
             <?php endif; ?>
@@ -172,7 +175,7 @@ $previewPayloads = [];
             </div>
 
             <div class="doc-filter-actions">
-                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Reset</a>
+                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
             </div>
         </form>
 
@@ -196,10 +199,10 @@ $previewPayloads = [];
                                     ? 'Tidak ada dokumen masuk yang sesuai dengan filter atau pencarian saat ini.'
                                     : 'Belum ada dokumen masuk yang terdaftar di sistem.';
                                 partial('empty-state', [
-                                    'title'      => 'Belum Ada File',
+                                    'title'      => 'Belum Ada Berkas',
                                     'subtitle'   => $emptySubtitle,
                                     'resetUrl'   => !empty($hasFilters) ? $resetUrl : '',
-                                    'resetLabel' => 'Reset Filter',
+                                    'resetLabel' => 'Atur Ulang Filter',
                                 ]);
                                 ?>
                             </td>

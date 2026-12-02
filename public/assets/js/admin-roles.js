@@ -98,23 +98,23 @@ document.addEventListener('DOMContentLoaded', function () {
       var p1 = pwdInput.value || '';
       var p2 = confirmInput.value || '';
       if (p1 === '' && p2 === '') {
-        matchHint.textContent = 'Pastikan verifikasi password sama persis dengan password.';
+        matchHint.textContent = 'Pastikan verifikasi kata sandi sama persis dengan kata sandi.';
         matchHint.className = 'role-field-hint';
         return;
       }
       if (p2 === '') {
-        matchHint.textContent = 'Masukkan ulang password untuk verifikasi.';
+        matchHint.textContent = 'Masukkan ulang kata sandi untuk verifikasi.';
         matchHint.className = 'role-field-hint';
         return;
       }
       if (p1 === p2 && p1.length >= 8) {
-        matchHint.textContent = 'Password dan verifikasi password cocok.';
+        matchHint.textContent = 'Kata sandi dan verifikasi kata sandi cocok.';
         matchHint.className = 'role-field-hint text-success fw-semibold';
       } else if (p1 !== p2) {
-        matchHint.textContent = 'Verifikasi password belum cocok dengan password.';
+        matchHint.textContent = 'Verifikasi kata sandi belum cocok dengan kata sandi.';
         matchHint.className = 'role-field-error';
       } else {
-        matchHint.textContent = 'Password minimal 8 karakter.';
+        matchHint.textContent = 'Kata sandi minimal 8 karakter.';
         matchHint.className = 'role-field-error';
       }
     };

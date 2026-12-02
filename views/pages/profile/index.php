@@ -53,12 +53,15 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                 </p>
             </div>
 
-            <div class="account-role-pill" aria-label="Peran akun saat ini">
-                <i class="fa-solid fa-id-badge" aria-hidden="true"></i>
-                <span><?= e($roleLabel) ?></span>
-                <?php if ($positionText !== ''): ?>
-                    <span class="font-mono">· <?= e($positionText) ?></span>
-                <?php endif; ?>
+            <div class="page-header-actions d-flex align-items-center flex-wrap gap-2">
+                <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
+                <div class="account-role-pill" aria-label="Peran akun saat ini">
+                    <i class="fa-solid fa-id-badge" aria-hidden="true"></i>
+                    <span><?= e($roleLabel) ?></span>
+                    <?php if ($positionText !== ''): ?>
+                        <span class="font-mono">· <?= e($positionText) ?></span>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
     </header>
@@ -193,7 +196,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                     <i class="fa-solid fa-shield-halved"></i>
                 </div>
                 <div>
-                    <h2 id="headingGantiPassword" class="account-card-title">Ganti Password</h2>
+                    <h2 id="headingGantiPassword" class="account-card-title">Ganti Kata Sandi</h2>
                     <p class="account-card-subtitle">
                         Lindungi akun Anda dengan mengganti kata sandi secara berkala (minimal 8 karakter).
                     </p>
@@ -206,7 +209,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                 <div class="account-form-group">
                     <div class="account-label-row">
                         <label for="currentPassword" class="account-form-label">
-                            Password Lama <span class="text-danger" aria-hidden="true">*</span>
+                            Kata Sandi Lama <span class="text-danger" aria-hidden="true">*</span>
                         </label>
                     </div>
                     <div class="account-input-wrap">
@@ -215,7 +218,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                             id="currentPassword"
                             name="current_password"
                             class="account-form-control has-toggle <?= !empty($passErrors['current_password']) ? 'is-invalid' : '' ?>"
-                            placeholder="Masukkan password saat ini"
+                            placeholder="Masukkan kata sandi saat ini"
                             autocomplete="current-password"
                             required
                             <?= !empty($passErrors['current_password']) ? 'aria-invalid="true" aria-describedby="errCurrentPassword"' : '' ?>
@@ -224,7 +227,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                             type="button"
                             class="account-password-toggle"
                             data-toggle-target="currentPassword"
-                            aria-label="Tampilkan Password Lama"
+                            aria-label="Tampilkan Kata Sandi Lama"
                             aria-pressed="false"
                         >
                             <i class="fa-regular fa-eye" aria-hidden="true"></i>
@@ -241,7 +244,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                 <div class="account-form-group">
                     <div class="account-label-row">
                         <label for="newPassword" class="account-form-label">
-                            Password Baru <span class="text-danger" aria-hidden="true">*</span>
+                            Kata Sandi Baru <span class="text-danger" aria-hidden="true">*</span>
                         </label>
                     </div>
                     <div class="account-input-wrap">
@@ -261,7 +264,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                             type="button"
                             class="account-password-toggle"
                             data-toggle-target="newPassword"
-                            aria-label="Tampilkan Password Baru"
+                            aria-label="Tampilkan Kata Sandi Baru"
                             aria-pressed="false"
                         >
                             <i class="fa-regular fa-eye" aria-hidden="true"></i>
@@ -269,7 +272,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                     </div>
                     <div id="hintNewPassword" class="account-field-hint">
                         <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                        <span>Password baru wajib minimal 8 karakter.</span>
+                        <span>Kata sandi baru wajib minimal 8 karakter.</span>
                     </div>
                     <?php if (!empty($passErrors['new_password'])): ?>
                         <div id="errNewPassword" class="account-field-error" role="alert">
@@ -282,7 +285,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                 <div class="account-form-group">
                     <div class="account-label-row">
                         <label for="confirmPassword" class="account-form-label">
-                            Password Baru Verifikasi <span class="text-danger" aria-hidden="true">*</span>
+                            Verifikasi Kata Sandi Baru <span class="text-danger" aria-hidden="true">*</span>
                         </label>
                     </div>
                     <div class="account-input-wrap">
@@ -291,7 +294,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                             id="confirmPassword"
                             name="confirm_password"
                             class="account-form-control has-toggle <?= !empty($passErrors['confirm_password']) ? 'is-invalid' : '' ?>"
-                            placeholder="Ulangi password baru"
+                            placeholder="Ulangi kata sandi baru"
                             minlength="8"
                             maxlength="128"
                             autocomplete="new-password"
@@ -302,7 +305,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                             type="button"
                             class="account-password-toggle"
                             data-toggle-target="confirmPassword"
-                            aria-label="Tampilkan Password Baru Verifikasi"
+                            aria-label="Tampilkan Verifikasi Kata Sandi Baru"
                             aria-pressed="false"
                         >
                             <i class="fa-regular fa-eye" aria-hidden="true"></i>
@@ -310,7 +313,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                     </div>
                     <div id="hintConfirmPassword" class="account-field-hint">
                         <i class="fa-solid fa-check-double" aria-hidden="true"></i>
-                        <span>Pastikan sama persis dengan password baru.</span>
+                        <span>Pastikan sama persis dengan kata sandi baru.</span>
                     </div>
                     <?php if (!empty($passErrors['confirm_password'])): ?>
                         <div id="errConfirmPassword" class="account-field-error" role="alert">
@@ -362,10 +365,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const span = hintNew.querySelector('span');
             if (val.length === 0) {
                 hintNew.className = 'account-field-hint';
-                if (span) span.textContent = 'Password baru wajib minimal 8 karakter.';
+                if (span) span.textContent = 'Kata sandi baru wajib minimal 8 karakter.';
             } else if (val.length >= 8) {
                 hintNew.className = 'account-field-hint is-valid';
-                if (span) span.textContent = 'Panjang password baru memenuhi syarat (' + val.length + ' karakter).';
+                if (span) span.textContent = 'Panjang kata sandi baru memenuhi syarat (' + val.length + ' karakter).';
             } else {
                 hintNew.className = 'account-field-hint is-invalid';
                 if (span) span.textContent = 'Minimal 8 karakter (' + val.length + '/8 karakter).';
@@ -377,13 +380,13 @@ document.addEventListener('DOMContentLoaded', function () {
             const span = hintConfirm.querySelector('span');
             if (cVal.length === 0) {
                 hintConfirm.className = 'account-field-hint';
-                if (span) span.textContent = 'Pastikan sama persis dengan password baru.';
+                if (span) span.textContent = 'Pastikan sama persis dengan kata sandi baru.';
             } else if (cVal === newPwd.value) {
                 hintConfirm.className = 'account-field-hint is-valid';
-                if (span) span.textContent = 'Verifikasi password baru cocok.';
+                if (span) span.textContent = 'Verifikasi kata sandi baru cocok.';
             } else {
                 hintConfirm.className = 'account-field-hint is-invalid';
-                if (span) span.textContent = 'Verifikasi password belum cocok dengan password baru.';
+                if (span) span.textContent = 'Verifikasi kata sandi belum cocok dengan kata sandi baru.';
             }
         }
     }

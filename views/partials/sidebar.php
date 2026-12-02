@@ -11,7 +11,7 @@ if (in_array($currentRole, ['super_admin', 'admin_prodi', 'admin_jurusan'], true
     $menuItems = [
         [
             'id'    => 'dashboard',
-            'label' => 'Dashboard',
+            'label' => 'Dasbor',
             'url'   => '/dashboard',
             'icon'  => 'fa-solid fa-table-columns',
         ],
@@ -29,7 +29,7 @@ if (in_array($currentRole, ['super_admin', 'admin_prodi', 'admin_jurusan'], true
         ],
         [
             'id'    => 'roles',
-            'label' => 'Manajemen User',
+            'label' => 'Manajemen Pengguna',
             'url'   => '/peran',
             'icon'  => 'fa-solid fa-users-gear',
         ],
@@ -57,7 +57,7 @@ if (in_array($currentRole, ['super_admin', 'admin_prodi', 'admin_jurusan'], true
     $menuItems = [
         [
             'id'    => 'dashboard',
-            'label' => 'Dashboard',
+            'label' => 'Dasbor',
             'url'   => '/dashboard',
             'icon'  => 'fa-solid fa-table-columns',
         ],
@@ -81,7 +81,7 @@ if (in_array($currentRole, ['super_admin', 'admin_prodi', 'admin_jurusan'], true
         ],
         [
             'id'    => 'master_ttd',
-            'label' => 'Master TTD & PIN',
+            'label' => 'Kelola TTD & PIN',
             'url'   => '/master-ttd',
             'icon'  => 'fa-solid fa-gear',
         ],
@@ -104,7 +104,7 @@ if (in_array($currentRole, ['super_admin', 'admin_prodi', 'admin_jurusan'], true
     $menuItems = [
         [
             'id'    => 'dashboard',
-            'label' => 'Dashboard',
+            'label' => 'Dasbor',
             'url'   => '/dashboard',
             'icon'  => 'fa-solid fa-table-columns',
         ],
@@ -137,7 +137,7 @@ if (in_array($currentRole, ['super_admin', 'admin_prodi', 'admin_jurusan'], true
         ];
         $menuItems[] = [
             'id'    => 'master_ttd',
-            'label' => 'Master TTD & PIN',
+            'label' => 'Kelola TTD & PIN',
             'url'   => '/master-ttd',
             'icon'  => 'fa-solid fa-gear',
         ];
@@ -152,7 +152,7 @@ if (in_array($currentRole, ['super_admin', 'admin_prodi', 'admin_jurusan'], true
     $menuItems = [
         [
             'id'    => 'dashboard',
-            'label' => 'Dashboard',
+            'label' => 'Dasbor',
             'url'   => '/dashboard',
             'icon'  => 'fa-solid fa-table-columns',
         ],
@@ -261,7 +261,7 @@ $isProfilActive = ($currentActive === 'profil' || $currentActive === 'profile');
             </a>
                 <a href="/logout" class="sidebar-profile-action is-logout" role="menuitem">
                     <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
-                    <span>Log out</span>
+                    <span>Keluar</span>
                 </a>
             </div>
 

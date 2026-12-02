@@ -58,7 +58,7 @@ class MasterTtdController extends Controller
         }
 
         $this->render('master_ttd/index', [
-            'pageTitle'        => 'Master TTD & PIN - Tandaku',
+            'pageTitle'        => 'Kelola TTD & PIN - Tandaku',
             'activeMenu'       => 'master_ttd',
             'searchAction'     => '/master-ttd',
             'userName'         => $userName,
@@ -88,7 +88,7 @@ class MasterTtdController extends Controller
         $userRole = $user['role'] ?? 'mahasiswa';
 
         if (!in_array($userRole, self::ALLOWED_ROLES, true)) {
-            Session::setFlash('danger', 'Akses ditolak: role Anda tidak diizinkan memperbarui tanda tangan digital.');
+            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak diizinkan memperbarui tanda tangan digital.');
             $this->redirect('/dashboard');
             return;
         }
@@ -133,7 +133,7 @@ class MasterTtdController extends Controller
         $userRole = $user['role'] ?? 'mahasiswa';
 
         if (!in_array($userRole, self::ALLOWED_ROLES, true)) {
-            Session::setFlash('danger', 'Akses ditolak: role Anda tidak diizinkan memperbarui PIN penandatangan.');
+            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak diizinkan memperbarui PIN penandatangan.');
             $this->redirect('/dashboard');
             return;
         }
@@ -171,7 +171,7 @@ class MasterTtdController extends Controller
         $userRole = $user['role'] ?? 'mahasiswa';
 
         if (!in_array($userRole, self::ALLOWED_ROLES, true)) {
-            Session::setFlash('danger', 'Akses ditolak: role Anda tidak diizinkan mereset PIN penandatangan.');
+            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak diizinkan mengatur ulang PIN penandatangan.');
             $this->redirect('/dashboard');
             return;
         }
@@ -196,7 +196,7 @@ class MasterTtdController extends Controller
             return;
         }
 
-        Session::setFlash('success', 'PIN 6-digit keamanan penandatangan berhasil direset.');
+        Session::setFlash('success', 'PIN 6-digit keamanan penandatangan berhasil diatur ulang.');
         $this->redirect('/master-ttd');
     }
 

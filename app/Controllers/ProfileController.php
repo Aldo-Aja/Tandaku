@@ -144,7 +144,7 @@ class ProfileController extends Controller
         );
 
         if (!$result['ok']) {
-            $errors = $result['errors'] ?? ['general' => 'Gagal memperbarui password akun.'];
+            $errors = $result['errors'] ?? ['general' => 'Gagal memperbarui kata sandi akun.'];
             Session::set(self::SESSION_PASSWORD_ERRORS, $errors);
             Session::setFlash('danger', (string) reset($errors));
             $this->redirect('/profil');
@@ -152,7 +152,7 @@ class ProfileController extends Controller
         }
 
         Session::regenerate();
-        Session::setFlash('success', 'Password akun Anda berhasil diperbarui.');
+        Session::setFlash('success', 'Kata sandi akun Anda berhasil diperbarui.');
         $this->redirect('/profil');
     }
 

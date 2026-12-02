@@ -49,17 +49,20 @@ $resolveIcon = static function (string $type): array {
                 </p>
             </div>
 
-            <form action="/notifikasi/baca-semua" method="POST" class="flex-shrink-0">
-                <?= Csrf::field() ?>
-                <button
-                    type="submit"
-                    class="btn-notif-mark-all"
-                    <?= $unreadTotal === 0 ? 'disabled aria-disabled="true" title="Semua notifikasi sudah dibaca"' : '' ?>
-                >
-                    <i class="fa-solid fa-check-double" aria-hidden="true"></i>
-                    <span>Tandai Baca Semua</span>
-                </button>
-            </form>
+            <div class="page-header-actions d-flex align-items-center flex-wrap gap-2">
+                <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
+                <form action="/notifikasi/baca-semua" method="POST" class="flex-shrink-0">
+                    <?= Csrf::field() ?>
+                    <button
+                        type="submit"
+                        class="btn-notif-mark-all"
+                        <?= $unreadTotal === 0 ? 'disabled aria-disabled="true" title="Semua notifikasi sudah dibaca"' : '' ?>
+                    >
+                        <i class="fa-solid fa-check-double" aria-hidden="true"></i>
+                        <span>Tandai Baca Semua</span>
+                    </button>
+                </form>
+            </div>
         </div>
     </header>
 

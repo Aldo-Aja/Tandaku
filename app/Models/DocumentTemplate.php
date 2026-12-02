@@ -286,7 +286,7 @@ class DocumentTemplate
             'signer_ids'      => array_values(array_map('strval', $signerIds)),
             'fields'          => array_values($fields),
             'is_published'    => $isPub,
-            'status'          => $isPub ? 'Aktif' : 'Draft',
+            'status'          => $isPub ? 'Aktif' : 'Draf',
             'status_tone'     => $isPub ? 'success' : 'warning',
             'creator_name'    => (string) ($row['creator_name'] ?? 'Admin'),
             'updated_at'      => (string) ($row['updated_iso'] ?? date('Y-m-d')),

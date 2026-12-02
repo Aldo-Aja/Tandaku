@@ -1,7 +1,7 @@
 <?php
 $pag = $pagination ?? [
     'total'       => 0,
-    'per_page'    => 10,
+    'per_page'    => 5,
     'per_options' => [5, 10, 25, 50],
     'page'        => 1,
     'total_pages' => 1,
@@ -18,7 +18,7 @@ $navAriaLabel = $ariaLabel ?? 'Navigasi halaman';
 $buildUrl = static function (array $overrides) use ($base, $pag, $preserved): string {
     $params = array_merge($preserved, [
         'page'     => (int) ($pag['page'] ?? 1),
-        'per_page' => (int) ($pag['per_page'] ?? 10),
+        'per_page' => (int) ($pag['per_page'] ?? 5),
         'sort'     => (string) ($pag['sort'] ?? 'desc'),
     ], $overrides);
 
@@ -113,7 +113,7 @@ if ($totalPages > 1) {
         <label for="<?= e($selectElemId) ?>" class="mb-0">Menampilkan</label>
         <select name="per_page" id="<?= e($selectElemId) ?>" class="pagination-select" onchange="this.form.submit()">
             <?php foreach (($pag['per_options'] ?? [5, 10, 25, 50]) as $option): ?>
-                <option value="<?= (int) $option ?>" <?= (int) $option === (int) ($pag['per_page'] ?? 10) ? 'selected' : '' ?>>
+                <option value="<?= (int) $option ?>" <?= (int) $option === (int) ($pag['per_page'] ?? 5) ? 'selected' : '' ?>>
                     <?= (int) $option ?>
                 </option>
             <?php endforeach; ?>

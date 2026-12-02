@@ -21,7 +21,7 @@ $extraScripts = array_values(array_unique(array_merge(
 
 $pag = $pagination ?? [
     'total'       => count($documents ?? []),
-    'per_page'    => 10,
+    'per_page'    => 5,
     'per_options' => [5, 10, 25, 50],
     'page'        => 1,
     'total_pages' => 1,
@@ -33,7 +33,7 @@ $pag = $pagination ?? [
 $buildDashboardUrl = static function (array $overrides) use ($pag): string {
     $params = array_merge([
         'page'     => (int) ($pag['page'] ?? 1),
-        'per_page' => (int) ($pag['per_page'] ?? 10),
+        'per_page' => (int) ($pag['per_page'] ?? 5),
         'sort'     => (string) ($pag['sort'] ?? 'desc'),
     ], $overrides);
     return '/dashboard?' . http_build_query($params);
@@ -132,7 +132,7 @@ $emptySubtitle = $isDosenBranch
                         <tr>
                             <td colspan="5" class="document-empty-cell">
                                 <?php partial('empty-state', [
-                                    'title'    => 'Belum Ada File',
+                                    'title'    => 'Belum Ada Berkas',
                                     'subtitle' => $emptySubtitle,
                                 ]); ?>
                             </td>

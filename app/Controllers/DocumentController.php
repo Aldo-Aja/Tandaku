@@ -172,7 +172,7 @@ class DocumentController extends Controller
         $userRole = $user['role'] ?? 'mahasiswa';
 
         if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true)) {
-            Session::setFlash('danger', 'Role Anda tidak memiliki hak untuk mengajukan dokumen baru.');
+            Session::setFlash('danger', 'Peran Anda tidak memiliki hak untuk mengajukan dokumen baru.');
             $this->redirect('/dokumen');
             return;
         }
@@ -209,7 +209,7 @@ class DocumentController extends Controller
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
         if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true)) {
-            Session::setFlash('danger', 'Akses ditolak: role Anda tidak dapat mengunduh template pengajuan.');
+            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak dapat mengunduh template pengajuan.');
             $this->redirect('/dokumen');
             return;
         }
@@ -247,7 +247,7 @@ class DocumentController extends Controller
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
         if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true) || !Auth::can('ajukan_dokumen')) {
-            Session::setFlash('danger', 'Akses ditolak: role Anda tidak memiliki izin mengajukan dokumen.');
+            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak memiliki izin mengajukan dokumen.');
             $this->redirect('/dokumen');
             return;
         }
@@ -326,7 +326,7 @@ class DocumentController extends Controller
         $userRole = $user['role'] ?? 'mahasiswa';
 
         if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true)) {
-            Session::setFlash('danger', 'Role Anda tidak memiliki hak untuk meminta tanda tangan dokumen.');
+            Session::setFlash('danger', 'Peran Anda tidak memiliki hak untuk meminta tanda tangan dokumen.');
             $this->redirect('/dokumen');
             return;
         }
@@ -395,7 +395,7 @@ class DocumentController extends Controller
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
         if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true) || !Auth::can('ajukan_dokumen')) {
-            Session::setFlash('danger', 'Akses ditolak: role Anda tidak memiliki izin mengajukan dokumen.');
+            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak memiliki izin mengajukan dokumen.');
             $this->redirect('/dokumen');
             return;
         }
@@ -687,7 +687,7 @@ class DocumentController extends Controller
 
     private function maxUploadBytes(): int
     {
-        $policyMax = (int) (2.5 * 1024 * 1024);
+        $policyMax = 2 * 1024 * 1024;
         $uploadMax = $this->parseIniBytes((string) ini_get('upload_max_filesize'));
         $postMax = $this->parseIniBytes((string) ini_get('post_max_size'));
 
@@ -1178,11 +1178,11 @@ class DocumentController extends Controller
                     $ext !== 'pdf'
                     || $mime !== 'application/pdf'
                     || $size <= 0
-                    || $size > 10485760
+                    || $size > 2097152
                     || !is_string($extraBytes)
                     || !str_starts_with(ltrim(substr($extraBytes, 0, 1024)), '%PDF-')
                 ) {
-                    Session::setFlash('danger', 'Setiap berkas tambahan untuk Merge Dokumen wajib berupa PDF valid (maks. 10 MB).');
+                    Session::setFlash('danger', 'Setiap berkas tambahan untuk Gabung Dokumen wajib berupa PDF valid (maks. 2 MB).');
                     $this->redirect('/dokumen');
                     return;
                 }

@@ -10,7 +10,7 @@ $pinLockInfo = isset($pinLock) && is_array($pinLock) ? $pinLock : [];
 $isBulkPinLocked = !empty($pinLockInfo['locked']);
 $bulkLockSeconds = max(0, (int) ($pinLockInfo['remaining_seconds'] ?? 0));
 $bulkLockMsg = $isBulkPinLocked
-    ? ((string) ($pinLockInfo['error'] ?? '') !== '' ? (string) $pinLockInfo['error'] : 'Terlalu banyak percobaan PIN yang gagal. Input PIN dikunci sementara selama 15 menit demi keamanan.')
+    ? ((string) ($pinLockInfo['error'] ?? '') !== '' ? (string) $pinLockInfo['error'] : 'Terlalu banyak percobaan PIN yang gagal. Kolom PIN dikunci sementara selama 15 menit demi keamanan.')
     : '';
 $bulkLockFormatted = sprintf('%02d:%02d', (int) floor($bulkLockSeconds / 60), $bulkLockSeconds % 60);
 ?>
@@ -46,7 +46,7 @@ $bulkLockFormatted = sprintf('%02d:%02d', (int) floor($bulkLockSeconds / 60), $b
                 class="bulk-sign-btn-icon"
                 aria-hidden="true"
             >
-            <span>Konfirmasi Bulk Sign</span>
+            <span>Konfirmasi TTD Massal</span>
         </button>
     </div>
 </div>
@@ -86,9 +86,9 @@ $bulkLockFormatted = sprintf('%02d:%02d', (int) floor($bulkLockSeconds / 60), $b
                     <label for="bulkVisualMode" class="dosen-visual-mode-label">Mode Visual Tanda Tangan</label>
                     <div class="dosen-visual-select-wrap">
                         <select name="visual_mode" id="bulkVisualMode" class="form-select dosen-visual-select">
-                            <option value="qr_and_signature" selected>QR Code + Tanda Tangan Visual</option>
+                            <option value="qr_and_signature" selected>Kode QR + Tanda Tangan Visual</option>
                             <option value="signature_only">Tanda Tangan Visual Saja</option>
-                            <option value="qr_only">QR Code Saja</option>
+                            <option value="qr_only">Kode QR Saja</option>
                         </select>
                         <img
                             src="/assets/images/icon_chevron_down.svg"

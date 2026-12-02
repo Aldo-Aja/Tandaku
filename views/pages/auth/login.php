@@ -106,7 +106,7 @@
 
             <div class="auth-divider" role="separator" aria-label="atau">
                 <span class="auth-divider-line" aria-hidden="true"></span>
-                <span class="auth-divider-label">OR</span>
+                <span class="auth-divider-label">ATAU</span>
                 <span class="auth-divider-line" aria-hidden="true"></span>
             </div>
 
@@ -205,9 +205,9 @@
                     ],
                 ];
             ?>
-                <section class="auth-quick-login" aria-label="Quick Login Akun Demo Lokal">
+                <section class="auth-quick-login" aria-label="Masuk Cepat Akun Demo Lokal">
                     <div class="auth-quick-login-header">
-                        <span class="auth-quick-login-title">Quick Login (Demo Lokal)</span>
+                        <span class="auth-quick-login-title">Masuk Cepat (Demo Lokal)</span>
                     </div>
                     <div class="auth-quick-login-grid">
                         <?php foreach ($quickLoginAccounts as $acc): ?>

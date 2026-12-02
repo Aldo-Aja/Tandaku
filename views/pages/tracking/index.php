@@ -1,7 +1,10 @@
 <div class="tracking-main-page">
-    <div class="tracking-header-section mb-3">
-        <h1 class="page-title mb-1">Semua pengajuan</h1>
-        <p class="page-subtitle mb-0"><?= e($userName) ?> | <?= e($userDepartment) ?></p>
+    <div class="tracking-header-section page-header-with-search mb-3">
+        <div>
+            <h1 class="page-title mb-1">Semua pengajuan</h1>
+            <p class="page-subtitle mb-0"><?= e($userName) ?> | <?= e($userDepartment) ?></p>
+        </div>
+        <?php partial('header-search', ['searchAction' => $searchAction ?? '/pelacakan']); ?>
     </div>
 
     <hr class="tracking-divider my-4">

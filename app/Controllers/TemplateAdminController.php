@@ -15,7 +15,7 @@ use Throwable;
 
 class TemplateAdminController extends Controller
 {
-    private const MAX_UPLOAD_BYTES = 10485760; // 10 MB
+    private const MAX_UPLOAD_BYTES = 2097152; // 2 MB
 
     public function index(): void
     {
@@ -91,7 +91,7 @@ class TemplateAdminController extends Controller
         $header = ($tmp !== '' && is_readable($tmp)) ? file_get_contents($tmp, false, null, 0, 5) : '';
 
         if ($ext !== 'pdf' || $mime !== 'application/pdf' || $size <= 0 || $size > self::MAX_UPLOAD_BYTES || $header !== '%PDF-') {
-            Session::setFlash('danger', 'Berkas template harus berupa PDF yang valid (maksimal 10 MB).');
+            Session::setFlash('danger', 'Berkas template harus berupa PDF yang valid (maksimal 2 MB).');
             $this->redirect('/template-admin');
             return;
         }
@@ -119,7 +119,7 @@ class TemplateAdminController extends Controller
             'fields'          => [],
         ], (int) ($user['id'] ?? 0));
 
-        Session::setFlash('success', 'Template PDF berhasil diunggah sebagai Draft. Silakan tentukan posisi isian otomatis dan preview sebelum menerbitkan ke publik.');
+        Session::setFlash('success', 'Template PDF berhasil diunggah sebagai Draf. Silakan tentukan posisi isian otomatis dan pratinjau sebelum menerbitkan ke publik.');
         $this->redirect('/template-admin/editor?id=' . $newId);
     }
 
@@ -138,7 +138,7 @@ class TemplateAdminController extends Controller
         }
 
         $this->render('template_admin/editor', [
-            'pageTitle'    => 'Atur Posisi & Preview Template - Tandaku',
+            'pageTitle'    => 'Atur Posisi & Pratinjau Template - Tandaku',
             'activeMenu'   => 'template_admin',
             'userName'     => $user['name'] ?? 'Admin',
             'userRole'     => $user['role'] ?? 'super_admin',
@@ -225,12 +225,12 @@ class TemplateAdminController extends Controller
         $action = (string) ($_POST['after_action'] ?? 'preview');
         if ($action === 'publish') {
             DocumentTemplate::setPublished($id, true);
-            Session::setFlash('success', 'Posisi field disimpan dan template berhasil diterbitkan ke publik (halaman Ajukan Mahasiswa).');
+            Session::setFlash('success', 'Posisi kolom disimpan dan template berhasil diterbitkan ke publik (halaman Ajukan Mahasiswa).');
             $this->redirect('/template-admin');
             return;
         }
 
-        Session::setFlash('success', 'Posisi field otomatis berhasil disimpan. Silakan periksa hasil preview di bawah.');
+        Session::setFlash('success', 'Posisi kolom otomatis berhasil disimpan. Silakan periksa hasil pratinjau di bawah.');
         $this->redirect('/template-admin/editor?id=' . $id . '&show_preview=1');
     }
 
@@ -249,7 +249,7 @@ class TemplateAdminController extends Controller
         }
 
         DocumentTemplate::setPublished($id, $publish);
-        Session::setFlash('success', $publish ? 'Template berhasil diterbitkan ke publik.' : 'Template ditarik kembali ke Draft.');
+        Session::setFlash('success', $publish ? 'Template berhasil diterbitkan ke publik.' : 'Template ditarik kembali ke Draf.');
         $this->redirect('/template-admin');
     }
 

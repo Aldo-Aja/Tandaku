@@ -20,13 +20,13 @@ $idPlaceholder = ($isDosen || $isAdminGroup) ? 'Contoh: 197805122003121002' : 'C
 
 if ($isAdminGroup) {
     $subtitleText = 'Kelola identitas administrator, tingkat akses (Super Admin atau Admin Prodi), program studi cakupan, dan kata sandi akun.';
-    $backLabel = 'Kembali ke Role Management Admin';
+    $backLabel = 'Kembali ke Manajemen Peran Admin';
 } elseif ($isDosen) {
     $subtitleText = 'Kelola identitas akademik, program studi, jabatan penandatangan, dan status akun dosen Jurusan TIK.';
-    $backLabel = 'Kembali ke Role Management Dosen';
+    $backLabel = 'Kembali ke Manajemen Peran Dosen';
 } else {
     $subtitleText = 'Kelola identitas akademik, program studi, kelas, peran kemahasiswaan, dan status akun mahasiswa Jurusan TIK.';
-    $backLabel = 'Kembali ke Role Management Mahasiswa';
+    $backLabel = 'Kembali ke Manajemen Peran Mahasiswa';
 }
 
 $defaultRoleVal = match ($currentGroup) {
@@ -40,21 +40,24 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
 <div class="role-form-page">
     <!-- Header Halaman (Figma 74:7849 / 74:9633) -->
     <div class="page-header-strip mb-4">
-        <a href="<?= e($listUrl) ?>" class="role-back-link mb-2">
-            <img src="/assets/images/icon_back_chevron.svg" alt="" width="7" height="12" aria-hidden="true">
-            <span><?= e($backLabel) ?></span>
-        </a>
-        <div class="d-flex flex-wrap align-items-end justify-content-between gap-3">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
             <div>
+                <a href="<?= e($listUrl) ?>" class="role-back-link mb-2">
+                    <img src="/assets/images/icon_back_chevron.svg" alt="" width="7" height="12" aria-hidden="true">
+                    <span><?= e($backLabel) ?></span>
+                </a>
                 <h1 class="page-title mb-1"><?= e($pageHeading) ?></h1>
                 <p class="page-subtitle mb-0"><?= e($subtitleText) ?></p>
             </div>
-            <?php if ($isProdiLocked): ?>
-                <span class="role-prodi-scope-pill">
-                    <i class="fa-solid fa-lock" aria-hidden="true"></i>
-                    <span>Prodi Terkunci: <?= e($scopedProdi) ?></span>
-                </span>
-            <?php endif; ?>
+            <div class="page-header-actions d-flex align-items-center flex-wrap gap-2">
+                <?php partial('header-search', ['searchAction' => $searchAction ?? '/peran']); ?>
+                <?php if ($isProdiLocked): ?>
+                    <span class="role-prodi-scope-pill">
+                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                        <span>Prodi Terkunci: <?= e($scopedProdi) ?></span>
+                    </span>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 
@@ -68,7 +71,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
             <!-- Bagian 1: Informasi Akun -->
             <div class="role-form-section <?= $isAdminGroup ? 'role-form-section-last' : '' ?>">
                 <h2 class="role-form-section-title">Informasi Akun</h2>
-                <p class="role-form-section-desc">Data ini digunakan pada proses autentikasi, pelacakan dokumen, dan audit trail sistem.</p>
+                <p class="role-form-section-desc">Data ini digunakan pada proses autentikasi, pelacakan dokumen, dan jejak audit sistem.</p>
 
                 <div class="role-form-grid">
                     <div class="role-form-field">
@@ -265,7 +268,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
 
                     <div class="role-form-field">
                         <label for="userPassword" class="role-field-label">
-                            Password
+                            Kata Sandi
                             <?php if (!$isEditMode): ?>
                                 <span class="text-danger" aria-hidden="true">*</span>
                             <?php endif; ?>
@@ -276,7 +279,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                 name="password"
                                 id="userPassword"
                                 class="form-control role-field-control <?= $err('password') !== '' ? 'is-invalid' : '' ?>"
-                                placeholder="<?= $isEditMode ? 'Kosongkan jika tidak mengubah password' : 'Minimal 8 karakter' ?>"
+                                placeholder="<?= $isEditMode ? 'Kosongkan jika tidak mengubah kata sandi' : 'Minimal 8 karakter' ?>"
                                 autocomplete="new-password"
                                 minlength="8"
                                 maxlength="128"
@@ -287,7 +290,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                 type="button"
                                 class="btn btn-outline-secondary role-toggle-secret"
                                 data-target="userPassword"
-                                aria-label="Tampilkan atau sembunyikan password"
+                                aria-label="Tampilkan atau sembunyikan kata sandi"
                             >
                                 <i class="fa-regular fa-eye" aria-hidden="true"></i>
                             </button>
@@ -296,14 +299,14 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                             <div id="err_password" class="role-field-error" role="alert"><?= e($err('password')) ?></div>
                         <?php else: ?>
                             <div class="role-field-hint">
-                                <?= $isEditMode ? 'Biarkan kosong untuk mempertahankan password saat ini (minimal 8 karakter jika diisi).' : 'Wajib diisi minimal 8 karakter.' ?>
+                                <?= $isEditMode ? 'Biarkan kosong untuk mempertahankan kata sandi saat ini (minimal 8 karakter jika diisi).' : 'Wajib diisi minimal 8 karakter.' ?>
                             </div>
                         <?php endif; ?>
                     </div>
 
                     <div class="role-form-field">
                         <label for="userPasswordConfirm" class="role-field-label">
-                            Verifikasi Password
+                            Verifikasi Kata Sandi
                             <?php if (!$isEditMode): ?>
                                 <span class="text-danger" aria-hidden="true">*</span>
                             <?php endif; ?>
@@ -314,7 +317,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                 name="password_confirmation"
                                 id="userPasswordConfirm"
                                 class="form-control role-field-control <?= $err('password_confirmation') !== '' ? 'is-invalid' : '' ?>"
-                                placeholder="<?= $isEditMode ? 'Ulangi password baru jika mengganti password' : 'Ulangi password' ?>"
+                                placeholder="<?= $isEditMode ? 'Ulangi kata sandi baru jika mengganti kata sandi' : 'Ulangi kata sandi' ?>"
                                 autocomplete="new-password"
                                 minlength="8"
                                 maxlength="128"
@@ -325,7 +328,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                 type="button"
                                 class="btn btn-outline-secondary role-toggle-secret"
                                 data-target="userPasswordConfirm"
-                                aria-label="Tampilkan atau sembunyikan verifikasi password"
+                                aria-label="Tampilkan atau sembunyikan verifikasi kata sandi"
                             >
                                 <i class="fa-regular fa-eye" aria-hidden="true"></i>
                             </button>
@@ -334,7 +337,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                             <div id="err_password_confirmation" class="role-field-error" role="alert"><?= e($err('password_confirmation')) ?></div>
                         <?php else: ?>
                             <div class="role-field-hint" id="rolePasswordMatchHint">
-                                Pastikan verifikasi password sama persis dengan password.
+                                Pastikan verifikasi kata sandi sama persis dengan kata sandi.
                             </div>
                         <?php endif; ?>
                     </div>
@@ -423,7 +426,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                 <!-- Bagian 3: PIN Otorisasi TTD -->
                 <div class="role-form-section role-form-section-last">
                     <h2 class="role-form-section-title">3. Otorisasi PIN Tanda Tangan</h2>
-                    <p class="role-form-section-desc">PIN disimpan menggunakan hashing aman dan tidak pernah ditampilkan kembali.</p>
+                    <p class="role-form-section-desc">PIN disimpan menggunakan enkripsi hash aman dan tidak pernah ditampilkan kembali.</p>
 
                     <div class="role-form-grid">
                         <div class="role-form-field">

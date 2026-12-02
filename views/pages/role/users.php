@@ -2,9 +2,9 @@
 use App\Helpers\Csrf;
 
 $cfg = $groupConfig ?? [
-    'title'           => 'Role Management Mahasiswa',
+    'title'           => 'Manajemen Peran Mahasiswa',
     'subtitle'        => '',
-    'cardTitle'       => 'Semua Role management Mahasiswa',
+    'cardTitle'       => 'Semua Manajemen Peran Mahasiswa',
     'basePath'        => '/peran/mahasiswa',
     'addUrl'          => '/peran/mahasiswa/tambah',
     'addLabel'        => '+ Tambah Mahasiswa',
@@ -25,7 +25,7 @@ $currentAdminId = (int) ($adminUserId ?? 0);
 
 $pag = $pagination ?? [
     'total'       => 0,
-    'per_page'    => 10,
+    'per_page'    => 5,
     'per_options' => [5, 10, 25, 50],
     'page'        => 1,
     'total_pages' => 1,
@@ -42,14 +42,14 @@ $preservedParams = array_filter([
 ], static fn($v): bool => $v !== '');
 
 $basePath = (string) ($cfg['basePath'] ?? '/peran/mahasiswa');
-$resetUrl = ((int) ($pag['per_page'] ?? 10) !== 10)
+$resetUrl = ((int) ($pag['per_page'] ?? 5) !== 5)
     ? $basePath . '?' . http_build_query(['per_page' => (int) $pag['per_page']])
     : $basePath;
 
 $clearSearchParams = array_merge($preservedParams, [
     'q'        => '',
     'page'     => 1,
-    'per_page' => (int) ($pag['per_page'] ?? 10),
+    'per_page' => (int) ($pag['per_page'] ?? 5),
     'sort'     => (string) ($pag['sort'] ?? 'desc'),
 ]);
 $clearSearchClean = array_filter($clearSearchParams, static fn($v): bool => $v !== '' && $v !== null);
@@ -68,21 +68,24 @@ $formatDisplayDate = static function (string $iso): string {
 <div class="role-users-page">
     <!-- Header Halaman (Figma 74:7692 / 74:9322) -->
     <div class="page-header-strip mb-4">
-        <a href="/peran" class="role-back-link mb-2">
-            <img src="/assets/images/icon_back_chevron.svg" alt="" width="7" height="12" aria-hidden="true">
-            <span>Kembali</span>
-        </a>
-        <div class="d-flex flex-wrap align-items-end justify-content-between gap-3">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
             <div>
+                <a href="/peran" class="role-back-link mb-2">
+                    <img src="/assets/images/icon_back_chevron.svg" alt="" width="7" height="12" aria-hidden="true">
+                    <span>Kembali</span>
+                </a>
                 <h1 class="page-title mb-1"><?= e($cfg['title']) ?></h1>
                 <p class="page-subtitle mb-0"><?= e($cfg['subtitle']) ?></p>
             </div>
-            <?php if (!$superAdminView && $scopedProdi !== ''): ?>
-                <span class="role-prodi-scope-pill">
-                    <i class="fa-solid fa-building-columns" aria-hidden="true"></i>
-                    <span>Prodi: <?= e($scopedProdi) ?></span>
-                </span>
-            <?php endif; ?>
+            <div class="page-header-actions d-flex align-items-center flex-wrap gap-2">
+                <?php partial('header-search', ['searchAction' => $searchAction ?? '/peran']); ?>
+                <?php if (!$superAdminView && $scopedProdi !== ''): ?>
+                    <span class="role-prodi-scope-pill">
+                        <i class="fa-solid fa-building-columns" aria-hidden="true"></i>
+                        <span>Prodi: <?= e($scopedProdi) ?></span>
+                    </span>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 
@@ -123,7 +126,7 @@ $formatDisplayDate = static function (string $iso): string {
         <!-- Bar Filter -->
         <?php if (!empty($cfg['showKelasFilter']) || !empty($cfg['showProdiFilter'])): ?>
             <form method="get" action="<?= e($basePath) ?>" class="role-filter-bar" aria-label="Filter daftar pengguna">
-                <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 10) ?>">
+                <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 5) ?>">
                 <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
                 <?php if (($activeFilters['q'] ?? '') !== ''): ?>
                     <input type="hidden" name="q" value="<?= e($activeFilters['q']) ?>">
@@ -158,7 +161,7 @@ $formatDisplayDate = static function (string $iso): string {
                 <?php endif; ?>
 
                 <div class="role-filter-actions">
-                    <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Reset</a>
+                    <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
                 </div>
             </form>
         <?php endif; ?>
@@ -174,7 +177,7 @@ $formatDisplayDate = static function (string $iso): string {
                             <th scope="col" style="width: 9%;">KELAS</th>
                         <?php endif; ?>
                         <?php if (!empty($cfg['showRoleColumn'])): ?>
-                            <th scope="col" style="width: 13%;">ROLE</th>
+                            <th scope="col" style="width: 13%;">PERAN</th>
                         <?php endif; ?>
                         <th scope="col" class="text-center" style="width: 11%;">STATUS</th>
                         <th scope="col" class="text-center" style="width: 16%;">AKSI</th>
@@ -189,7 +192,7 @@ $formatDisplayDate = static function (string $iso): string {
                                     'title'      => 'Belum Ada Pengguna',
                                     'subtitle'   => !empty($hasFilters) ? 'Tidak ada data pengguna yang cocok dengan filter atau pencarian saat ini.' : 'Belum ada akun terdaftar pada kelompok peran ini.',
                                     'resetUrl'   => !empty($hasFilters) ? $resetUrl : '',
-                                    'resetLabel' => 'Reset Filter',
+                                    'resetLabel' => 'Atur Ulang Filter',
                                 ]);
                                 ?>
                             </td>
@@ -263,7 +266,7 @@ $formatDisplayDate = static function (string $iso): string {
                                                     data-deactive-user-name="<?= e((string) $u['name']) ?>"
                                                     data-deactive-user-group="<?= e((string) $group) ?>"
                                                 >
-                                                    Deactive
+                                                    Nonaktifkan
                                                 </button>
                                             <?php else: ?>
                                                 <form action="/peran/status" method="POST" class="d-inline">
@@ -282,7 +285,7 @@ $formatDisplayDate = static function (string $iso): string {
                                         <?php endif; ?>
 
                                         <?php if (!empty($cfg['canEdit'])): ?>
-                                            <a href="<?= e($cfg['editPath'] . '?id=' . $targetId) ?>" class="btn-role-edit">Edit</a>
+                                            <a href="<?= e($cfg['editPath'] . '?id=' . $targetId) ?>" class="btn-role-edit">Ubah</a>
                                         <?php endif; ?>
                                     </div>
                                 </td>
@@ -319,7 +322,7 @@ $formatDisplayDate = static function (string $iso): string {
                             <i class="fa-solid fa-triangle-exclamation"></i>
                         </div>
                         <div class="deactive-modal-copy">
-                            <h2 class="deactive-modal-title" id="modalDeactiveAccountTitle">Deactive Akun?</h2>
+                            <h2 class="deactive-modal-title" id="modalDeactiveAccountTitle">Nonaktifkan Akun?</h2>
                             <p class="deactive-modal-desc mb-0">
                                 Akun <strong id="deactiveTargetUserName">ini</strong> akan dinonaktifkan sementara. Semua data, riwayat, dan berkas yang terhubung tetap tersimpan dengan aman dan dapat diakses kembali saat akun diaktifkan ulang.
                             </p>
@@ -328,7 +331,7 @@ $formatDisplayDate = static function (string $iso): string {
 
                     <div class="deactive-modal-actions">
                         <button type="button" class="btn-deactive-cancel" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn-deactive-confirm">Deactive</button>
+                        <button type="submit" class="btn-deactive-confirm">Nonaktifkan</button>
                     </div>
                 </div>
             </form>

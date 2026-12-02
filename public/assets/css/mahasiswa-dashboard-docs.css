@@ -525,20 +525,22 @@
 }
 
 .mhs-preview-modal-header {
+  position: relative;
   background-color: var(--color-surface);
   border-bottom: 1.5px solid var(--color-primary-border);
   padding: 18px 24px;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-wrap: nowrap;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
 }
 
 .mhs-preview-header-left {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex: 1 1 0;
   min-width: 0;
 }
 
@@ -553,8 +555,22 @@
 .mhs-preview-meta-row {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  gap: 8px;
+}
+
+.mhs-preview-meta-row .status-badge,
+.mhs-preview-doc-id {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+#completedPreviewDocTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mhs-preview-doc-id {
@@ -566,7 +582,9 @@
 .mhs-preview-header-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
   gap: 8px;
 }
 
@@ -689,7 +707,7 @@
 
 .mhs-preview-modal-body {
   padding: 24px;
-  background-color: #EEF2F7;
+  background-color: var(--color-bg-app);
   min-height: 460px;
   max-height: 70vh;
   overflow: auto;
@@ -776,11 +794,11 @@
   margin-top: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: #4338CA;
+  color: var(--color-primary);
 }
 
 .tracking-page .timeline-capsule-track {
-  background-color: #E0E7FF;
+  background-color: var(--color-primary-soft);
 }
 
 .tracking-page .timeline-label-col .step-detail,
@@ -798,7 +816,7 @@
   font-size: 12px;
   line-height: 1.4;
   font-weight: 500;
-  color: #475569;
+  color: var(--color-text-body);
 }
 
 .tracking-page .timeline-label-col .step-duration-est i {
@@ -807,16 +825,16 @@
 }
 
 .tracking-page .timeline-label-col .step-duration-est.is-completed {
-  color: #047857;
+  color: var(--color-success);
 }
 
 .tracking-page .timeline-label-col .step-duration-est.is-active {
-  color: #4338CA;
+  color: var(--color-primary);
   font-weight: 600;
 }
 
 .tracking-page .timeline-label-col .step-duration-est.is-revision {
-  color: #B45309;
+  color: var(--color-warning);
   font-weight: 600;
 }
 
@@ -885,14 +903,47 @@
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  width: 340px;
-  max-width: calc(100vw - 32px);
-  background: #ffffff;
-  border: 1px solid #d5d9eb;
+  width: 320px;
+  max-width: calc(100vw - 48px);
+  background: #FFFFFF;
+  border: 1px solid var(--color-border);
   border-radius: 14px;
   box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
   padding: 16px;
   z-index: 1080;
+}
+
+@media (max-width: 767.98px) {
+  .mhs-preview-modal-header {
+    flex-wrap: wrap;
+  }
+
+  .mhs-preview-header-left {
+    flex: 1 1 100%;
+  }
+
+  .mhs-preview-meta-row {
+    flex-wrap: wrap;
+  }
+
+  .mhs-preview-header-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    position: static !important;
+  }
+
+  .mhs-download-popover-wrap {
+    position: static;
+  }
+
+  .mhs-download-popover {
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-width: none;
+    top: calc(100% + 6px);
+  }
 }
 
 .mhs-dl-section {
@@ -903,7 +954,7 @@
   display: block;
   font-size: 13px;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--color-text);
   margin-bottom: 10px;
 }
 
@@ -964,12 +1015,12 @@
 .mhs-dl-number {
   width: 56px;
   height: 32px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-primary-border);
   border-radius: 8px;
   text-align: center;
   font-size: 13px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--color-text);
   background: #ffffff;
 }
 
@@ -983,7 +1034,7 @@
 .mhs-dl-toggle-text {
   font-size: 13px;
   font-weight: 500;
-  color: #1e293b;
+  color: var(--color-text);
 }
 
 .mhs-dl-switch {
@@ -1004,7 +1055,7 @@
 .mhs-dl-switch-slider {
   position: absolute;
   inset: 0;
-  background: #e2e8f0;
+  background: var(--color-border);
   border-radius: 999px;
   transition: background-color 0.2s ease;
 }
@@ -1033,7 +1084,7 @@
 .mhs-dl-merge-files {
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px dashed #e2e8f0;
+  border-top: 1px dashed var(--color-border);
 }
 
 .mhs-dl-submit-btn {
@@ -1050,5 +1101,5 @@
 }
 
 .mhs-dl-submit-btn:hover {
-  background: #4f3cd1;
+  background: var(--color-primary-hover);
 }

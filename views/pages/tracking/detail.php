@@ -67,15 +67,15 @@ if ($allCompleted) {
 ?>
 <div class="tracking-page">
     <div class="tracking-header-section mb-4">
-        <div class="mb-3">
-            <a href="<?= e($backUrl) ?>" class="back-link d-inline-flex align-items-center">
-                <i class="fa-solid fa-chevron-left me-2" aria-hidden="true"></i>
-                <span><?= e($backText) ?></span>
-            </a>
-        </div>
-
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
             <div>
+                <div class="mb-3">
+                    <a href="<?= e($backUrl) ?>" class="back-link d-inline-flex align-items-center">
+                        <i class="fa-solid fa-chevron-left me-2" aria-hidden="true"></i>
+                        <span><?= e($backText) ?></span>
+                    </a>
+                </div>
+
                 <div class="d-flex align-items-center gap-2 mb-2">
                     <span class="doc-id-text font-mono"><?= e($doc['id']) ?></span>
                     <?php partial('status-badge', ['status' => $doc['status']]); ?>
@@ -85,22 +85,20 @@ if ($allCompleted) {
                 <p class="page-subtitle mb-0"><?= e($doc['author'] ?? $doc['owner'] ?? 'Pengguna') ?> | <?= e($doc['department']) ?></p>
             </div>
 
-            <?php if ($canResubmit): ?>
-                <div>
+            <div class="page-header-actions d-flex align-items-center flex-wrap gap-2">
+                <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
+
+                <?php if ($canResubmit): ?>
                     <a href="/revisi?id=<?= e(rawurlencode($doc['id'])) ?>" class="btn btn-action-topright">
                         <i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i>
                         <span>Ajukan Ulang</span>
                     </a>
-                </div>
-            <?php elseif ($canSignThisDoc): ?>
-                <div>
+                <?php elseif ($canSignThisDoc): ?>
                     <a href="/pengesahan?id=<?= e(rawurlencode($doc['id'])) ?>" class="btn btn-action-topright">
                         <i class="fa-solid fa-signature" aria-hidden="true"></i>
                         <span>Bubuhi Tanda Tangan</span>
                     </a>
-                </div>
-            <?php elseif ($isAdminViewer && ($statusUpper === 'MENUNGGU TTD' || $statusUpper === 'DIPROSES')): ?>
-                <div>
+                <?php elseif ($isAdminViewer && ($statusUpper === 'MENUNGGU TTD' || $statusUpper === 'DIPROSES')): ?>
                     <form action="/pemantauan/ingatkan" method="POST" class="d-inline m-0">
                         <?= \App\Helpers\Csrf::field() ?>
                         <input type="hidden" name="doc_id" value="<?= e($doc['id']) ?>">
@@ -111,9 +109,7 @@ if ($allCompleted) {
                             <span>Ingatkan Dosen Penanggung Jawab</span>
                         </button>
                     </form>
-                </div>
-            <?php elseif ($isFinished && $canDownload): ?>
-                <div class="d-flex align-items-center flex-wrap gap-2">
+                <?php elseif ($isFinished && $canDownload): ?>
                     <a href="/dokumen/pratinjau?id=<?= e(rawurlencode($doc['id'])) ?>" target="_blank" rel="noopener noreferrer" class="btn-doc-header-action">
                         <i class="fa-regular fa-eye" aria-hidden="true"></i>
                         <span>Pratinjau PDF</span>
@@ -122,8 +118,8 @@ if ($allCompleted) {
                         <i class="fa-solid fa-download" aria-hidden="true"></i>
                         <span>Unduh Dokumen Final</span>
                     </a>
-                </div>
-            <?php endif; ?>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 
@@ -157,7 +153,7 @@ if ($allCompleted) {
     <!-- Status timeline berjenjang (dinamis untuk 3, 4, atau N tahap) -->
     <div class="tracking-timeline-card mb-4">
         <div class="timeline-header mb-4">
-            <h2 class="card-title-main mb-1">Status timeline</h2>
+            <h2 class="card-title-main mb-1">Linimasa Status</h2>
             <p class="card-subtitle-main mb-0">Alur pengesahan berjenjang tanda tangan digital civitas akademika Jurusan TIK PNJ.</p>
         </div>
 
@@ -229,14 +225,14 @@ if ($allCompleted) {
         <div class="col-12 col-lg-7">
             <div class="tracking-panel-card">
                 <div class="panel-card-header">
-                    <h3 class="panel-card-title mb-0">Catatan review &amp; riwayat revisi</h3>
+                    <h3 class="panel-card-title mb-0">Catatan tinjauan &amp; riwayat revisi</h3>
                 </div>
 
                 <div class="panel-card-body p-4">
                     <?php if (empty($doc['revisions'])): ?>
                         <div class="text-center py-4 text-muted">
                             <i class="fa-regular fa-comment-dots fs-3 d-block mb-2 text-faint" aria-hidden="true"></i>
-                            <p class="mb-0 small">Belum ada catatan review atau riwayat revisi untuk dokumen ini.</p>
+                            <p class="mb-0 small">Belum ada catatan tinjauan atau riwayat revisi untuk dokumen ini.</p>
                         </div>
                     <?php else: ?>
                         <div class="review-vertical-timeline">

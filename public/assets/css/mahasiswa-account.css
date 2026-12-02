@@ -11,7 +11,7 @@
 .account-header-row,
 .notif-header-row {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
   flex-wrap: wrap;
@@ -173,7 +173,7 @@
 
 .account-form-control.is-invalid {
   border-color: var(--color-danger);
-  background-color: #FFFBFB;
+  background-color: var(--color-danger-bg);
 }
 
 .account-form-control.is-invalid:focus {
@@ -272,8 +272,8 @@
 }
 
 .btn-account-primary:hover:not(:disabled) {
-  background-color: #432EE0;
-  border-color: #432EE0;
+  background-color: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
   transform: translateY(-1px);
 }
 
@@ -441,8 +441,7 @@
 
 .notif-card.is-unread {
   background-color: var(--color-primary-soft);
-  border-color: var(--color-primary-border);
-  border-left: 4px solid var(--color-primary);
+  border: 1.5px solid var(--color-primary);
 }
 
 .notif-card-main {
@@ -467,14 +466,14 @@
 
 .notif-icon-info,
 .notif-icon-signing {
-  background-color: #EEF2FF;
+  background-color: var(--color-primary-soft);
   border-color: var(--color-primary-border);
   color: var(--color-primary-text);
 }
 
 .notif-icon-success {
   background-color: #F0FDF4;
-  border-color: #BBF7D0;
+  border-color: var(--color-success-border);
   color: var(--color-success-text);
 }
 
@@ -487,14 +486,14 @@
 
 .notif-icon-danger {
   background-color: #FEF2F2;
-  border-color: #FECACA;
+  border-color: var(--color-danger-border);
   color: var(--color-danger-text);
 }
 
 .notif-icon-security {
-  background-color: #ECFDF5;
-  border-color: #A7F3D0;
-  color: #065F46;
+  background-color: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  color: var(--color-success);
 }
 
 .notif-card-body {

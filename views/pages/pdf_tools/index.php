@@ -3,10 +3,13 @@ $tab = $activeTab ?? 'compress';
 $res = is_array($result ?? null) ? $result : null;
 ?>
 <div class="submission-page">
-    <div class="submission-page-header mb-4">
-        <span class="page-eyebrow submission-eyebrow">Utilitas Pengolahan Berkas Sebelum Pengajuan</span>
-        <h1 class="page-title submission-main-title mb-1">Alat PDF (Kompres &amp; Gabung)</h1>
-        <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Kompres ukuran berkas PDF atau gabungkan beberapa PDF menjadi satu dokumen siap tanda tangan.</p>
+    <div class="submission-page-header page-header-with-search mb-4">
+        <div>
+            <span class="page-eyebrow submission-eyebrow">Utilitas Pengolahan Berkas Sebelum Pengajuan</span>
+            <h1 class="page-title submission-main-title mb-1">Alat PDF (Kompres &amp; Gabung)</h1>
+            <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Kompres ukuran berkas PDF atau gabungkan beberapa PDF menjadi satu dokumen siap tanda tangan.</p>
+        </div>
+        <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
     </div>
 
     <?php partial('alert'); ?>
@@ -20,7 +23,7 @@ $res = is_array($result ?? null) ? $result : null;
             </li>
             <li class="nav-item" role="presentation">
                 <a href="/alat-pdf?tab=merge" class="nav-link <?= $tab === 'merge' ? 'active' : '' ?>">
-                    <i class="fa-solid fa-object-group me-2" aria-hidden="true"></i>Gabung PDF (Merge)
+                    <i class="fa-solid fa-object-group me-2" aria-hidden="true"></i>Gabung PDF
                 </a>
             </li>
         </ul>
@@ -61,9 +64,9 @@ $res = is_array($result ?? null) ? $result : null;
             <form action="/alat-pdf/compress" method="POST" enctype="multipart/form-data">
                 <?= \App\Helpers\Csrf::field() ?>
                 <div class="mb-3">
-                    <label for="compressPdfInput" class="form-label fw-semibold">Pilih Berkas PDF (Maks. 10 MB)</label>
+                    <label for="compressPdfInput" class="form-label fw-semibold">Pilih Berkas PDF (Maks. 2 MB)</label>
                     <input type="file" class="form-control" id="compressPdfInput" name="pdf_file" accept=".pdf,application/pdf" required>
-                    <div class="form-text">Stream PDF akan dikompresi ulang dengan FlateDecode level maksimal dan tabel objek dibersihkan tanpa mengurangi keterbacaan.</div>
+                    <div class="form-text">Aliran data PDF akan dikompresi ulang dengan tingkat kompresi maksimal dan tabel objek dibersihkan tanpa mengurangi keterbacaan.</div>
                 </div>
 
                 <div class="mb-4">
@@ -71,7 +74,7 @@ $res = is_array($result ?? null) ? $result : null;
                     <select class="form-select" id="compressLevel" name="level">
                         <option value="low">Ringan (Cepat)</option>
                         <option value="medium" selected>Standar (Direkomendasikan)</option>
-                        <option value="high">Maksimal (Kompresi Stream &amp; Pembersihan Whitespace)</option>
+                        <option value="high">Maksimal (Kompresi Aliran Data &amp; Pembersihan Spasi Kosong)</option>
                     </select>
                 </div>
 
@@ -83,7 +86,7 @@ $res = is_array($result ?? null) ? $result : null;
             <form action="/alat-pdf/merge" method="POST" enctype="multipart/form-data">
                 <?= \App\Helpers\Csrf::field() ?>
                 <div class="mb-3">
-                    <label for="mergePdfInput" class="form-label fw-semibold">Pilih 2 hingga 10 Berkas PDF (Maks. 10 MB per berkas)</label>
+                    <label for="mergePdfInput" class="form-label fw-semibold">Pilih 2 hingga 10 Berkas PDF (Maks. 2 MB per berkas)</label>
                     <input type="file" class="form-control" id="mergePdfInput" name="pdf_files[]" accept=".pdf,application/pdf" multiple required>
                     <div class="form-text">Urutan halaman mengikuti urutan berkas yang dipilih. Mendukung PDF multi-halaman &amp; PDF terkompresi.</div>
                 </div>

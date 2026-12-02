@@ -11,7 +11,7 @@ $extraScripts = array_values(array_unique(array_merge(
 $pag = $pagination ?? [
     'total'       => count($documents ?? []),
     'total_all'   => count($documents ?? []),
-    'per_page'    => 10,
+    'per_page'    => 5,
     'per_options' => [5, 10, 25, 50],
     'page'        => 1,
     'total_pages' => 1,
@@ -39,7 +39,7 @@ $preservedParams = array_filter([
 $buildDocumentUrl = static function (array $overrides) use ($pag, $preservedParams): string {
     $params = array_merge($preservedParams, [
         'page'     => (int) ($pag['page'] ?? 1),
-        'per_page' => (int) ($pag['per_page'] ?? 10),
+        'per_page' => (int) ($pag['per_page'] ?? 5),
         'sort'     => (string) ($pag['sort'] ?? 'desc'),
     ], $overrides);
 
@@ -63,7 +63,7 @@ $formatIsoToDisplay = static function (string $iso): string {
 
 $nextSort = ($pag['sort'] ?? 'desc') === 'asc' ? 'desc' : 'asc';
 $sortUrl = $buildDocumentUrl(['sort' => $nextSort, 'page' => 1]);
-$resetUrl = ((int) ($pag['per_page'] ?? 10) !== 10)
+$resetUrl = ((int) ($pag['per_page'] ?? 5) !== 5)
     ? '/dokumen?' . http_build_query(['per_page' => (int) $pag['per_page']])
     : '/dokumen';
 
@@ -85,7 +85,7 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
 ?>
 <div class="document-page">
     <!-- Header Halaman Dokumen (Figma 61:2418) -->
-    <div class="page-header-strip d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+    <div class="page-header-strip d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
         <div>
             <span class="page-eyebrow">REPOSITORI DOKUMEN DIGITAL</span>
             <h1 class="page-title mb-1"><?= e($docPageHeading) ?></h1>
@@ -93,7 +93,8 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
         </div>
 
         <?php if ($canSubmitDocs): ?>
-        <div class="d-flex align-items-center flex-wrap gap-2">
+        <div class="page-header-actions d-flex align-items-center flex-wrap gap-2">
+            <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
             <a href="/ajukan" class="btn-doc-header-action" title="Katalog Template Surat">
                 <img src="/assets/images/icon_ajukan.svg" alt="" width="16" height="18" class="btn-doc-header-icon" aria-hidden="true">
                 <span>Ajukan TTD</span>
@@ -103,13 +104,17 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                 <span>Minta TTD</span>
             </a>
         </div>
+        <?php else: ?>
+        <div class="page-header-actions d-flex align-items-center flex-wrap gap-2">
+            <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
+        </div>
         <?php endif; ?>
     </div>
 
     <!-- Bar Filter Status, Kategori, Datepicker Kalender (61:8304), & Reset langsung di bawah garis header (Figma 61:2418) -->
     <form method="get" action="/dokumen" class="document-filter-bar mhs-doc-filter-bar" aria-label="Filter daftar dokumen">
         <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
-        <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 10) ?>">
+        <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 5) ?>">
         <?php if (($activeFilters['q'] ?? '') !== ''): ?>
             <input type="hidden" name="q" value="<?= e($activeFilters['q']) ?>">
         <?php endif; ?>
@@ -189,7 +194,7 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
         </div>
 
         <div class="doc-filter-actions">
-            <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Reset</a>
+            <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
         </div>
 
         <?php if (($activeFilters['q'] ?? '') !== ''): ?>
@@ -230,10 +235,10 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                                     ? 'Tidak ada dokumen yang sesuai dengan filter atau pencarian saat ini.'
                                     : '';
                                 partial('empty-state', [
-                                    'title'      => 'Belum Ada File',
+                                    'title'      => 'Belum Ada Berkas',
                                     'subtitle'   => $emptySubtitle,
                                     'resetUrl'   => !empty($hasFilters) ? $resetUrl : '',
-                                    'resetLabel' => 'Reset Filter',
+                                    'resetLabel' => 'Atur Ulang Filter',
                                 ]);
                                 ?>
                             </td>
@@ -352,7 +357,7 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                             id="completedDownloadPopover"
                             class="mhs-download-popover d-none"
                             role="dialog"
-                            aria-label="Pengaturan Unduh dan Merge Dokumen"
+                            aria-label="Pengaturan Unduh dan Gabung Dokumen"
                         >
                             <form
                                 action="/dokumen/unduh-kustom"
@@ -386,7 +391,7 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                                             max="10"
                                             step="0.5"
                                             value="1"
-                                            aria-label="Slider ukuran maksimal"
+                                            aria-label="Penggeser ukuran maksimal"
                                         >
                                         <input
                                             type="number"
@@ -402,17 +407,17 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                                 </div>
 
                                 <div class="mhs-dl-section">
-                                    <div class="mhs-dl-label">Merge File</div>
+                                    <div class="mhs-dl-label">Gabung Berkas</div>
                                     <div class="mhs-dl-toggle-row">
-                                        <span class="mhs-dl-toggle-text">Merge Dokumen</span>
-                                        <label class="mhs-dl-switch" aria-label="Aktifkan Merge Dokumen">
+                                        <span class="mhs-dl-toggle-text">Gabung Dokumen</span>
+                                        <label class="mhs-dl-switch" aria-label="Aktifkan Gabung Dokumen">
                                             <input type="checkbox" name="merge_enabled" value="1" id="toggleMergeDoc">
                                             <span class="mhs-dl-switch-slider"></span>
                                         </label>
                                     </div>
                                     <div id="mergeFileInputWrap" class="mhs-dl-merge-files d-none">
                                         <label for="mergeExtraFilesInput" class="form-label small text-muted mb-1">
-                                            Pilih berkas PDF tambahan untuk digabungkan:
+                                            Pilih berkas PDF tambahan untuk digabungkan (Maks. 2 MB per berkas):
                                         </label>
                                         <input
                                             type="file"
@@ -452,7 +457,7 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                     <button type="button" class="btn-mhs-pdf-ctrl" id="btnCompletedZoomOut" aria-label="Perkecil pratinjau" disabled>
                         <i class="fa-solid fa-minus" aria-hidden="true"></i>
                     </button>
-                    <span class="mhs-preview-zoom-badge" id="completedPreviewZoomBadge">ZOOM 100%</span>
+                    <span class="mhs-preview-zoom-badge" id="completedPreviewZoomBadge">SKALA 100%</span>
                     <button type="button" class="btn-mhs-pdf-ctrl" id="btnCompletedZoomIn" aria-label="Perbesar pratinjau" disabled>
                         <i class="fa-solid fa-plus" aria-hidden="true"></i>
                     </button>

@@ -12,7 +12,7 @@ if (!isset($signerDurations) || !is_array($signerDurations)) {
 <div class="audit-trail-page">
     <div class="audit-header-section mb-4">
         <span class="audit-category-label">ADMIN JURUSAN TIK</span>
-        <h1 class="page-title mb-1">Dashboard (Audit Trail Hash)</h1>
+        <h1 class="page-title mb-1">Dasbor (Jejak Audit Hash)</h1>
         <p class="page-subtitle mb-0">Pelacakan integritas rantai kriptografi berkas digital dan metrik waktu proses Jurusan TIK</p>
     </div>
 
@@ -140,7 +140,7 @@ if (!isset($signerDurations) || !is_array($signerDurations)) {
                         </a>
                     <?php endif; ?>
                 </div>
-                <span class="audit-log-caption">Log Audit Imutabel &amp; At-rest</span>
+                <span class="audit-log-caption">Catatan Audit Permanen &amp; Terenkripsi</span>
             </div>
         </div>
 
@@ -152,7 +152,7 @@ if (!isset($signerDurations) || !is_array($signerDurations)) {
                             <th scope="col" style="width: 16%;">ID LOG</th>
                             <th scope="col" style="width: 22%;">PENGGUNA</th>
                             <th scope="col" style="width: 30%;">AKTIVITAS</th>
-                            <th scope="col" style="width: 21%;">CHAIN HASH SHA-256</th>
+                            <th scope="col" style="width: 21%;">RANTAI HASH SHA-256</th>
                             <th scope="col" class="text-center" style="width: 11%;">STATUS</th>
                         </tr>
                     </thead>
@@ -163,11 +163,11 @@ if (!isset($signerDurations) || !is_array($signerDurations)) {
                                     <i class="fa-solid fa-link-slash fa-2x mb-2 text-muted" aria-hidden="true"></i>
                                     <p class="mb-2">
                                         <?= $activeSearchQuery !== ''
-                                            ? 'Tidak ada catatan audit log yang sesuai dengan kata kunci pencarian.'
-                                            : 'Belum ada riwayat audit log tercatat.' ?>
+                                            ? 'Tidak ada catatan audit yang sesuai dengan kata kunci pencarian.'
+                                            : 'Belum ada riwayat catatan audit tercatat.' ?>
                                     </p>
                                     <?php if ($activeSearchQuery !== ''): ?>
-                                        <a href="/dashboard" class="btn-doc-filter-reset">Reset Pencarian</a>
+                                        <a href="/dashboard" class="btn-doc-filter-reset">Atur Ulang Pencarian</a>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -215,5 +215,22 @@ if (!isset($signerDurations) || !is_array($signerDurations)) {
                 </table>
             </div>
         </div>
+
+        <?php partial('table-pagination', [
+            'pagination'  => $auditPagination ?? [
+                'total'       => count($auditLogs ?? []),
+                'per_page'    => 5,
+                'per_options' => [5, 10, 25, 50],
+                'page'        => 1,
+                'total_pages' => 1,
+                'from'        => !empty($auditLogs) ? 1 : 0,
+                'to'          => count($auditLogs ?? []),
+                'sort'        => 'desc',
+            ],
+            'basePath'    => $auditBasePath ?? '/dashboard',
+            'queryParams' => $activeSearchQuery !== '' ? ['q' => $activeSearchQuery] : [],
+            'selectId'    => 'auditLogPerPage',
+            'ariaLabel'   => 'Navigasi halaman riwayat rantai hash SHA-256',
+        ]); ?>
     </section>
 </div>

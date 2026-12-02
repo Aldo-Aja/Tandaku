@@ -81,7 +81,7 @@ $superAdminView = !empty($isSuperAdmin);
 
                     <p class="role-perm-policy-note mb-0">
                         <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>
-                        Seluruh izin Super Admin &amp; Admin Prodi dikunci oleh baseline pemisahan tugas: tidak dapat menandatangani, mendekripsi PDF, atau mengubah audit log.
+                        Seluruh izin Super Admin &amp; Admin Prodi dikunci oleh standar pemisahan tugas: tidak dapat menandatangani, mendekripsi PDF, atau mengubah catatan audit.
                     </p>
                 <?php else: ?>
                     <div class="role-perm-table-wrap">

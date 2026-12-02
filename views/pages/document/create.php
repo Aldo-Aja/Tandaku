@@ -94,10 +94,13 @@ foreach ($signersList as $signerEntry) {
 ?>
 <div class="submission-page">
     <!-- Header Halaman (Figma 61:2791) -->
-    <div class="submission-page-header mb-4">
-        <span class="page-eyebrow submission-eyebrow">Pengajuan dokumen PDF DAN TENTUKAN URUTAN PENANDA TANGAN</span>
-        <h1 class="page-title submission-main-title mb-1">Meminta Dokumen</h1>
-        <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
+    <div class="submission-page-header page-header-with-search mb-4">
+        <div>
+            <span class="page-eyebrow submission-eyebrow">Pengajuan dokumen PDF DAN TENTUKAN URUTAN PENANDA TANGAN</span>
+            <h1 class="page-title submission-main-title mb-1">Meminta Dokumen</h1>
+            <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
+        </div>
+        <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
     </div>
 
     <form
@@ -181,7 +184,7 @@ foreach ($signersList as $signerEntry) {
 
                 <!-- Upload & Pratinjau Dokumen -->
                 <div class="submission-upload-group">
-                    <label for="documentFileInput" class="submission-field-label">Upload Dokumen</label>
+                    <label for="documentFileInput" class="submission-field-label">Unggah Dokumen</label>
 
                     <!-- Input File PDF Tersembunyi Secara Visual (Trigger Keyboard via Dropzone / Tombol) -->
                     <input
@@ -238,7 +241,7 @@ foreach ($signersList as $signerEntry) {
                             </div>
                         </div>
 
-                        <iframe id="pdfReviewIframe" class="submission-pdf-viewer-frame" src="about:blank" title="Pratinjau Review Dokumen PDF"></iframe>
+                        <iframe id="pdfReviewIframe" class="submission-pdf-viewer-frame" src="about:blank" title="Pratinjau Tinjauan Dokumen PDF"></iframe>
 
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 pt-2 border-top">
                             <span class="submission-review-status-text">
@@ -246,7 +249,7 @@ foreach ($signersList as $signerEntry) {
                                 Berkas siap diajukan · Tinjau sebelum mengirim.
                             </span>
                             <span class="badge bg-success-soft border small font-mono flex-shrink-0">
-                                Mode Review Aktif
+                                Mode Tinjauan Aktif
                             </span>
                         </div>
                     </div>

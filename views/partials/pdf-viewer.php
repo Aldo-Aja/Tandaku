@@ -93,7 +93,7 @@ $anchorJson = (string) json_encode($resolvedAnchor, JSON_UNESCAPED_SLASHES | JSO
             >
                 <i class="fa-solid fa-minus" aria-hidden="true"></i>
             </button>
-            <span class="signing-pdf-zoom-text" id="pdfViewerZoomLabel">ZOOM 100%</span>
+            <span class="signing-pdf-zoom-text" id="pdfViewerZoomLabel">SKALA 100%</span>
             <button
                 type="button"
                 class="btn-pdf-control"
@@ -136,7 +136,7 @@ $anchorJson = (string) json_encode($resolvedAnchor, JSON_UNESCAPED_SLASHES | JSO
                     Pindahkan TTD ke Hal. <span id="btnPlaceSigHereNum">1</span>
                 </button>
                 <button type="button" class="btn-sig-reset-pos" id="btnResetSigPos" title="Kembalikan posisi TTD ke kanan bawah halaman aktif">
-                    Reset Posisi
+                    Atur Ulang Posisi
                 </button>
             </div>
         <?php else: ?>
@@ -144,7 +144,7 @@ $anchorJson = (string) json_encode($resolvedAnchor, JSON_UNESCAPED_SLASHES | JSO
                 <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
                 <span>
                     Anda belum memiliki TTD aktif.
-                    <a href="/master-ttd" class="signing-sig-master-link">Buat TTD di Master TTD &amp; PIN</a>
+                    <a href="/master-ttd" class="signing-sig-master-link">Buat TTD di Kelola TTD &amp; PIN</a>
                     terlebih dahulu untuk mengatur posisi dan mengesahkan dokumen.
                 </span>
             </div>
@@ -183,7 +183,7 @@ $anchorJson = (string) json_encode($resolvedAnchor, JSON_UNESCAPED_SLASHES | JSO
                             style="left: 62.0000%; top: 72.0000%; width: <?= e($initialSigWPct) ?>%;"
                             tabindex="0"
                             role="application"
-                            aria-label="Kotak posisi tanda tangan digital. Geser dengan mouse atau gunakan tombol panah untuk memindahkan."
+                            aria-label="Kotak posisi tanda tangan digital. Geser dengan tetikus atau gunakan tombol panah untuk memindahkan."
                         >
                             <span class="signing-sig-box-tag">TTD Anda</span>
                             <img

@@ -23,18 +23,21 @@ $initialIndex = isset($selectedIndex) ? max(0, min(max(0, count($revisionsList) 
 $activeRev = $revisionsList[$initialIndex] ?? null;
 $isSelesai = ($activeRev['status'] ?? '') === 'selesai';
 
-$uploadLimitBytes = isset($maxUploadBytes) && (int) $maxUploadBytes > 0 ? (int) $maxUploadBytes : (10 * 1024 * 1024);
-$uploadLimitLabel = isset($maxUploadLabel) && is_string($maxUploadLabel) && $maxUploadLabel !== '' ? $maxUploadLabel : '10 MB';
+$uploadLimitBytes = isset($maxUploadBytes) && (int) $maxUploadBytes > 0 ? (int) $maxUploadBytes : (2 * 1024 * 1024);
+$uploadLimitLabel = isset($maxUploadLabel) && is_string($maxUploadLabel) && $maxUploadLabel !== '' ? $maxUploadLabel : '2 MB';
 $activeSearch = isset($searchQuery) && is_string($searchQuery) ? trim($searchQuery) : '';
 $isFiltered = !empty($hasFilters) || $activeSearch !== '' || $currentFilter !== 'all';
 $initialNoteValue = (string) ($activeRev['student_note'] ?? '');
 ?>
 <div class="revision-page">
     <!-- Header Halaman -->
-    <div class="page-header-strip revision-header-strip mb-4">
-        <span class="page-eyebrow revision-eyebrow">TINJAUAN CATATAN PERBAIKAN DAN PENGAJUAN ULANG DOKUMEN</span>
-        <h1 class="page-title revision-main-title mb-1">Catatan Revisi</h1>
-        <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
+    <div class="page-header-strip revision-header-strip page-header-with-search mb-4">
+        <div>
+            <span class="page-eyebrow revision-eyebrow">TINJAUAN CATATAN PERBAIKAN DAN PENGAJUAN ULANG DOKUMEN</span>
+            <h1 class="page-title revision-main-title mb-1">Catatan Revisi</h1>
+            <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
+        </div>
+        <?php partial('header-search', ['searchAction' => $searchAction ?? '/revisi']); ?>
     </div>
 
     <!-- Bar Filter Tab (Semua, Perlu revisi, Selesai) -->
@@ -92,10 +95,10 @@ $initialNoteValue = (string) ($activeRev['student_note'] ?? '');
                     ? 'Tidak ada catatan revisi yang sesuai dengan kata kunci pencarian atau filter saat ini.'
                     : 'Belum ada catatan revisi dari peninjau untuk dokumen pengajuan Anda.';
                 partial('empty-state', [
-                    'title'      => 'Belum Ada File',
+                    'title'      => 'Belum Ada Berkas',
                     'subtitle'   => $emptySubtitle,
                     'resetUrl'   => $isFiltered ? '/revisi' : '',
-                    'resetLabel' => 'Reset Filter',
+                    'resetLabel' => 'Atur Ulang Filter',
                 ]);
                 ?>
             </div>
@@ -164,7 +167,7 @@ $initialNoteValue = (string) ($activeRev['student_note'] ?? '');
                                     Detail revisi: <?= e($activeRev['title']) ?>
                                 </h2>
                                 <p class="revision-detail-reviewer mb-0" id="detailPanelSubtitle">
-                                    Reviewer: <?= e($activeRev['reviewer_text']) ?>
+                                    Peninjau: <?= e($activeRev['reviewer_text']) ?>
                                 </p>
                             </div>
                             <a
@@ -254,7 +257,7 @@ $initialNoteValue = (string) ($activeRev['student_note'] ?? '');
                                     >
                                     <span class="revision-upload-title" id="dropzoneEmptyTitle">Unggah Dokumen</span>
                                     <span class="revision-upload-hint <?= $isSelesai ? 'd-none' : '' ?>" id="dropzoneEmptyHint">
-                                        Klik atau seret berkas PDF perbaikan ke sini · Maksimal <?= e($uploadLimitLabel) ?> (Kebijakan maks. 10 MB)
+                                        Klik atau seret berkas PDF perbaikan ke sini · Maksimal <?= e($uploadLimitLabel) ?>
                                     </span>
                                 </div>
 

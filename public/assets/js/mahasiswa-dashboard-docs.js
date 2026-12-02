@@ -317,7 +317,7 @@ document.addEventListener('DOMContentLoaded', () => {
       pageBadgeEl.textContent = `HALAMAN ${currentPage} / ${totalPages}`;
     }
     if (zoomBadgeEl) {
-      zoomBadgeEl.textContent = `ZOOM ${Math.round(zoomScale * 100)}%`;
+      zoomBadgeEl.textContent = `SKALA ${Math.round(zoomScale * 100)}%`;
     }
     if (btnPrev) {
       btnPrev.disabled = !activePdfDoc || currentPage <= 1;
@@ -352,7 +352,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const ctx = canvasEl.getContext('2d');
       if (!ctx) {
-        setStatus('error', 'Canvas browser tidak tersedia untuk pratinjau PDF.');
+        setStatus('error', 'Kanvas peramban tidak tersedia untuk pratinjau PDF.');
         return;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -363,7 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setStatus('ready', '');
       updateToolbar();
     } catch {
-      setStatus('error', 'Gagal merender halaman PDF. Silakan gunakan tombol Unduh PDF.');
+      setStatus('error', 'Gagal menampilkan halaman PDF. Silakan gunakan tombol Unduh PDF.');
     }
   };
 
@@ -553,9 +553,23 @@ document.addEventListener('DOMContentLoaded', () => {
         mergeExtraFilesInput.required = enabled;
         if (!enabled) {
           mergeExtraFilesInput.value = '';
+          mergeExtraFilesInput.setCustomValidity('');
         }
       }
     };
+    if (mergeExtraFilesInput) {
+      const MAX_MERGE_FILE_BYTES = 2 * 1024 * 1024;
+      mergeExtraFilesInput.addEventListener('change', () => {
+        const files = Array.from(mergeExtraFilesInput.files || []);
+        const oversized = files.find((file) => file && file.size > MAX_MERGE_FILE_BYTES);
+        if (oversized) {
+          mergeExtraFilesInput.setCustomValidity('Ukuran setiap berkas PDF tambahan maksimal 2 MB.');
+          mergeExtraFilesInput.reportValidity();
+        } else {
+          mergeExtraFilesInput.setCustomValidity('');
+        }
+      });
+    }
     toggleMergeDoc.addEventListener('change', syncMergeFilesVisibility);
     syncMergeFilesVisibility();
   }

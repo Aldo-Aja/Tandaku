@@ -9,22 +9,25 @@ $initialFieldsJson = json_encode($tpl['fields'] ?? [], JSON_UNESCAPED_UNICODE) ?
 $catalogJson = json_encode($catalog, JSON_UNESCAPED_UNICODE) ?: '{}';
 ?>
 <div class="document-page admin-monitoring-page">
-    <div class="page-header-strip mb-4">
-        <a href="/template-admin" class="signing-back-link mb-2 d-inline-flex align-items-center gap-2 text-decoration-none">
-            <img src="/assets/images/icon_back_chevron.svg" alt="" width="7" height="12" aria-hidden="true">
-            <span>Kembali ke Template Dokumen</span>
-        </a>
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-            <h1 class="page-title mb-0"><?= e((string) ($tpl['title'] ?? 'Template Dokumen')) ?></h1>
-            <?php if (!empty($tpl['is_published'])): ?>
-                <span class="status-badge status-selesai"><span class="status-dot"></span>Publik</span>
-            <?php else: ?>
-                <span class="status-badge status-menunggu"><span class="status-dot"></span>Draft</span>
-            <?php endif; ?>
+    <div class="page-header-strip page-header-with-search mb-4">
+        <div>
+            <a href="/template-admin" class="signing-back-link mb-2 d-inline-flex align-items-center gap-2 text-decoration-none">
+                <img src="/assets/images/icon_back_chevron.svg" alt="" width="7" height="12" aria-hidden="true">
+                <span>Kembali ke Template Dokumen</span>
+            </a>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <h1 class="page-title mb-0"><?= e((string) ($tpl['title'] ?? 'Template Dokumen')) ?></h1>
+                <?php if (!empty($tpl['is_published'])): ?>
+                    <span class="status-badge status-selesai"><span class="status-dot"></span>Publik</span>
+                <?php else: ?>
+                    <span class="status-badge status-menunggu"><span class="status-dot"></span>Draf</span>
+                <?php endif; ?>
+            </div>
+            <p class="page-subtitle mb-0">
+                Letakkan token otomatis seperti <code>{{Nama}}</code>, <code>{{NIM}}</code>, <code>{{Prodi}}</code> di atas PDF, cek hasil pratinjau, lalu terbitkan ke publik.
+            </p>
         </div>
-        <p class="page-subtitle mb-0">
-            Letakkan token otomatis seperti <code>{{Nama}}</code>, <code>{{NIM}}</code>, <code>{{Prodi}}</code> di atas PDF, cek hasil preview, lalu terbitkan ke publik.
-        </p>
+        <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
     </div>
 
     <?php partial('alert'); ?>
@@ -34,7 +37,7 @@ $catalogJson = json_encode($catalog, JSON_UNESCAPED_UNICODE) ?: '{}';
             <div class="dashboard-table-card admin-monitoring-card p-0 overflow-hidden">
                 <div class="tpl-editor-toolbar">
                     <div class="d-flex flex-wrap align-items-center gap-3">
-                        <span class="signing-pdf-filename">EDITOR POSISI TOKEN</span>
+                        <span class="signing-pdf-filename">PENGATUR POSISI TOKEN</span>
                         <div class="signing-pdf-page-nav">
                             <button type="button" class="btn-pdf-control" id="tplPrevPage" aria-label="Halaman sebelumnya"><i class="fa-solid fa-chevron-left"></i></button>
                             <span class="signing-pdf-page-text" id="tplPageInfo">HALAMAN 1 / 1</span>
@@ -86,7 +89,7 @@ $catalogJson = json_encode($catalog, JSON_UNESCAPED_UNICODE) ?: '{}';
 
                     <div class="d-grid gap-2">
                         <button type="submit" class="btn-tpl-editor-primary" onclick="document.getElementById('tplAfterActionInput').value='preview';">
-                            <i class="fa-solid fa-eye me-2" aria-hidden="true"></i>Simpan &amp; Preview Posisi
+                            <i class="fa-solid fa-eye me-2" aria-hidden="true"></i>Simpan &amp; Pratinjau Posisi
                         </button>
                         <button type="submit" class="btn-tpl-editor-publish" onclick="document.getElementById('tplAfterActionInput').value='publish';">
                             <i class="fa-solid fa-globe me-2" aria-hidden="true"></i>Simpan &amp; Terbitkan ke Publik
@@ -99,12 +102,12 @@ $catalogJson = json_encode($catalog, JSON_UNESCAPED_UNICODE) ?: '{}';
                 <div class="dashboard-table-card admin-monitoring-card p-3">
                     <div class="d-flex align-items-center justify-content-between mb-2">
                         <h2 class="section-card-title mb-0" style="font-size: 14px;">
-                            <i class="fa-solid fa-file-circle-check text-success me-1" aria-hidden="true"></i>Preview Hasil PDF
+                            <i class="fa-solid fa-file-circle-check text-success me-1" aria-hidden="true"></i>Pratinjau Hasil PDF
                         </h2>
-                        <a href="<?= e($filledPdfUrl) ?>" target="_blank" class="small text-decoration-none fw-semibold" style="color: #5e4ae3;">Buka Tab Baru</a>
+                        <a href="<?= e($filledPdfUrl) ?>" target="_blank" class="small text-decoration-none fw-semibold" style="color: var(--color-primary);">Buka Tab Baru</a>
                     </div>
                     <p class="small text-muted mb-2">Cek apakah posisi <code>{{Nama}}</code> dkk sudah tepat sebelum menerbitkan ke mahasiswa.</p>
-                    <iframe src="<?= e($filledPdfUrl) ?>" style="width:100%; height:420px; border:1px solid #e2e8f0; border-radius:10px;" title="Preview Template Terisi"></iframe>
+                    <iframe src="<?= e($filledPdfUrl) ?>" style="width:100%; height:420px; border:1px solid var(--color-border); border-radius:10px;" title="Pratinjau Template Terisi"></iframe>
                 </div>
             <?php endif; ?>
         </div>
@@ -119,32 +122,32 @@ $catalogJson = json_encode($catalog, JSON_UNESCAPED_UNICODE) ?: '{}';
     justify-content: space-between;
     gap: 12px;
     padding: 14px 20px;
-    background: #ffffff;
-    border-bottom: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
 }
 .tpl-editor-status-bar {
     display: flex;
     align-items: center;
     gap: 8px;
     padding: 10px 20px;
-    background: #f8fafc;
-    border-bottom: 1px solid #e2e8f0;
+    background: var(--color-bg-app);
+    border-bottom: 1px solid var(--color-border);
     font-size: 13px;
-    color: #334155;
+    color: var(--color-text-body);
 }
 .tpl-editor-status-bar.is-found {
-    background: #eef2ff;
-    color: #3730a3;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
 }
 .tpl-editor-viewport {
     padding: 24px !important;
     min-height: 560px;
-    background: #f1f5f9;
+    background: var(--color-bg-app);
 }
 .tpl-token-add-btn {
-    border: 1px solid #c7d2fe;
-    background: #eef2ff;
-    color: #3730a3;
+    border: 1px solid var(--color-primary-border);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
     border-radius: 8px;
     padding: 6px 11px;
     font-size: 12.5px;
@@ -153,29 +156,29 @@ $catalogJson = json_encode($catalog, JSON_UNESCAPED_UNICODE) ?: '{}';
     cursor: pointer;
     transition: all 0.15s ease;
 }
-.tpl-token-add-btn:hover { background: #5e4ae3; border-color: #5e4ae3; color: #ffffff; }
+.tpl-token-add-btn:hover { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-surface); }
 .btn-tpl-editor-primary {
     height: 42px;
     border: none;
     border-radius: 10px;
-    background: #5e4ae3;
-    color: #ffffff;
+    background: var(--color-primary);
+    color: var(--color-surface);
     font-size: 13.5px;
     font-weight: 600;
     cursor: pointer;
 }
-.btn-tpl-editor-primary:hover { background: #4f3cd1; }
+.btn-tpl-editor-primary:hover { background: var(--color-primary-hover); }
 .btn-tpl-editor-publish {
     height: 42px;
-    border: 1px solid #a7f3d0;
+    border: 1px solid var(--color-success-border);
     border-radius: 10px;
-    background: #ecfdf5;
-    color: #047857;
+    background: var(--color-success-bg);
+    color: var(--color-success);
     font-size: 13.5px;
     font-weight: 700;
     cursor: pointer;
 }
-.btn-tpl-editor-publish:hover { background: #059669; border-color: #059669; color: #ffffff; }
+.btn-tpl-editor-publish:hover { background: var(--color-success); border-color: var(--color-success); color: var(--color-surface); }
 </style>
 
 <script src="/assets/vendor/pdfjs/pdf.min.js"></script>
@@ -220,11 +223,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             row.className = 'border rounded-3 p-2 bg-light d-flex align-items-center justify-content-between gap-2';
             row.innerHTML = `
                 <div class="small">
-                    <div class="fw-semibold font-mono" style="color:#3730a3;">${meta.sample} <span class="text-muted fw-normal">(Hal. ${f.page})</span></div>
+                    <div class="fw-semibold font-mono" style="color:var(--color-primary);">${meta.sample} <span class="text-muted fw-normal">(Hal. ${f.page})</span></div>
                     <div class="text-muted font-mono" style="font-size:11px;">x:${(f.x*100).toFixed(1)}% y:${(f.y*100).toFixed(1)}% · ${f.size || 11}pt</div>
                 </div>
                 <div class="d-flex align-items-center gap-1">
-                    <input type="number" min="7" max="20" step="1" value="${f.size || 11}" class="form-control form-control-sm" style="width:58px;" title="Ukuran font (pt)">
+                    <input type="number" min="7" max="20" step="1" value="${f.size || 11}" class="form-control form-control-sm" style="width:58px;" title="Ukuran huruf (pt)">
                     <button type="button" class="btn btn-sm btn-outline-danger" title="Hapus token">&times;</button>
                 </div>
             `;
@@ -251,9 +254,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             pin.style.top = `${(f.y * 100).toFixed(4)}%`;
             pin.style.padding = '2px 8px';
             pin.style.background = 'rgba(94, 74, 227, 0.14)';
-            pin.style.border = '1.5px dashed #5e4ae3';
+            pin.style.border = '1.5px dashed #5E4AE3';
             pin.style.borderRadius = '6px';
-            pin.style.color = '#1e1b4b';
+            pin.style.color = '#0F172A';
             pin.style.fontFamily = 'var(--font-mono, monospace)';
             pin.style.fontSize = '12px';
             pin.style.fontWeight = '700';
@@ -428,7 +431,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             syncJson();
             setAutoMsg(`${detected.length} posisi token terdeteksi otomatis! Anda dapat menggeser atau menghapus token yang tidak diperlukan.`, true);
         } else {
-            setAutoMsg('Placeholder/kolom kosong tidak ditemukan — silakan tambah & geser token secara manual.', false);
+            setAutoMsg('Penanda/kolom kosong tidak ditemukan — silakan tambah & geser token secara manual.', false);
         }
     });
 

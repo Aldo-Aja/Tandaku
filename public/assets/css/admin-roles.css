@@ -214,7 +214,7 @@
 }
 
 .tier-badge-pengaju {
-  background-color: #F1F5F9;
+  background-color: var(--color-bg-app);
   color: var(--color-text-body);
   border: 1px solid var(--color-border-strong);
 }
@@ -228,7 +228,7 @@
 .tier-badge-superadmin {
   background-color: #FEF2F2;
   color: #C21313;
-  border: 1px solid #FECACA;
+  border: 1px solid var(--color-danger-border);
 }
 
 .role-list-table .badge-status-active {
@@ -241,7 +241,7 @@
   border-radius: var(--radius-xs);
   background-color: #F0FDF4;
   color: var(--color-success-text);
-  border: 1px solid #BBF7D0;
+  border: 1px solid var(--color-success-border);
 }
 
 .role-list-table .badge-status-active i {
@@ -515,7 +515,7 @@
 .role-status-badge.is-active {
   background-color: #F0FDF4;
   color: var(--color-success-text);
-  border: 1px solid #BBF7D0;
+  border: 1px solid var(--color-success-border);
 }
 
 .role-status-badge.is-active i {
@@ -525,7 +525,7 @@
 .role-status-badge.is-inactive {
   background-color: #FEF2F2;
   color: #C21313;
-  border: 1px solid #FECACA;
+  border: 1px solid var(--color-danger-border);
 }
 
 .btn-role-edit {
@@ -620,7 +620,7 @@
   background-color: var(--color-surface);
   border: 1px solid #14A35C;
   border-radius: var(--radius-xs);
-  color: #166534;
+  color: var(--color-success);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -663,7 +663,7 @@
   height: 44px;
   min-width: 44px;
   border-radius: 50%;
-  background-color: #FEE2E2;
+  background-color: var(--color-danger-bg);
   color: #C21313;
   display: inline-flex;
   align-items: center;
@@ -722,8 +722,8 @@
 }
 
 .btn-deactive-confirm:hover {
-  background-color: #991B1B;
-  border-color: #991B1B;
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
 }
 
 .role-users-card .dashboard-table-footer {

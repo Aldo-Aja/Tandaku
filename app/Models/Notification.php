@@ -56,7 +56,7 @@ class Notification
                 FROM notifications n
                 LEFT JOIN documents d ON d.id = n.document_id
                 WHERE n.user_id = :user_id
-                ORDER BY n.created_at DESC, n.id DESC
+                ORDER BY n.is_read ASC, n.created_at DESC, n.id DESC
                 LIMIT :limit
             ");
             $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);

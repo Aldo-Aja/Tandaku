@@ -58,30 +58,12 @@
 
         <!-- Area Konten Utama -->
         <div class="app-main">
-            <!-- Topbar Panel -->
-            <header class="app-topbar">
+            <!-- Topbar Panel (Mobile/Tablet Toggle Only) -->
+            <header class="app-topbar d-lg-none">
                 <!-- Mobile Toggle Button -->
                 <button type="button" class="btn-sidebar-toggle d-lg-none" id="sidebarToggle" aria-label="Buka Menu Navigasi">
                     <i class="fa-solid fa-bars"></i>
                 </button>
-
-                <?php
-                $topbarSearchValue = is_string($_GET['q'] ?? null) ? $_GET['q'] : '';
-                $topbarSearchAction = (isset($searchAction) && is_string($searchAction) && $searchAction !== '')
-                    ? $searchAction
-                    : '/dokumen';
-                ?>
-                <form action="<?= e($topbarSearchAction) ?>" method="get" class="topbar-search-wrapper ms-auto" role="search">
-                    <i class="fa-solid fa-magnifying-glass topbar-search-icon" aria-hidden="true"></i>
-                    <input 
-                        type="search" 
-                        name="q"
-                        value="<?= e($topbarSearchValue) ?>"
-                        class="topbar-search-input" 
-                        placeholder="Cari dokumen, kode, atau hash..." 
-                        aria-label="Cari dokumen, kode, atau hash"
-                    >
-                </form>
             </header>
 
             <!-- Panel Konten Berlatar Putih Radius 12px -->

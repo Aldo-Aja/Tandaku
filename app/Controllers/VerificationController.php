@@ -13,7 +13,7 @@ use finfo;
 
 class VerificationController extends Controller
 {
-    private const MAX_UPLOAD_BYTES = 10485760; // 10 MB (AGENTS.md §6)
+    private const MAX_UPLOAD_BYTES = 2097152; // 2 MB
     private const RATE_LIMIT_MAX_ATTEMPTS = 20;
     private const RATE_LIMIT_WINDOW_SECONDS = 300;
 
@@ -102,7 +102,7 @@ class VerificationController extends Controller
         }
 
         if ($uploadError === UPLOAD_ERR_INI_SIZE || $uploadError === UPLOAD_ERR_FORM_SIZE) {
-            Session::setFlash('danger', 'Ukuran berkas PDF melebihi batas maksimal 10 MB.');
+            Session::setFlash('danger', 'Ukuran berkas PDF melebihi batas maksimal 2 MB.');
             $this->redirect('/verifikasi?tab=upload');
             return;
         }
@@ -115,7 +115,7 @@ class VerificationController extends Controller
 
         $size = (int) ($file['size'] ?? 0);
         if ($size <= 0 || $size > self::MAX_UPLOAD_BYTES) {
-            Session::setFlash('danger', 'Ukuran berkas PDF harus antara 1 byte hingga 10 MB.');
+            Session::setFlash('danger', 'Ukuran berkas PDF harus antara 1 byte hingga 2 MB.');
             $this->redirect('/verifikasi?tab=upload');
             return;
         }

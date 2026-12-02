@@ -14,7 +14,7 @@ if ($isAdmin):
     $pag = $pagination ?? [
         'total'       => count($adminDocs),
         'total_all'   => count($adminDocs),
-        'per_page'    => 10,
+        'per_page'    => 5,
         'per_options' => [3, 5, 10, 25, 50],
         'page'        => 1,
         'total_pages' => 1,
@@ -40,7 +40,7 @@ if ($isAdmin):
     $buildMonitoringUrl = static function (array $overrides) use ($pag, $preservedParams): string {
         $params = array_merge($preservedParams, [
             'page'     => (int) ($pag['page'] ?? 1),
-            'per_page' => (int) ($pag['per_page'] ?? 10),
+            'per_page' => (int) ($pag['per_page'] ?? 5),
             'sort'     => (string) ($pag['sort'] ?? 'desc'),
         ], $overrides);
 
@@ -54,7 +54,7 @@ if ($isAdmin):
         return empty($clean) ? '/pemantauan' : ('/pemantauan?' . http_build_query($clean));
     };
 
-    $resetUrl = ((int) ($pag['per_page'] ?? 10) !== 10)
+    $resetUrl = ((int) ($pag['per_page'] ?? 5) !== 5)
         ? '/pemantauan?' . http_build_query(['per_page' => (int) $pag['per_page']])
         : '/pemantauan';
     $clearSearchUrl = $buildMonitoringUrl(['q' => '', 'page' => 1]);
@@ -66,10 +66,13 @@ if ($isAdmin):
     ];
 ?>
 <div class="signing-page admin-monitoring-page">
-    <div class="page-header-strip mb-4">
-        <span class="page-eyebrow">MONITORING ANTREAN &amp; SLA DOKUMEN</span>
-        <h1 class="page-title mb-1">Pemantauan Berkas Antrean</h1>
-        <p class="page-subtitle mb-0">Pantau berkas mahasiswa yang sedang menunggu tanda tangan dosen dan kirimkan notifikasi pengingat jika berkas tertahan.</p>
+    <div class="page-header-strip page-header-with-search mb-4">
+        <div>
+            <span class="page-eyebrow">PEMANTAUAN ANTREAN &amp; SLA DOKUMEN</span>
+            <h1 class="page-title mb-1">Pemantauan Berkas Antrean</h1>
+            <p class="page-subtitle mb-0">Pantau berkas mahasiswa yang sedang menunggu tanda tangan dosen dan kirimkan notifikasi pengingat jika berkas tertahan.</p>
+        </div>
+        <?php partial('header-search', ['searchAction' => $searchAction ?? '/pemantauan']); ?>
     </div>
 
     <div class="dashboard-table-card document-list-card admin-monitoring-card">
@@ -91,7 +94,7 @@ if ($isAdmin):
         <!-- Bar Filter Status, Kategori, Rentang Tanggal, & Reset (Figma 61:6175) -->
         <form method="get" action="/pemantauan" class="document-filter-bar admin-doc-filter-bar" data-admin-filter-form aria-label="Filter pemantauan berkas antrean">
             <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
-            <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 10) ?>">
+            <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 5) ?>">
             <?php if (($activeFilters['q'] ?? '') !== ''): ?>
                 <input type="hidden" name="q" value="<?= e($activeFilters['q']) ?>">
             <?php endif; ?>
@@ -169,7 +172,7 @@ if ($isAdmin):
             </div>
 
             <div class="doc-filter-actions">
-                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Reset</a>
+                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
             </div>
         </form>
 
@@ -193,10 +196,10 @@ if ($isAdmin):
                                     ? 'Tidak ada dokumen pemantauan yang sesuai dengan filter atau pencarian saat ini.'
                                     : 'Belum ada dokumen terdaftar pada antrean Jurusan TIK.';
                                 partial('empty-state', [
-                                    'title'      => 'Belum Ada File',
+                                    'title'      => 'Belum Ada Berkas',
                                     'subtitle'   => $emptySubtitle,
                                     'resetUrl'   => !empty($hasFilters) ? $resetUrl : '',
-                                    'resetLabel' => 'Reset Filter',
+                                    'resetLabel' => 'Atur Ulang Filter',
                                 ]);
                                 ?>
                             </td>
@@ -283,7 +286,7 @@ $docsList = isset($documents) && is_array($documents) ? array_values($documents)
 $pag = $pagination ?? [
     'total'       => count($docsList),
     'total_all'   => count($docsList),
-    'per_page'    => 10,
+    'per_page'    => 5,
     'per_options' => [5, 10, 25, 50],
     'page'        => 1,
     'total_pages' => 1,
@@ -343,7 +346,7 @@ $preservedParams = array_filter([
 $buildQueueUrl = static function (array $overrides) use ($pag, $preservedParams): string {
     $params = array_merge($preservedParams, [
         'page'     => (int) ($pag['page'] ?? 1),
-        'per_page' => (int) ($pag['per_page'] ?? 10),
+        'per_page' => (int) ($pag['per_page'] ?? 5),
         'sort'     => (string) ($pag['sort'] ?? 'desc'),
     ], $overrides);
 
@@ -361,7 +364,7 @@ $nextSort = ($pag['sort'] ?? 'desc') === 'asc' ? 'desc' : 'asc';
 $sortUrl = $buildQueueUrl(['sort' => $nextSort, 'page' => 1]);
 
 $resetParams = [];
-if ((int) ($pag['per_page'] ?? 10) !== 10) {
+if ((int) ($pag['per_page'] ?? 5) !== 5) {
     $resetParams['per_page'] = (int) $pag['per_page'];
 }
 if ($isBulkMode) {
@@ -381,33 +384,33 @@ $statusOptions = [
 <div class="document-page antrean-dosen-page">
     <!-- Header Halaman Antrean Dokumen (Figma 61:5149 & 61:5449) -->
     <div class="page-header-strip antrean-header-strip mb-4">
-        <div class="signing-back-row <?= $isBulkMode ? '' : 'd-none' ?>" id="bulkBackRow">
-            <a href="/pengesahan" class="signing-back-link" id="bulkBackLink">
-                <img
-                    src="/assets/images/icon_back_chevron.svg"
-                    alt=""
-                    width="6.92627"
-                    height="12.0525"
-                    class="signing-back-chevron"
-                    aria-hidden="true"
-                >
-                <span>Semua Antrean</span>
-            </a>
-        </div>
-
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3">
             <div>
+                <div class="signing-back-row <?= $isBulkMode ? '' : 'd-none' ?>" id="bulkBackRow">
+                    <a href="/pengesahan" class="signing-back-link" id="bulkBackLink">
+                        <img
+                            src="/assets/images/icon_back_chevron.svg"
+                            alt=""
+                            width="6.92627"
+                            height="12.0525"
+                            class="signing-back-chevron"
+                            aria-hidden="true"
+                        >
+                        <span>Semua Antrean</span>
+                    </a>
+                </div>
                 <h1 class="page-title antrean-page-title mb-1">Antrean Dokumen</h1>
                 <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
             </div>
 
-            <div class="d-flex align-items-center flex-wrap gap-2">
+            <div class="page-header-actions d-flex align-items-center flex-wrap gap-2">
+                <?php partial('header-search', ['searchAction' => $searchAction ?? '/pengesahan']); ?>
                 <button
                     type="button"
                     id="btnBulkSignToggle"
                     class="btn-bulk-sign-header dosen-bulk-pill-btn <?= e($bulkBtnModeClass) ?>"
                     aria-pressed="<?= $isBulkMode ? 'true' : 'false' ?>"
-                    title="Aktifkan atau konfirmasi penandatanganan massal (Bulk Sign)"
+                    title="Aktifkan atau konfirmasi penandatanganan massal (TTD Massal)"
                 >
                     <img
                         src="/assets/images/icon_bulk_sign.svg"
@@ -417,7 +420,7 @@ $statusOptions = [
                         class="bulk-sign-btn-icon"
                         aria-hidden="true"
                     >
-                    <span class="bulk-sign-btn-label" id="bulkSignBtnLabel">Bulk Sign</span>
+                    <span class="bulk-sign-btn-label" id="bulkSignBtnLabel">TTD Massal</span>
                     <span class="bulk-header-count font-mono <?= $hasCheckedItems ? '' : 'd-none' ?>" id="bulkHeaderCount"><?= count($checkedIds) ?></span>
                 </button>
             </div>
@@ -441,7 +444,7 @@ $statusOptions = [
         <!-- Bar Filter Status, Kategori, Rentang Tanggal, & Reset -->
         <form method="get" action="/pengesahan" class="document-filter-bar dosen-queue-filter-bar" id="queueFilterForm" aria-label="Filter antrean dokumen">
             <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
-            <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 10) ?>">
+            <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 5) ?>">
             <input type="hidden" name="mode" id="filterModeInput" value="<?= $isBulkMode ? 'bulk' : '' ?>">
             <?php if (($activeFilters['q'] ?? '') !== ''): ?>
                 <input type="hidden" name="q" value="<?= e($activeFilters['q']) ?>">
@@ -496,7 +499,7 @@ $statusOptions = [
             </div>
 
             <div class="doc-filter-actions">
-                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset" id="queueResetLink">Reset</a>
+                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset" id="queueResetLink">Atur Ulang</a>
             </div>
         </form>
 
@@ -504,7 +507,7 @@ $statusOptions = [
         <form action="/pengesahan/bulk" method="POST" id="bulkSignForm" class="d-flex flex-column flex-grow-1" novalidate>
             <?= \App\Helpers\Csrf::field() ?>
             <input type="hidden" name="page" value="<?= (int) ($pag['page'] ?? 1) ?>">
-            <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 10) ?>">
+            <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 5) ?>">
             <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
 
             <?php partial('bulk-action-bar', ['checkedCount' => count($checkedIds), 'pinLock' => $pinLock ?? null]); ?>
@@ -540,10 +543,10 @@ $statusOptions = [
                                         ? 'Tidak ada dokumen antrean yang sesuai dengan filter atau pencarian saat ini.'
                                         : 'Tidak ada berkas yang sedang menunggu pengesahan tanda tangan Anda.';
                                     partial('empty-state', [
-                                        'title'      => 'Belum Ada File',
+                                        'title'      => 'Belum Ada Berkas',
                                         'subtitle'   => $emptySubtitle,
                                         'resetUrl'   => !empty($hasFilters) ? $resetUrl : '',
-                                        'resetLabel' => 'Reset Filter',
+                                        'resetLabel' => 'Atur Ulang Filter',
                                     ]);
                                     ?>
                                 </td>
@@ -574,7 +577,7 @@ $statusOptions = [
                                             <label
                                                 for="<?= e($checkboxId) ?>"
                                                 class="bulk-checkbox-label"
-                                                title="Pilih dokumen <?= e($docId) ?> untuk Bulk Sign"
+                                                title="Pilih dokumen <?= e($docId) ?> untuk TTD Massal"
                                             >
                                                 <img
                                                     src="/assets/images/icon_checkbox_unchecked.svg"

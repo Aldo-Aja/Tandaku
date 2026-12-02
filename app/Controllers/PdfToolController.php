@@ -14,7 +14,7 @@ use Throwable;
 
 class PdfToolController extends Controller
 {
-    private const MAX_FILE_BYTES = 10485760; // 10 MB
+    private const MAX_FILE_BYTES = 2097152; // 2 MB
 
     public function index(): void
     {
@@ -222,7 +222,7 @@ class PdfToolController extends Controller
             return ['ok' => false, 'bytes' => '', 'name' => '', 'error' => 'Silakan pilih berkas PDF terlebih dahulu.'];
         }
         if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
-            return ['ok' => false, 'bytes' => '', 'name' => '', 'error' => 'Ukuran berkas melebihi batas maksimal 10 MB.'];
+            return ['ok' => false, 'bytes' => '', 'name' => '', 'error' => 'Ukuran berkas melebihi batas maksimal 2 MB.'];
         }
         if ($err !== UPLOAD_ERR_OK) {
             return ['ok' => false, 'bytes' => '', 'name' => '', 'error' => 'Gagal mengunggah berkas PDF.'];
@@ -230,7 +230,7 @@ class PdfToolController extends Controller
 
         $size = (int) ($file['size'] ?? 0);
         if ($size <= 0 || $size > self::MAX_FILE_BYTES) {
-            return ['ok' => false, 'bytes' => '', 'name' => '', 'error' => 'Ukuran berkas PDF harus antara 1 byte hingga 10 MB.'];
+            return ['ok' => false, 'bytes' => '', 'name' => '', 'error' => 'Ukuran berkas PDF harus antara 1 byte hingga 2 MB.'];
         }
 
         $name = (string) ($file['name'] ?? 'dokumen.pdf');

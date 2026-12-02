@@ -60,22 +60,22 @@ $pinLockFormatted = sprintf('%02d:%02d', $pinLockMm, $pinLockSs);
 <div class="signing-detail-page" data-pin-locked="<?= $isPinLocked ? '1' : '0' ?>" data-pin-lockout-seconds="<?= $pinLockSeconds ?>">
     <!-- Header Dokumen Pengesahan PDF (Figma 61:5355) -->
     <header class="signing-doc-header">
-        <div class="signing-back-row">
-            <a href="/pengesahan" class="signing-back-link">
-                <img
-                    src="/assets/images/icon_back_chevron.svg"
-                    alt=""
-                    width="6.92627"
-                    height="12.0525"
-                    class="signing-back-chevron"
-                    aria-hidden="true"
-                >
-                <span>Semua Antrean</span>
-            </a>
-        </div>
-
         <div class="signing-header-main-row">
             <div class="signing-header-info">
+                <div class="signing-back-row">
+                    <a href="/pengesahan" class="signing-back-link">
+                        <img
+                            src="/assets/images/icon_back_chevron.svg"
+                            alt=""
+                            width="6.92627"
+                            height="12.0525"
+                            class="signing-back-chevron"
+                            aria-hidden="true"
+                        >
+                        <span>Semua Antrean</span>
+                    </a>
+                </div>
+
                 <div class="signing-id-status-row">
                     <span class="signing-doc-id font-mono"><?= e($currentDoc['id']) ?></span>
                     <?php partial('status-badge', ['status' => $currentDoc['status']]); ?>
@@ -87,11 +87,12 @@ $pinLockFormatted = sprintf('%02d:%02d', $pinLockMm, $pinLockSs);
                 </p>
             </div>
 
-            <div class="signing-header-cta">
+            <div class="signing-header-cta page-header-actions d-flex align-items-center flex-wrap gap-2">
+                <?php partial('header-search', ['searchAction' => $searchAction ?? '/pengesahan']); ?>
                 <a
                     href="/pengesahan?mode=bulk"
                     class="btn-bulk-sign-header dosen-bulk-pill-btn is-mode-standard text-decoration-none"
-                    title="Buka mode penandatanganan massal (Bulk Sign)"
+                    title="Buka mode penandatanganan massal (TTD Massal)"
                 >
                     <img
                         src="/assets/images/icon_bulk_sign.svg"
@@ -101,7 +102,7 @@ $pinLockFormatted = sprintf('%02d:%02d', $pinLockMm, $pinLockSs);
                         class="bulk-sign-btn-icon"
                         aria-hidden="true"
                     >
-                    <span class="bulk-sign-btn-label">Bulk Sign</span>
+                    <span class="bulk-sign-btn-label">TTD Massal</span>
                 </a>
             </div>
         </div>
@@ -168,9 +169,9 @@ $pinLockFormatted = sprintf('%02d:%02d', $pinLockMm, $pinLockSs);
                         <label for="detailVisualMode" class="dosen-visual-mode-label">Mode Visual Tanda Tangan</label>
                         <div class="dosen-visual-select-wrap">
                             <select name="visual_mode" id="detailVisualMode" class="form-select dosen-visual-select">
-                                <option value="qr_and_signature" selected>QR Code + Tanda Tangan Visual</option>
+                                <option value="qr_and_signature" selected>Kode QR + Tanda Tangan Visual</option>
                                 <option value="signature_only">Tanda Tangan Visual Saja</option>
-                                <option value="qr_only">QR Code Saja</option>
+                                <option value="qr_only">Kode QR Saja</option>
                             </select>
                             <img
                                 src="/assets/images/icon_chevron_down.svg"

@@ -401,7 +401,7 @@
             if (isBulkPinLocked) {
                 e.preventDefault();
                 if (bulkPinController) {
-                    bulkPinController.showError('Terlalu banyak percobaan PIN yang gagal. Input PIN dikunci sementara selama 15 menit demi keamanan.');
+                    bulkPinController.showError('Terlalu banyak percobaan PIN yang gagal. Kolom PIN dikunci sementara selama 15 menit demi keamanan.');
                 }
                 return;
             }
@@ -410,7 +410,7 @@
             if (checkedCount === 0) {
                 e.preventDefault();
                 if (bulkPinController) {
-                    bulkPinController.showError('Pilih minimal satu dokumen berstatus Menunggu TTD untuk melakukan Bulk Sign.');
+                    bulkPinController.showError('Pilih minimal satu dokumen berstatus Menunggu TTD untuk melakukan TTD Massal.');
                 }
                 return;
             }
@@ -1523,7 +1523,7 @@
 
             const msg =
                 fallbackReason === 'scanned_pdf'
-                    ? `PDF hasil scan (tanpa layer teks) — diletakkan di Hal. ${fb.page}, silakan geser manual`
+                    ? `PDF hasil pindai (tanpa lapisan teks) — diletakkan di Hal. ${fb.page}, silakan geser manual`
                     : `Nama/jabatan tidak terdeteksi — diletakkan di kanan bawah Hal. ${fb.page}, silakan sesuaikan`;
             updateAutoDetectStatusUI('fallback', msg);
 
@@ -1643,7 +1643,7 @@
                 if (err && err.name === 'RenderingCancelledException') return;
                 if (pdfRenderStatus) {
                     pdfRenderStatus.classList.remove('d-none');
-                    pdfRenderStatus.innerHTML = '<i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>Gagal merender halaman PDF.</span>';
+                    pdfRenderStatus.innerHTML = '<i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>Gagal menampilkan halaman PDF.</span>';
                 }
             }
         }
@@ -1655,7 +1655,7 @@
             if (btnPdfNextPage) btnPdfNextPage.disabled = currentPage >= totalPages;
 
             const zoomPct = zoomLevels[zoomIndex] || 100;
-            if (pdfViewerZoomLabel) pdfViewerZoomLabel.textContent = `ZOOM ${zoomPct}%`;
+            if (pdfViewerZoomLabel) pdfViewerZoomLabel.textContent = `SKALA ${zoomPct}%`;
             if (pdfSheetFrame) {
                 pdfSheetFrame.style.width = `${Math.round(531 * (zoomPct / 100))}px`;
                 pdfSheetFrame.style.maxWidth = zoomPct > 100 ? 'none' : '100%';
@@ -1710,7 +1710,7 @@
                 updatePdfControls(true);
             } catch (_err) {
                 isScanningAnchors = false;
-                if (canPlaceSignature) updateAutoDetectStatusUI('fallback', 'Pratinjau PDF gagal dimuat — posisi default aktif');
+                if (canPlaceSignature) updateAutoDetectStatusUI('fallback', 'Pratinjau PDF gagal dimuat — posisi bawaan aktif');
                 if (pdfRenderStatus) {
                     pdfRenderStatus.classList.remove('d-none');
                     pdfRenderStatus.innerHTML = '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>Pratinjau PDF asli tidak dapat dimuat.</span>';
@@ -1785,8 +1785,9 @@
 
             draggableSigBox.addEventListener('pointermove', (e) => {
                 if (!activeAction) return;
-                const stageW = Math.max(1, pdfPageStage.clientWidth);
-                const stageH = Math.max(1, pdfPageStage.clientHeight);
+                const stageRect = pdfPageStage.getBoundingClientRect();
+                const stageW = Math.max(1, stageRect.width || pdfPageStage.clientWidth);
+                const stageH = Math.max(1, stageRect.height || pdfPageStage.clientHeight);
                 const dxFrac = (e.clientX - startPointerX) / stageW;
                 const dyFrac = (e.clientY - startPointerY) / stageH;
 
@@ -1852,7 +1853,7 @@
                 sigPlacement.x = resetSlot.x;
                 sigPlacement.y = resetSlot.y;
                 sigPlacement.w = resetSlot.w;
-                markManualAdjustment(`Posisi direset ke kanan bawah Halaman ${currentPage}`);
+                markManualAdjustment(`Posisi diatur ulang ke kanan bawah Halaman ${currentPage}`);
                 syncPlacementInputsAndOverlay();
             });
         }

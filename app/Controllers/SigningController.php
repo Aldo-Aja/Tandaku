@@ -262,7 +262,7 @@ class SigningController extends Controller
         $userRole = $user['role'] ?? 'mahasiswa';
 
         if (!in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true)) {
-            Session::setFlash('danger', 'Akses ditolak: role Anda tidak diizinkan menandatangani dokumen.');
+            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak diizinkan menandatangani dokumen.');
             $this->redirect('/dokumen');
             return;
         }
@@ -320,7 +320,7 @@ class SigningController extends Controller
         $sigDataUri = (string) ($sigState['preview_src'] ?? '');
         $sigPngBin = Document::decodePngDataUri($sigDataUri);
         if ($visualMode !== 'qr_only' && (($sigState['active_cert'] ?? null) === null || $sigPngBin === null)) {
-            Session::setFlash('danger', 'Anda belum memiliki Tanda Tangan Digital aktif. Silakan gambar dan simpan TTD di menu Master TTD & PIN terlebih dahulu.');
+            Session::setFlash('danger', 'Anda belum memiliki Tanda Tangan Digital aktif. Silakan gambar dan simpan TTD di menu Kelola TTD & PIN terlebih dahulu.');
             $this->redirect('/master-ttd');
             return;
         }
@@ -394,7 +394,7 @@ class SigningController extends Controller
         $userRole = $user['role'] ?? 'mahasiswa';
 
         if (!in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true) || !Auth::can('bulk_sign')) {
-            Session::setFlash('danger', 'Akses ditolak: role Anda tidak diizinkan melakukan Bulk Sign.');
+            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak diizinkan melakukan TTD Massal.');
             $this->redirect('/dokumen');
             return;
         }
@@ -414,7 +414,7 @@ class SigningController extends Controller
 
         $rawDocIds = $_POST['doc_ids'] ?? null;
         if (!is_array($rawDocIds) || empty($rawDocIds)) {
-            Session::setFlash('danger', 'Pilih minimal satu dokumen berstatus Menunggu TTD untuk melakukan Bulk Sign.');
+            Session::setFlash('danger', 'Pilih minimal satu dokumen berstatus Menunggu TTD untuk melakukan TTD Massal.');
             $this->redirect('/pengesahan?mode=bulk');
             return;
         }
@@ -422,7 +422,7 @@ class SigningController extends Controller
         $requestedIds = [];
         foreach ($rawDocIds as $entry) {
             if (!is_scalar($entry)) {
-                Session::setFlash('danger', 'Format pilihan dokumen Bulk Sign tidak valid.');
+                Session::setFlash('danger', 'Format pilihan dokumen TTD Massal tidak valid.');
                 $this->redirect('/pengesahan?mode=bulk');
                 return;
             }
@@ -433,7 +433,7 @@ class SigningController extends Controller
         }
 
         if (empty($requestedIds)) {
-            Session::setFlash('danger', 'Pilih minimal satu dokumen berstatus Menunggu TTD untuk melakukan Bulk Sign.');
+            Session::setFlash('danger', 'Pilih minimal satu dokumen berstatus Menunggu TTD untuk melakukan TTD Massal.');
             $this->redirect('/pengesahan?mode=bulk');
             return;
         }
@@ -445,7 +445,7 @@ class SigningController extends Controller
                 $ownCheck !== null
                 && strtolower(trim((string) ($ownCheck['owner_email'] ?? ''))) === strtolower(trim((string) ($user['email'] ?? '')))
             ) {
-                Session::setFlash('danger', 'Anda tidak diperbolehkan menandatangani dokumen yang Anda ajukan sendiri dalam Bulk Sign.');
+                Session::setFlash('danger', 'Anda tidak diperbolehkan menandatangani dokumen yang Anda ajukan sendiri dalam TTD Massal.');
                 $this->redirect('/pengesahan?mode=bulk');
                 return;
             }
@@ -468,7 +468,7 @@ class SigningController extends Controller
         $sigDataUri = (string) ($sigState['preview_src'] ?? '');
         $sigPngBin = Document::decodePngDataUri($sigDataUri);
         if ($visualMode !== 'qr_only' && (($sigState['active_cert'] ?? null) === null || $sigPngBin === null)) {
-            Session::setFlash('danger', 'Anda belum memiliki Tanda Tangan Digital aktif. Silakan gambar dan simpan TTD di menu Master TTD & PIN terlebih dahulu.');
+            Session::setFlash('danger', 'Anda belum memiliki Tanda Tangan Digital aktif. Silakan gambar dan simpan TTD di menu Kelola TTD & PIN terlebih dahulu.');
             $this->redirect('/master-ttd');
             return;
         }
@@ -487,7 +487,7 @@ class SigningController extends Controller
                 $redirectParams['page'] = $returnPage;
             }
             $returnPerPage = (int) ($this->scalarInput($_POST, 'per_page') ?: 0);
-            if (in_array($returnPerPage, Document::ALLOWED_PER_PAGE, true) && $returnPerPage !== 10) {
+            if (in_array($returnPerPage, Document::ALLOWED_PER_PAGE, true) && $returnPerPage !== 5) {
                 $redirectParams['per_page'] = $returnPerPage;
             }
             $returnSort = strtolower($this->scalarInput($_POST, 'sort'));
@@ -544,7 +544,7 @@ class SigningController extends Controller
                     @unlink($encDir . DIRECTORY_SEPARATOR . $encName);
                 }
             }
-            Session::setFlash('danger', 'Terjadi kegagalan saat memproses Bulk Sign. Tidak ada dokumen yang diubah statusnya.');
+            Session::setFlash('danger', 'Terjadi kegagalan saat memproses TTD Massal. Tidak ada dokumen yang diubah statusnya.');
             $this->redirect('/pengesahan?mode=bulk');
             return;
         }
@@ -555,8 +555,8 @@ class SigningController extends Controller
             $this->notifyOwnerOnSigning($batchEntry['doc'], $user, $isFin);
         }
         $bulkMsg = $finalizedCount > 0
-            ? "{$countSigned} dokumen berhasil disahkan secara massal (Bulk Sign), termasuk {$finalizedCount} dokumen yang difinalisasi dengan enkripsi AES-256-GCM."
-            : "{$countSigned} dokumen berhasil disahkan secara massal (Bulk Sign) dan diteruskan ke penandatangan tahap berikutnya.";
+            ? "{$countSigned} dokumen berhasil disahkan secara massal (TTD Massal), termasuk {$finalizedCount} dokumen yang difinalisasi dengan enkripsi AES-256-GCM."
+            : "{$countSigned} dokumen berhasil disahkan secara massal (TTD Massal) dan diteruskan ke penandatangan tahap berikutnya.";
         Session::setFlash('success', $bulkMsg);
         $this->redirect('/pengesahan');
     }
@@ -570,7 +570,7 @@ class SigningController extends Controller
         $userRole = $user['role'] ?? 'mahasiswa';
 
         if (!in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true) || !Auth::can('catatan_revisi')) {
-            Session::setFlash('danger', 'Akses ditolak: role Anda tidak diizinkan mengirimkan catatan revisi peninjau.');
+            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak diizinkan mengirimkan catatan revisi peninjau.');
             $this->redirect('/dokumen');
             return;
         }

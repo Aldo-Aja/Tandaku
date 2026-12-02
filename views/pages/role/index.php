@@ -6,10 +6,10 @@ $roleCountLabel = $superAdminView ? '3 Peran Sistem' : '2 Peran Sistem';
 <div class="role-management-page">
     <!-- Header Halaman Role Management -->
     <div class="page-header-strip mb-4">
-        <div class="d-flex flex-wrap align-items-end justify-content-between gap-3">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
             <div>
                 <span class="page-eyebrow">ADMINISTRASI &amp; SISTEM JURUSAN TIK</span>
-                <h1 class="page-title mb-1">Role Management</h1>
+                <h1 class="page-title mb-1">Manajemen Peran</h1>
                 <p class="page-subtitle mb-0">
                     <?= $superAdminView
                         ? 'Konfigurasi hak akses pengguna, pemetaan jabatan, dan matriks wewenang tanda tangan digital Jurusan TIK.'

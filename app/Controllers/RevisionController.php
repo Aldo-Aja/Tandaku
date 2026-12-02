@@ -22,7 +22,7 @@ class RevisionController extends Controller
         $userRole = $user['role'] ?? 'mahasiswa';
 
         if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true)) {
-            Session::setFlash('danger', 'Role Anda tidak memiliki hak untuk mengakses atau mengunggah catatan revisi.');
+            Session::setFlash('danger', 'Peran Anda tidak memiliki hak untuk mengakses atau mengunggah catatan revisi.');
             $this->redirect('/dokumen');
             return;
         }
@@ -170,7 +170,7 @@ class RevisionController extends Controller
         $userRole = $user['role'] ?? 'mahasiswa';
 
         if (!in_array($userRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true)) {
-            Session::setFlash('danger', 'Akses ditolak: role Anda tidak dapat mengirimkan berkas revisi.');
+            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak dapat mengirimkan berkas revisi.');
             $this->redirect('/dokumen');
             return;
         }
@@ -416,9 +416,9 @@ class RevisionController extends Controller
 
     private function maxUploadBytes(): int
     {
-        // Sesuai DESIGN.md §5 & AGENTS.md §6: batas kebijakan unggah revisi adalah maks 10 MB,
+        // Batas kebijakan unggah revisi adalah maks 2 MB,
         // disesuaikan dengan batas efektif runtime PHP bila lebih rendah.
-        $policyMax = 10 * 1024 * 1024;
+        $policyMax = 2 * 1024 * 1024;
         $uploadMax = $this->parseIniBytes((string) ini_get('upload_max_filesize'));
         $postMax = $this->parseIniBytes((string) ini_get('post_max_size'));
 

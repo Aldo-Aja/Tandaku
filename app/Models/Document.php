@@ -414,7 +414,7 @@ class Document
             false,
             'submitted_iso',
             self::ALLOWED_ADMIN_PER_PAGE,
-            10,
+            5,
             true
         );
         $result['pending_count'] = $pendingCount;
@@ -479,7 +479,7 @@ class Document
             false,
             'submitted_iso',
             self::ALLOWED_ADMIN_PER_PAGE,
-            10,
+            5,
             false
         );
 
@@ -660,7 +660,7 @@ class Document
                 'stage'      => 'Koordinator Prodi',
                 'duration'   => '0,0 Hari',
                 'percentage' => 0,
-                'color'      => '#EA580C',
+                'color'      => '#92400E',
                 'text_color' => '#0F172A',
             ],
             [
@@ -674,7 +674,7 @@ class Document
                 'stage'      => 'Dosen Pembimbing',
                 'duration'   => '0,0 Hari',
                 'percentage' => 0,
-                'color'      => '#10B981',
+                'color'      => '#14A35C',
                 'text_color' => '#0F172A',
             ],
         ];
@@ -756,11 +756,11 @@ class Document
 
         $stageDurations = [];
         $palette = [
-            ['#EA580C', '#0F172A'],
+            ['#92400E', '#0F172A'],
             ['#5E4AE3', '#0F172A'],
-            ['#10B981', '#0F172A'],
-            ['#0284C7', '#0F172A'],
-            ['#64748B', '#0F172A'],
+            ['#14A35C', '#0F172A'],
+            ['#6C5AFB', '#0F172A'],
+            ['#C21313', '#0F172A'],
         ];
         $stageWaitRows = \App\Services\SigningDurationEstimator::stageWaitAverages($scopedProdi);
         if (empty($stageWaitRows)) {
@@ -812,7 +812,7 @@ class Document
                 $logSql .= " AND CONCAT_WS(' ', al.log_code, al.actor_name, al.actor_role, al.activity, COALESCE(al.prev_hash, ''), COALESCE(al.chain_hash, ''), al.status) ILIKE :q ESCAPE '!'";
                 $logParams[':q'] = '%' . $escaped . '%';
             }
-            $logSql .= " ORDER BY al.id DESC LIMIT 50";
+            $logSql .= " ORDER BY al.id DESC LIMIT 1000";
             $logStmt = $db->prepare($logSql);
             $logStmt->execute($logParams);
             $logRows = $logStmt->fetchAll();
@@ -824,7 +824,7 @@ class Document
                 FROM audit_logs
                 WHERE CONCAT_WS(' ', log_code, actor_name, actor_role, activity, COALESCE(prev_hash, ''), COALESCE(chain_hash, ''), status) ILIKE :q ESCAPE '!'
                 ORDER BY id DESC
-                LIMIT 50
+                LIMIT 1000
             ");
             $logStmt->execute([':q' => '%' . $escaped . '%']);
             $logRows = $logStmt->fetchAll();
@@ -834,7 +834,7 @@ class Document
                        TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD | HH24:MI') AS formatted_ts
                 FROM audit_logs
                 ORDER BY id DESC
-                LIMIT 50
+                LIMIT 1000
             ")->fetchAll();
         }
 
@@ -1756,7 +1756,7 @@ class Document
         bool $prioritizeWaiting = false,
         string $dateField = 'submitted_iso',
         array $allowedPerPage = self::ALLOWED_PER_PAGE,
-        int $defaultPerPage = 10,
+        int $defaultPerPage = 5,
         bool $prioritizePendingQueue = false
     ): array {
         $statusFilter = strtoupper(self::scalarString($query['status'] ?? ''));

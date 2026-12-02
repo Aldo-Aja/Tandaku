@@ -90,13 +90,13 @@
 .submission-empty-dropzone:hover,
 .revision-dropzone-figma:hover:not(.is-readonly-dropzone) {
   border-color: var(--color-primary-border);
-  background-color: #EEF2FF;
+  background-color: var(--color-primary-soft);
 }
 
 .submission-empty-dropzone.drag-active,
 .revision-dropzone-figma.drag-active:not(.is-readonly-dropzone) {
   border-color: var(--color-primary);
-  background-color: #EEF2FF;
+  background-color: var(--color-primary-soft);
   box-shadow: 0 0 0 4px rgba(94, 74, 227, 0.12);
 }
 
@@ -122,7 +122,7 @@
 .submission-review-box .bg-success-soft {
   background-color: #F0FDF4;
   color: var(--color-success-text);
-  border-color: #BBF7D0 !important;
+  border-color: var(--color-success-border) !important;
 }
 
 /* ==========================================================================
@@ -215,6 +215,8 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 14px;
+  min-width: 0;
+  overflow: hidden;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
@@ -230,6 +232,7 @@
   align-items: stretch;
   gap: 12px;
   flex: 1 1 auto;
+  min-width: 0;
 }
 
 .template-card-rail {
@@ -275,8 +278,8 @@
 
 .template-badge-category-soft {
   display: inline-block;
-  background-color: #FFF7ED;
-  border: 1px solid #FED7AA;
+  background-color: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
   color: var(--color-warning-text);
   font-size: 12px;
   font-weight: 600;
@@ -288,7 +291,7 @@
 .template-badge-status-soft {
   display: inline-block;
   background-color: #F0FDF4;
-  border: 1px solid #BBF7D0;
+  border: 1px solid var(--color-success-border);
   color: var(--color-success-text);
   font-size: 12px;
   font-weight: 600;
@@ -333,8 +336,17 @@
 .template-flow-track {
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  gap: 6px 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.template-flow-step {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
+  max-width: 100%;
   min-width: 0;
 }
 
@@ -345,7 +357,9 @@
   border-radius: 4px;
   line-height: 1.25;
   white-space: nowrap;
-  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .template-catalog-page .template-stage-pill.is-stage-start {
@@ -355,8 +369,8 @@
 }
 
 .template-catalog-page .template-stage-pill.is-stage-middle {
-  background-color: #FFF7ED;
-  border: 1px solid #FED7AA;
+  background-color: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
   color: var(--color-warning-text);
 }
 
@@ -369,9 +383,8 @@
 .template-flow-dashed-arrow {
   display: inline-flex;
   align-items: center;
-  flex: 1 1 12px;
-  max-width: 56px;
-  min-width: 10px;
+  flex: 0 0 18px;
+  width: 18px;
   color: var(--color-text-muted);
 }
 

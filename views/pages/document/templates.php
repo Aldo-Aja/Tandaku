@@ -49,12 +49,13 @@ if (!empty($searchCarryParams)) {
 ?>
 <div class="template-catalog-page">
     <!-- Header Halaman (Figma 61:2872) -->
-    <div class="page-header-strip template-page-header mb-3">
+    <div class="page-header-strip template-page-header page-header-with-search mb-3">
         <div>
             <span class="page-eyebrow template-eyebrow">Template dokumen</span>
             <h1 class="page-title submission-main-title mb-1">Template Dokumen</h1>
             <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
         </div>
+        <?php partial('header-search', ['searchAction' => $searchAction ?? '/ajukan']); ?>
     </div>
 
     <?php if (($activeFilters['q'] ?? '') !== ''): ?>
@@ -121,7 +122,7 @@ if (!empty($searchCarryParams)) {
         </div>
 
         <div class="doc-filter-actions">
-            <a href="/ajukan" class="btn-doc-filter-reset">Reset</a>
+            <a href="/ajukan" class="btn-doc-filter-reset">Atur Ulang</a>
         </div>
     </form>
 
@@ -129,10 +130,10 @@ if (!empty($searchCarryParams)) {
     <?php if (empty($templatesList)): ?>
         <div class="dashboard-table-card template-empty-wrap">
             <?php partial('empty-state', [
-                'title'      => 'Belum Ada File',
+                'title'      => 'Belum Ada Berkas',
                 'subtitle'   => $hasActiveFilters ? 'Tidak ada template dokumen yang sesuai dengan filter saat ini.' : 'Belum ada template surat resmi yang tersedia.',
                 'resetUrl'   => $hasActiveFilters ? '/ajukan' : '',
-                'resetLabel' => 'Reset Filter',
+                'resetLabel' => 'Atur Ulang Filter',
             ]); ?>
         </div>
     <?php else: ?>
@@ -190,13 +191,15 @@ if (!empty($searchCarryParams)) {
                                             ? ((string) ($stageDetail['name'] ?? $step)) . ' · Estimasi ' . ((string) ($stageDetail['estimate_label'] ?? '± 3,0 Hari'))
                                             : '';
                                     ?>
-                                        <?php if ($fIdx > 0): ?>
-                                            <span class="template-flow-dashed-arrow" aria-hidden="true">
-                                                <span class="template-flow-dash-seg"></span>
-                                                <i class="fa-solid fa-chevron-right template-flow-chevron"></i>
-                                            </span>
-                                        <?php endif; ?>
-                                        <span class="template-stage-pill <?= $pillClass ?>"<?= $stageTooltip !== '' ? ' title="' . e($stageTooltip) . '"' : '' ?>><?= e($step) ?></span>
+                                        <span class="template-flow-step">
+                                            <?php if ($fIdx > 0): ?>
+                                                <span class="template-flow-dashed-arrow" aria-hidden="true">
+                                                    <span class="template-flow-dash-seg"></span>
+                                                    <i class="fa-solid fa-chevron-right template-flow-chevron"></i>
+                                                </span>
+                                            <?php endif; ?>
+                                            <span class="template-stage-pill <?= $pillClass ?>"<?= $stageTooltip !== '' ? ' title="' . e($stageTooltip) . '"' : '' ?>><?= e($step) ?></span>
+                                        </span>
                                     <?php endforeach; ?>
                                 </div>
                             </div>
@@ -221,7 +224,7 @@ if (!empty($searchCarryParams)) {
                             data-index="<?= (int) $index ?>"
                             title="Pratinjau dokumen <?= e($item['title']) ?>"
                         >
-                            <span>Preview</span>
+                            <span>Pratinjau</span>
                         </button>
 
                         <form action="/ajukan/instant" method="POST" class="template-ajukan-form m-0">

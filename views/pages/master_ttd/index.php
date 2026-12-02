@@ -27,7 +27,7 @@ $certHistory = is_array($sigState['history'] ?? null) ? $sigState['history'] : [
 $pag = $pagination ?? [
     'total'       => count($documents ?? []),
     'total_all'   => count($documents ?? []),
-    'per_page'    => 10,
+    'per_page'    => 5,
     'per_options' => [5, 10, 25, 50],
     'page'        => 1,
     'total_pages' => 1,
@@ -55,7 +55,7 @@ $preservedParams = array_filter([
 $buildMasterUrl = static function (array $overrides) use ($pag, $preservedParams): string {
     $params = array_merge($preservedParams, [
         'page'     => (int) ($pag['page'] ?? 1),
-        'per_page' => (int) ($pag['per_page'] ?? 10),
+        'per_page' => (int) ($pag['per_page'] ?? 5),
         'sort'     => (string) ($pag['sort'] ?? 'desc'),
     ], $overrides);
 
@@ -79,7 +79,7 @@ $formatIsoToDisplay = static function (string $iso): string {
 
 $nextSort = ($pag['sort'] ?? 'desc') === 'asc' ? 'desc' : 'asc';
 $sortUrl = $buildMasterUrl(['sort' => $nextSort, 'page' => 1]);
-$resetUrl = ((int) ($pag['per_page'] ?? 10) !== 10)
+$resetUrl = ((int) ($pag['per_page'] ?? 5) !== 5)
     ? '/master-ttd?' . http_build_query(['per_page' => (int) $pag['per_page']])
     : '/master-ttd';
 $clearSearchUrl = $buildMasterUrl(['q' => '', 'page' => 1]);
@@ -111,7 +111,7 @@ $pinLockInfo = isset($pinLock) && is_array($pinLock) ? $pinLock : [];
 $isPinLocked = !empty($pinLockInfo['locked']);
 $pinLockSeconds = max(0, (int) ($pinLockInfo['remaining_seconds'] ?? 0));
 $pinLockMsg = $isPinLocked
-    ? ((string) ($pinLockInfo['error'] ?? '') !== '' ? (string) $pinLockInfo['error'] : 'Terlalu banyak percobaan PIN yang gagal. Input PIN dikunci sementara selama 15 menit demi keamanan.')
+    ? ((string) ($pinLockInfo['error'] ?? '') !== '' ? (string) $pinLockInfo['error'] : 'Terlalu banyak percobaan PIN yang gagal. Kolom PIN dikunci sementara selama 15 menit demi keamanan.')
     : '';
 $ttdErrorDisplay = ($activeModal === 'ttd' && $activeModalError !== '') ? $activeModalError : $pinLockMsg;
 $pinErrorDisplay = ($activeModal === 'pin' && $activeModalError !== '') ? $activeModalError : $pinLockMsg;
@@ -126,7 +126,7 @@ $formatCountdown = static function (int $secs): string {
     <!-- Header Halaman Master TTD & PIN (Figma 61:5693) -->
     <header class="page-header-strip mb-4">
         <span class="page-eyebrow">PENGELOLAAN TANDA TANGAN DIGITAL</span>
-        <h1 class="page-title mb-1">Master TTD &amp; PIN</h1>
+        <h1 class="page-title mb-1">Kelola TTD &amp; PIN</h1>
         <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
     </header>
 
@@ -153,7 +153,7 @@ $formatCountdown = static function (int $secs): string {
                     <?php else: ?>
                         <div class="master-ttd-preview-empty" id="activeSignaturePreviewEmpty">
                             <i class="fa-solid fa-pen-nib mb-2" aria-hidden="true"></i>
-                            <span>Belum ada TTD tersimpan. Klik <strong>Update TTD</strong> untuk menggambar.</span>
+                            <span>Belum ada TTD tersimpan. Klik <strong>Perbarui TTD</strong> untuk menggambar.</span>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -166,7 +166,7 @@ $formatCountdown = static function (int $secs): string {
                 data-bs-toggle="modal"
                 data-bs-target="#updateTtdModal"
             >
-                Update TTD
+                Perbarui TTD
             </button>
         </article>
 
@@ -200,7 +200,7 @@ $formatCountdown = static function (int $secs): string {
                     data-bs-toggle="modal"
                     data-bs-target="#resetPinModal"
                 >
-                    Reset PIN
+                    Atur Ulang PIN
                 </button>
                 <button
                     type="button"
@@ -209,7 +209,7 @@ $formatCountdown = static function (int $secs): string {
                     data-bs-toggle="modal"
                     data-bs-target="#updatePinModal"
                 >
-                    Update PIN
+                    Perbarui PIN
                 </button>
             </div>
         </article>
@@ -274,7 +274,7 @@ $formatCountdown = static function (int $secs): string {
         <!-- Bar Filter 1 Baris: Status, Kategori, Dari Tanggal, Sampai Tanggal, Reset -->
         <form method="get" action="/master-ttd" class="master-ttd-filter-bar" aria-label="Filter riwayat pembubuhan">
             <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
-            <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 10) ?>">
+            <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 5) ?>">
             <?php if (($activeFilters['q'] ?? '') !== ''): ?>
                 <input type="hidden" name="q" value="<?= e($activeFilters['q']) ?>">
             <?php endif; ?>
@@ -354,7 +354,7 @@ $formatCountdown = static function (int $secs): string {
             </div>
 
             <div class="doc-filter-actions">
-                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Reset</a>
+                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
             </div>
         </form>
 
@@ -381,10 +381,10 @@ $formatCountdown = static function (int $secs): string {
                                     ? 'Tidak ada riwayat pembubuhan yang sesuai dengan filter atau pencarian saat ini.'
                                     : 'Belum ada riwayat pembubuhan tanda tangan digital.';
                                 partial('empty-state', [
-                                    'title'      => 'Belum Ada File',
+                                    'title'      => 'Belum Ada Berkas',
                                     'subtitle'   => $emptySubtitle,
                                     'resetUrl'   => !empty($hasFilters) ? $resetUrl : '',
-                                    'resetLabel' => 'Reset Filter',
+                                    'resetLabel' => 'Atur Ulang Filter',
                                 ]);
                                 ?>
                             </td>
@@ -515,7 +515,7 @@ $formatCountdown = static function (int $secs): string {
 
                     <div class="master-ttd-modal-actions">
                         <button type="button" class="btn-master-primary-sm" id="btnClearTtdCanvas">
-                            Bersihkan Canvas
+                            Bersihkan Kanvas
                         </button>
 
                         <div class="master-modal-actions-right">
@@ -542,7 +542,7 @@ $formatCountdown = static function (int $secs): string {
 
                 <div class="master-modal-body master-pin-modal-body">
                     <div class="master-modal-head">
-                        <h2 class="master-modal-title" id="updatePinModalLabel">Update PIN</h2>
+                        <h2 class="master-modal-title" id="updatePinModalLabel">Perbarui PIN</h2>
                         <p class="master-modal-subtitle mb-0">
                             Perbarui PIN 6-digit keamanan penandatangan Anda.
                         </p>
@@ -626,22 +626,22 @@ $formatCountdown = static function (int $secs): string {
 
                 <div class="master-modal-body master-pin-modal-body">
                     <div class="master-modal-head">
-                        <h2 class="master-modal-title" id="resetPinModalLabel">Reset PIN</h2>
+                        <h2 class="master-modal-title" id="resetPinModalLabel">Atur Ulang PIN</h2>
                         <p class="master-modal-subtitle mb-0">
-                            Verifikasi password akun Anda untuk mengatur ulang PIN 6-digit penandatangan.
+                            Verifikasi kata sandi akun Anda untuk mengatur ulang PIN 6-digit penandatangan.
                         </p>
                     </div>
 
                     <div class="master-pin-fields-stack">
                         <div class="master-modal-field-group">
-                            <label for="resetPinPassword" class="master-modal-field-label">Masukkan Password Anda</label>
+                            <label for="resetPinPassword" class="master-modal-field-label">Masukkan Kata Sandi Anda</label>
                             <div class="master-password-input-wrap">
                                 <input
                                     type="password"
                                     name="password"
                                     id="resetPinPassword"
                                     class="master-modal-text-input"
-                                    placeholder="Masukkan password akun Anda"
+                                    placeholder="Masukkan kata sandi akun Anda"
                                     autocomplete="current-password"
                                     aria-describedby="resetPinModalError"
                                     required
@@ -650,7 +650,7 @@ $formatCountdown = static function (int $secs): string {
                                     type="button"
                                     class="master-password-toggle"
                                     id="btnToggleResetPinPassword"
-                                    aria-label="Tampilkan password"
+                                    aria-label="Tampilkan kata sandi"
                                     aria-pressed="false"
                                 >
                                     <i class="fa-regular fa-eye" aria-hidden="true"></i>

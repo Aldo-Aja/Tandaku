@@ -703,8 +703,8 @@
         }
 
         const revisionsData = Array.isArray(config.revisions) ? config.revisions : [];
-        const MAX_FILE_BYTES = Number(config.maxUploadBytes || 10485760);
-        const MAX_FILE_LABEL = config.maxUploadLabel || '10 MB';
+        const MAX_FILE_BYTES = Number(config.maxUploadBytes || 2097152);
+        const MAX_FILE_LABEL = config.maxUploadLabel || '2 MB';
         let currentSelectedIndex = Number(config.initialIndex || 0);
         let fileReadToken = 0;
 
@@ -854,7 +854,7 @@
                 detailTitle.textContent = `Detail revisi: ${item.title}`;
             }
             if (detailSubtitle) {
-                detailSubtitle.textContent = `Reviewer: ${item.reviewer_text}`;
+                detailSubtitle.textContent = `Peninjau: ${item.reviewer_text}`;
             }
             if (detailTrackLink) {
                 detailTrackLink.href = `/pelacakan/detail?id=${encodeURIComponent(item.doc_id)}`;

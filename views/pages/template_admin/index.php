@@ -15,7 +15,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
     <div class="page-header-strip mb-4">
         <span class="page-eyebrow">MANAJEMEN TEMPLATE PUBLIK</span>
         <h1 class="page-title mb-1">Template Dokumen</h1>
-        <p class="page-subtitle mb-0">Unggah PDF template resmi, atur posisi token isian otomatis (<code>{{Nama}}</code>, <code>{{NIM}}</code>, dll.), tinjau hasil preview, lalu terbitkan ke mahasiswa.</p>
+        <p class="page-subtitle mb-0">Unggah PDF template resmi, atur posisi token isian otomatis (<code>{{Nama}}</code>, <code>{{NIM}}</code>, dll.), tinjau hasil pratinjau, lalu terbitkan ke mahasiswa.</p>
     </div>
 
     <?php partial('alert'); ?>
@@ -26,7 +26,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
             <div class="dashboard-table-card admin-monitoring-card tpl-admin-card">
                 <div class="dashboard-table-header">
                     <h2 class="section-card-title mb-0">Unggah Template PDF Baru</h2>
-                    <span class="admin-queue-count-pill font-mono">Draft</span>
+                    <span class="admin-queue-count-pill font-mono">Draf</span>
                 </div>
 
                 <form action="/template-admin/store" method="POST" enctype="multipart/form-data" class="tpl-admin-form" id="tplUploadForm">
@@ -54,7 +54,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
                     <!-- Pemilih Penandatangan Khusus Dosen (Klik Langsung + Searchbar, Tanpa Ctrl/Cmd) -->
                     <div class="tpl-field-group">
                         <div class="d-flex align-items-center justify-content-between mb-1">
-                            <label for="dosenSignerSearch" class="doc-filter-label mb-0">Penandatangan Default (Khusus Dosen)</label>
+                            <label for="dosenSignerSearch" class="doc-filter-label mb-0">Penandatangan Bawaan (Khusus Dosen)</label>
                             <span class="small text-muted font-mono" id="selectedDosenCount">0 dipilih</span>
                         </div>
 
@@ -108,13 +108,13 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
                     </div>
 
                     <div class="tpl-field-group">
-                        <label for="tplPdfFile" class="doc-filter-label">Berkas PDF Template (Maks. 10 MB)</label>
+                        <label for="tplPdfFile" class="doc-filter-label">Berkas PDF Template (Maks. 2 MB)</label>
                         <input type="file" class="form-control tpl-input" id="tplPdfFile" name="template_pdf" accept=".pdf,application/pdf" required>
                         <div class="form-text">Gunakan token <code>{{Nama}}</code>, <code>{{NIM}}</code>, <code>{{Prodi}}</code>, <code>{{Kelas}}</code>, <code>{{Tanggal}}</code> atau label <code>Nama :</code> di PDF agar terdeteksi otomatis.</div>
                     </div>
 
                     <button type="submit" class="btn-tpl-primary w-100 mt-2">
-                        <i class="fa-solid fa-cloud-arrow-up me-2" aria-hidden="true"></i>Unggah &amp; Atur Posisi Field
+                        <i class="fa-solid fa-cloud-arrow-up me-2" aria-hidden="true"></i>Unggah &amp; Atur Posisi Kolom
                     </button>
                 </form>
             </div>
@@ -132,7 +132,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
                     <div class="p-4">
                         <?php partial('empty-state', [
                             'title'    => 'Belum ada template unggahan Admin',
-                            'subtitle' => 'Unggah berkas PDF template di sebelah kiri untuk mengatur posisi {{Nama}} dkk, preview hasil, dan menerbitkannya ke mahasiswa.',
+                            'subtitle' => 'Unggah berkas PDF template di sebelah kiri untuk mengatur posisi {{Nama}} dkk, pratinjau hasil, dan menerbitkannya ke mahasiswa.',
                         ]); ?>
                     </div>
                 <?php else: ?>
@@ -141,7 +141,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
                             <thead>
                                 <tr>
                                     <th scope="col">TEMPLATE</th>
-                                    <th scope="col">FIELD</th>
+                                    <th scope="col">KOLOM</th>
                                     <th scope="col">STATUS</th>
                                     <th scope="col" class="text-end">AKSI</th>
                                 </tr>
@@ -160,13 +160,13 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
                                             <?php if (!empty($tpl['is_published'])): ?>
                                                 <span class="status-badge status-selesai"><span class="status-dot"></span>Publik</span>
                                             <?php else: ?>
-                                                <span class="status-badge status-menunggu"><span class="status-dot"></span>Draft</span>
+                                                <span class="status-badge status-menunggu"><span class="status-dot"></span>Draf</span>
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-end">
                                             <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
                                                 <a href="/template-admin/editor?id=<?= (int) $tpl['id'] ?>" class="btn-table-action">
-                                                    Atur &amp; Preview
+                                                    Atur &amp; Pratinjau
                                                 </a>
                                                 <form action="/template-admin/publish" method="POST" class="d-inline">
                                                     <?= \App\Helpers\Csrf::field() ?>
@@ -201,14 +201,14 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 .tpl-admin-form { padding: 20px 24px 24px; }
 .tpl-field-group { margin-bottom: 16px; }
 .tpl-input {
-    border: 1px solid #d5d9eb;
+    border: 1px solid var(--color-border);
     border-radius: 10px;
     font-size: 14px;
     padding: 9px 12px;
-    color: #0f172a;
+    color: var(--color-text);
 }
 .tpl-input:focus {
-    border-color: #5e4ae3;
+    border-color: var(--color-primary);
     box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
 }
 .tpl-search-wrap { position: relative; }
@@ -217,7 +217,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
     left: 12px;
     top: 50%;
     transform: translateY(-50%);
-    color: #94a3b8;
+    color: var(--color-text-faint);
     font-size: 13px;
     pointer-events: none;
 }
@@ -227,9 +227,9 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: #eef2ff;
-    color: #3730a3;
-    border: 1px solid #c7d2fe;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    border: 1px solid var(--color-primary-border);
     border-radius: 999px;
     padding: 4px 10px;
     font-size: 12px;
@@ -238,18 +238,18 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 .tpl-selected-chip button {
     border: none;
     background: transparent;
-    color: #4f46e5;
+    color: var(--color-primary);
     padding: 0;
     line-height: 1;
     cursor: pointer;
     font-size: 14px;
 }
 .tpl-dosen-list {
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--color-border);
     border-radius: 10px;
     max-height: 220px;
     overflow-y: auto;
-    background: #ffffff;
+    background: var(--color-surface);
 }
 .tpl-dosen-item {
     width: 100%;
@@ -258,20 +258,20 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
     gap: 10px;
     padding: 10px 12px;
     border: none;
-    border-bottom: 1px solid #f1f5f9;
-    background: #ffffff;
+    border-bottom: 1px solid var(--color-bg-app);
+    background: var(--color-surface);
     text-align: left;
     cursor: pointer;
     transition: background-color 0.15s ease;
 }
 .tpl-dosen-item:last-child { border-bottom: none; }
-.tpl-dosen-item:hover { background: #f8fafc; }
-.tpl-dosen-item.is-selected { background: #f5f3ff; }
+.tpl-dosen-item:hover { background: var(--color-bg-app); }
+.tpl-dosen-item.is-selected { background: var(--color-primary-soft); }
 .tpl-dosen-check {
     width: 18px;
     height: 18px;
     border-radius: 5px;
-    border: 1.5px solid #cbd5e1;
+    border: 1.5px solid var(--color-primary-border);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -280,19 +280,19 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
     flex-shrink: 0;
 }
 .tpl-dosen-item.is-selected .tpl-dosen-check {
-    background: #5e4ae3;
-    border-color: #5e4ae3;
-    color: #ffffff;
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-surface);
 }
 .tpl-dosen-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.tpl-dosen-name { font-size: 13px; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tpl-dosen-stage { font-size: 11.5px; color: #64748b; }
+.tpl-dosen-name { font-size: 13px; font-weight: 600; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tpl-dosen-stage { font-size: 11.5px; color: var(--color-text-muted); }
 .tpl-dosen-order-badge {
     min-width: 22px;
     height: 22px;
     border-radius: 999px;
-    background: #5e4ae3;
-    color: #ffffff;
+    background: var(--color-primary);
+    color: var(--color-surface);
     font-size: 11px;
     font-weight: 700;
     display: inline-flex;
@@ -308,27 +308,27 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
     padding: 0 18px;
     border: none;
     border-radius: 10px;
-    background: #5e4ae3;
-    color: #ffffff;
+    background: var(--color-primary);
+    color: var(--color-surface);
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
     transition: background-color 0.15s ease;
 }
-.btn-tpl-primary:hover { background: #4f3cd1; color: #ffffff; }
+.btn-tpl-primary:hover { background: var(--color-primary-hover); color: var(--color-surface); }
 .btn-tpl-inline {
     height: 32px;
     padding: 0 11px;
     border-radius: 8px;
     font-size: 12px;
     font-weight: 600;
-    border: 1px solid #d5d9eb;
-    background: #ffffff;
-    color: #334155;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text-body);
     cursor: pointer;
 }
-.btn-tpl-inline.is-publish { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
-.btn-tpl-inline.is-danger { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.btn-tpl-inline.is-publish { background: var(--color-success-bg); border-color: var(--color-success-border); color: var(--color-success); }
+.btn-tpl-inline.is-danger { background: var(--color-danger-bg); border-color: var(--color-danger-border); color: var(--color-danger); }
 </style>
 
 <script>

@@ -53,7 +53,7 @@ class RoleController extends Controller
                 'users_count'  => (int) $counts['dosen_count'],
                 'tier'         => 'PENINJAU',
                 'tier_class'   => 'tier-badge-peninjau',
-                'main_tasks'   => 'Tanda tangani, beri catatan revisi, bulk sign',
+                'main_tasks'   => 'Tanda tangani, beri catatan revisi, TTD massal',
                 'status'       => 'AKTIF',
                 'status_class' => 'badge-status-active',
                 'url'          => '/peran/dosen',
@@ -68,7 +68,7 @@ class RoleController extends Controller
                 'users_count'  => (int) $counts['admin_count'],
                 'tier'         => 'SUPERADMIN',
                 'tier_class'   => 'tier-badge-superadmin',
-                'main_tasks'   => 'Kelola user, peran, pemantauan berkas, audit trail',
+                'main_tasks'   => 'Kelola pengguna, peran, pemantauan berkas, jejak audit',
                 'status'       => 'AKTIF',
                 'status_class' => 'badge-status-active',
                 'url'          => '/peran/admin',
@@ -78,7 +78,7 @@ class RoleController extends Controller
         $matrix = User::getRolePermissionsMatrix();
 
         $this->render('role/index', [
-            'pageTitle'    => 'Role Management - Tandaku',
+            'pageTitle'    => 'Manajemen Peran - Tandaku',
             'activeMenu'   => 'roles',
             'userName'     => $admin['name'] ?? 'Administrator',
             'userRole'     => $admin['role'] ?? 'super_admin',
@@ -306,8 +306,8 @@ class RoleController extends Controller
 
         $targetName = (string) ($result['user']['name'] ?? 'Pengguna');
         $msg = $newStatus === 'inactive'
-            ? "Akun {$targetName} berhasil dinonaktifkan (Deactive) dan dicatat pada audit trail."
-            : "Akun {$targetName} berhasil diaktifkan kembali dan dicatat pada audit trail.";
+            ? "Akun {$targetName} berhasil dinonaktifkan dan dicatat pada jejak audit."
+            : "Akun {$targetName} berhasil diaktifkan kembali dan dicatat pada jejak audit.";
         Session::setFlash('success', $msg);
         $this->redirect($redirectPath);
     }
@@ -361,11 +361,11 @@ class RoleController extends Controller
         }
 
         if (!empty($result['blocked_invariants']) && (int) ($result['changed_count'] ?? 0) === 0) {
-            Session::setFlash('warning', 'Hak akses yang dikunci oleh kebijakan keamanan sistem tetap dipertahankan sesuai aturan baseline.');
+            Session::setFlash('warning', 'Hak akses yang dikunci oleh kebijakan keamanan sistem tetap dipertahankan sesuai aturan standar keamanan.');
         } elseif (!empty($result['blocked_invariants'])) {
             Session::setFlash('success', 'Hak akses peran berhasil diperbarui. Sebagian izin yang dikunci kebijakan keamanan tetap dipertahankan.');
         } else {
-            Session::setFlash('success', 'Matriks hak akses peran berhasil diperbarui dan dicatat pada audit trail.');
+            Session::setFlash('success', 'Matriks hak akses peran berhasil diperbarui dan dicatat pada jejak audit.');
         }
 
         $this->redirect($redirectPath);
@@ -414,12 +414,12 @@ class RoleController extends Controller
 
         $configs = [
             'mahasiswa' => [
-                'pageTitle'       => 'Role Management Mahasiswa - Tandaku',
-                'title'           => 'Role Management Mahasiswa',
+                'pageTitle'       => 'Manajemen Peran Mahasiswa - Tandaku',
+                'title'           => 'Manajemen Peran Mahasiswa',
                 'subtitle'        => $prodiScope !== null
                     ? "Kelola akun mahasiswa pengaju dan mahasiswa berpangkat pada Program Studi {$prodiScope}."
                     : 'Kelola akun mahasiswa pengaju, mahasiswa berpangkat organisasi, program studi, kelas, dan status keaktifan.',
-                'cardTitle'       => 'Semua Role management Mahasiswa',
+                'cardTitle'       => 'Semua Manajemen Peran Mahasiswa',
                 'basePath'        => '/peran/mahasiswa',
                 'addUrl'          => '/peran/mahasiswa/tambah',
                 'addLabel'        => '+ Tambah Mahasiswa',
@@ -434,12 +434,12 @@ class RoleController extends Controller
                 'modalRoleLabel'  => 'Mahasiswa',
             ],
             'dosen' => [
-                'pageTitle'       => 'Role Management Dosen - Tandaku',
-                'title'           => 'Role Management Dosen',
+                'pageTitle'       => 'Manajemen Peran Dosen - Tandaku',
+                'title'           => 'Manajemen Peran Dosen',
                 'subtitle'        => $prodiScope !== null
                     ? "Kelola akun dosen pembimbing dan jabatan pada Program Studi {$prodiScope}."
                     : 'Kelola akun dosen pembimbing, koordinator program studi, ketua jurusan, jabatan aktif, dan status akun.',
-                'cardTitle'       => 'Semua Role management Dosen',
+                'cardTitle'       => 'Semua Manajemen Peran Dosen',
                 'basePath'        => '/peran/dosen',
                 'addUrl'          => '/peran/dosen/tambah',
                 'addLabel'        => '+ Tambah Dosen',
@@ -454,10 +454,10 @@ class RoleController extends Controller
                 'modalRoleLabel'  => 'Dosen Pembimbing',
             ],
             'admin' => [
-                'pageTitle'       => 'Role Management Admin - Tandaku',
-                'title'           => 'Role Management Admin',
-                'subtitle'        => 'Kelola akun Super Admin dan Admin Prodi Jurusan TIK yang bertugas mengelola pengguna, pemantauan berkas, dan audit trail.',
-                'cardTitle'       => 'Semua Role management Administrator',
+                'pageTitle'       => 'Manajemen Peran Admin - Tandaku',
+                'title'           => 'Manajemen Peran Admin',
+                'subtitle'        => 'Kelola akun Super Admin dan Admin Prodi Jurusan TIK yang bertugas mengelola pengguna, pemantauan berkas, dan jejak audit.',
+                'cardTitle'       => 'Semua Manajemen Peran Administrator',
                 'basePath'        => '/peran/admin',
                 'addUrl'          => '/peran/admin/tambah',
                 'addLabel'        => '+ Tambah Admin',
@@ -516,7 +516,7 @@ class RoleController extends Controller
             'admin' => 'Admin',
             default => 'Mahasiswa',
         };
-        $pageHeading = ($isEdit ? 'Edit ' : 'Tambah ') . $groupTitle;
+        $pageHeading = ($isEdit ? 'Ubah ' : 'Tambah ') . $groupTitle;
         $listUrl = match ($group) {
             'dosen' => '/peran/dosen',
             'admin' => '/peran/admin',
@@ -617,7 +617,7 @@ class RoleController extends Controller
         }
 
         $createdName = (string) ($result['user']['name'] ?? 'Pengguna');
-        Session::setFlash('success', "Akun {$createdName} berhasil ditambahkan dan dicatat pada audit trail.");
+        Session::setFlash('success', "Akun {$createdName} berhasil ditambahkan dan dicatat pada jejak audit.");
         $this->redirect($listUrl);
     }
 
@@ -664,7 +664,7 @@ class RoleController extends Controller
         }
 
         $updatedName = (string) ($result['user']['name'] ?? 'Pengguna');
-        Session::setFlash('success', "Data akun {$updatedName} berhasil diperbarui dan dicatat pada audit trail.");
+        Session::setFlash('success', "Data akun {$updatedName} berhasil diperbarui dan dicatat pada jejak audit.");
         $this->redirect($listUrl);
     }
 

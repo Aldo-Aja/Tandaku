@@ -19,7 +19,7 @@ $computeInitials = static function (string $name): string {
     <div class="verif-portal-card">
         <div class="verif-shield-wrap">
             <img
-                src="/assets/images/icon_verif_shield.svg"
+                src="/assets/images/verif_shield.png"
                 alt="Ikon Perisai Verifikasi Tandaku"
                 class="verif-shield-emblem"
                 width="150"
@@ -87,8 +87,8 @@ $computeInitials = static function (string $name): string {
                             class="verif-upload-icon"
                         >
                         <div class="verif-dropzone-text-group">
-                            <span class="verif-dropzone-primary">Click atau seret dokumen ke sini</span>
-                            <span class="verif-dropzone-hint">Berkas PDF resmi Tandaku &middot; Maksimal 10 MB</span>
+                            <span class="verif-dropzone-primary">Klik atau seret dokumen ke sini</span>
+                            <span class="verif-dropzone-hint">Berkas PDF resmi Tandaku &middot; Maksimal 2 MB</span>
                         </div>
                     </div>
                     <div class="verif-selected-file d-none" id="verifSelectedFile">
@@ -138,8 +138,8 @@ $computeInitials = static function (string $name): string {
                             type="button"
                             id="btnPasteCode"
                             class="btn-verif-paste"
-                            title="Tempel dari clipboard"
-                            aria-label="Tempel kode verifikasi dari clipboard"
+                            title="Tempel dari papan klip"
+                            aria-label="Tempel kode verifikasi dari papan klip"
                         >
                             <i class="fa-regular fa-clipboard" aria-hidden="true"></i>
                         </button>
@@ -149,7 +149,7 @@ $computeInitials = static function (string $name): string {
 
                 <button type="submit" class="btn-verif-submit" id="btnSubmitCode">
                     <span class="spinner-border spinner-border-sm d-none" id="codeSpinner" role="status" aria-hidden="true"></span>
-                    <span>Verifikasi Code</span>
+                    <span>Verifikasi Kode</span>
                 </button>
             </form>
         </div>
@@ -166,7 +166,7 @@ $computeInitials = static function (string $name): string {
             <article class="verif-result-card verif-result-valid" aria-live="polite">
                 <header class="verif-result-banner verif-banner-valid">
                     <div class="verif-banner-badge-icon" aria-hidden="true">
-                        <i class="fa-solid fa-check"></i>
+                        <img src="/assets/images/verif_valid_badge.png" alt="Dokumen Sah" class="verif-banner-badge-img" width="76" height="76">
                     </div>
                     <div class="verif-banner-text">
                         <div class="verif-status-pill">Status : Dokumen Sah</div>
@@ -245,7 +245,7 @@ $computeInitials = static function (string $name): string {
             <article class="verif-result-card verif-result-invalid" aria-live="polite">
                 <header class="verif-result-banner verif-banner-invalid">
                     <div class="verif-banner-badge-icon" aria-hidden="true">
-                        <i class="fa-solid fa-exclamation"></i>
+                        <img src="/assets/images/verif_invalid_badge.png" alt="Dokumen Tidak Sah" class="verif-banner-badge-img" width="76" height="76">
                     </div>
                     <div class="verif-banner-text">
                         <div class="verif-status-pill">Status : Dokumen Tidak sah / Tidak ditemukan</div>
@@ -307,7 +307,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var uploadError = document.getElementById('verifUploadError');
     var uploadForm = document.getElementById('verifUploadForm');
     var uploadSpinner = document.getElementById('uploadSpinner');
-    var maxBytes = 10 * 1024 * 1024;
+    var maxBytes = 2 * 1024 * 1024;
 
     function formatSize(bytes) {
         if (bytes < 1024) return bytes + ' B';
@@ -333,7 +333,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         if (file.size > maxBytes) {
-            uploadError.textContent = 'Ukuran berkas melebihi batas maksimal 10 MB.';
+            uploadError.textContent = 'Ukuran berkas melebihi batas maksimal 2 MB.';
             uploadError.classList.remove('d-none');
             selectedBox.classList.add('d-none');
             fileInput.value = '';
