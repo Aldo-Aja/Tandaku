@@ -290,12 +290,25 @@ document.addEventListener('DOMContentLoaded', function () {
     return (mins < 10 ? '0' : '') + String(mins) + ':' + (rem < 10 ? '0' : '') + String(rem);
   }
 
+  function isPinGroupLocked(groupEl) {
+    if (!groupEl) {
+      return isPinLockedState;
+    }
+    if (groupEl.closest && groupEl.closest('#resetPinModal')) {
+      return false;
+    }
+    return isPinLockedState;
+  }
+
   function applyPinLockState(locked) {
     isPinLockedState = Boolean(locked);
     if (pageRoot) {
       pageRoot.setAttribute('data-pin-locked', isPinLockedState ? '1' : '0');
     }
     document.querySelectorAll('[data-pin-group]').forEach(function (groupEl) {
+      if (groupEl.closest && groupEl.closest('#resetPinModal')) {
+        return;
+      }
       groupEl.classList.toggle('is-pin-locked', isPinLockedState);
       groupEl.setAttribute('data-pin-locked', isPinLockedState ? '1' : '0');
       groupEl.querySelectorAll('.pin-digit-box').forEach(function (inp) {
@@ -352,7 +365,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var hiddenInput = hiddenId ? document.getElementById(hiddenId) : groupEl.querySelector('input[type="hidden"]');
 
     function sync(activeIdx) {
-      if (isPinLockedState) {
+      if (isPinGroupLocked(groupEl)) {
         if (hiddenInput) {
           hiddenInput.value = '';
         }
@@ -395,14 +408,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
     inputs.forEach(function (inp, idx) {
       inp.addEventListener('focus', function () {
-        if (isPinLockedState || inp.disabled) {
+        if (isPinGroupLocked(groupEl) || inp.disabled) {
           return;
         }
         sync(idx);
       });
 
       inp.addEventListener('input', function () {
-        if (isPinLockedState || inp.disabled) {
+        if (isPinGroupLocked(groupEl) || inp.disabled) {
           inp.value = '';
           return;
         }
@@ -468,7 +481,7 @@ document.addEventListener('DOMContentLoaded', function () {
     return {
       sync: sync,
       focusFirstEmpty: function () {
-        if (isPinLockedState) {
+        if (isPinGroupLocked(groupEl)) {
           return;
         }
         var empty = inputs.find(function (inp) { return !inp.disabled && inp.value === ''; }) || inputs[0];
@@ -921,6 +934,113 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   /* ========================================================================
+     3b. Modal Reset PIN (Verifikasi Password + PIN Baru 6-Digit)
+     ======================================================================== */
+  var resetPinModalEl = document.getElementById('resetPinModal');
+  var resetPinForm = document.getElementById('resetPinForm');
+  var resetPinPasswordInput = document.getElementById('resetPinPassword');
+  var btnToggleResetPinPassword = document.getElementById('btnToggleResetPinPassword');
+  var resetPinModalError = document.getElementById('resetPinModalError');
+
+  function showResetPinModalError(msg) {
+    if (resetPinModalError) {
+      resetPinModalError.textContent = msg;
+      resetPinModalError.classList.remove('d-none');
+    }
+  }
+
+  function hideResetPinModalError() {
+    if (resetPinModalError) {
+      resetPinModalError.textContent = '';
+      resetPinModalError.classList.add('d-none');
+    }
+  }
+
+  if (btnToggleResetPinPassword && resetPinPasswordInput) {
+    btnToggleResetPinPassword.addEventListener('click', function () {
+      var isHidden = resetPinPasswordInput.type === 'password';
+      resetPinPasswordInput.type = isHidden ? 'text' : 'password';
+      btnToggleResetPinPassword.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+      btnToggleResetPinPassword.setAttribute('aria-label', isHidden ? 'Sembunyikan password' : 'Tampilkan password');
+      var icon = btnToggleResetPinPassword.querySelector('i');
+      if (icon) {
+        icon.classList.toggle('fa-eye', !isHidden);
+        icon.classList.toggle('fa-eye-slash', isHidden);
+      }
+    });
+  }
+
+  if (resetPinModalEl) {
+    resetPinModalEl.addEventListener('shown.bs.modal', function () {
+      if (resetPinPasswordInput) {
+        resetPinPasswordInput.focus();
+      }
+    });
+    resetPinModalEl.addEventListener('hidden.bs.modal', function () {
+      if (resetPinPasswordInput) {
+        resetPinPasswordInput.value = '';
+        resetPinPasswordInput.type = 'password';
+      }
+      if (btnToggleResetPinPassword) {
+        btnToggleResetPinPassword.setAttribute('aria-pressed', 'false');
+        btnToggleResetPinPassword.setAttribute('aria-label', 'Tampilkan password');
+        var icon = btnToggleResetPinPassword.querySelector('i');
+        if (icon) {
+          icon.classList.add('fa-eye');
+          icon.classList.remove('fa-eye-slash');
+        }
+      }
+      ['resetNewPinDigit', 'resetConfirmPinDigit'].forEach(function (key) {
+        if (pinControllers[key]) {
+          pinControllers[key].clear();
+        }
+      });
+      hideResetPinModalError();
+    });
+  }
+
+  if (resetPinForm) {
+    resetPinForm.addEventListener('submit', function (e) {
+      var pwdVal = resetPinPasswordInput ? String(resetPinPasswordInput.value || '') : '';
+      var newCtrl = pinControllers['resetNewPinDigit'];
+      var confirmCtrl = pinControllers['resetConfirmPinDigit'];
+
+      var newVal = newCtrl ? newCtrl.sync() : '';
+      var confirmVal = confirmCtrl ? confirmCtrl.sync() : '';
+
+      if (pwdVal === '') {
+        e.preventDefault();
+        showResetPinModalError('Password akun wajib diisi untuk mereset PIN.');
+        if (resetPinPasswordInput) { resetPinPasswordInput.focus(); }
+        return;
+      }
+
+      if (!/^\d{6}$/.test(newVal)) {
+        e.preventDefault();
+        showResetPinModalError('PIN terbaru wajib terdiri dari tepat 6 digit angka.');
+        if (newCtrl) { newCtrl.focusFirstEmpty(); }
+        return;
+      }
+
+      if (!/^\d{6}$/.test(confirmVal)) {
+        e.preventDefault();
+        showResetPinModalError('Verifikasi PIN terbaru wajib terdiri dari tepat 6 digit angka.');
+        if (confirmCtrl) { confirmCtrl.focusFirstEmpty(); }
+        return;
+      }
+
+      if (newVal !== confirmVal) {
+        e.preventDefault();
+        showResetPinModalError('Verifikasi PIN terbaru tidak cocok dengan PIN terbaru.');
+        if (confirmCtrl) { confirmCtrl.focusFirstEmpty(); }
+        return;
+      }
+
+      hideResetPinModalError();
+    });
+  }
+
+  /* ========================================================================
      4. Restore Signature Stroke & Auto-Open Modal on Server Validation Error
      ======================================================================== */
   var restoredSigUri = (autoOpenModal === 'ttd' && signatureDataInput)
@@ -948,6 +1068,8 @@ document.addEventListener('DOMContentLoaded', function () {
       bootstrap.Modal.getOrCreateInstance(updateTtdModalEl).show();
     } else if (autoOpenModal === 'pin' && updatePinModalEl) {
       bootstrap.Modal.getOrCreateInstance(updatePinModalEl).show();
+    } else if (autoOpenModal === 'reset_pin' && resetPinModalEl) {
+      bootstrap.Modal.getOrCreateInstance(resetPinModalEl).show();
     }
   }
 });

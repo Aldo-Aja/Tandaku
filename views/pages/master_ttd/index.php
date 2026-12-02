@@ -115,6 +115,7 @@ $pinLockMsg = $isPinLocked
     : '';
 $ttdErrorDisplay = ($activeModal === 'ttd' && $activeModalError !== '') ? $activeModalError : $pinLockMsg;
 $pinErrorDisplay = ($activeModal === 'pin' && $activeModalError !== '') ? $activeModalError : $pinLockMsg;
+$resetPinErrorDisplay = ($activeModal === 'reset_pin' && $activeModalError !== '') ? $activeModalError : '';
 $formatCountdown = static function (int $secs): string {
     $m = (int) floor(max(0, $secs) / 60);
     $s = max(0, $secs) % 60;
@@ -191,15 +192,26 @@ $formatCountdown = static function (int $secs): string {
                 </div>
             </div>
 
-            <button
-                type="button"
-                class="btn-master-card-cta"
-                id="btnOpenUpdatePin"
-                data-bs-toggle="modal"
-                data-bs-target="#updatePinModal"
-            >
-                Update PIN
-            </button>
+            <div class="master-ttd-card-actions">
+                <button
+                    type="button"
+                    class="btn-master-card-cta"
+                    id="btnOpenResetPin"
+                    data-bs-toggle="modal"
+                    data-bs-target="#resetPinModal"
+                >
+                    Reset PIN
+                </button>
+                <button
+                    type="button"
+                    class="btn-master-card-cta"
+                    id="btnOpenUpdatePin"
+                    data-bs-toggle="modal"
+                    data-bs-target="#updatePinModal"
+                >
+                    Update PIN
+                </button>
+            </div>
         </article>
 
         <!-- Kartu 3: Masa Aktif TTD -->
@@ -596,6 +608,96 @@ $formatCountdown = static function (int $secs): string {
                             Batal
                         </button>
                         <button type="submit" class="btn-master-primary-sm" id="btnSavePin" <?= $isPinLocked ? 'disabled aria-disabled="true"' : '' ?>>
+                            Simpan
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Reset PIN (Verifikasi Password + PIN Baru 6-Digit) -->
+<div class="modal fade" id="resetPinModal" tabindex="-1" aria-labelledby="resetPinModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered master-pin-modal-dialog">
+        <div class="modal-content master-modal-content">
+            <form action="/master-ttd/pin/reset" method="POST" id="resetPinForm" novalidate>
+                <?= \App\Helpers\Csrf::field() ?>
+
+                <div class="master-modal-body master-pin-modal-body">
+                    <div class="master-modal-head">
+                        <h2 class="master-modal-title" id="resetPinModalLabel">Reset PIN</h2>
+                        <p class="master-modal-subtitle mb-0">
+                            Verifikasi password akun Anda untuk mengatur ulang PIN 6-digit penandatangan.
+                        </p>
+                    </div>
+
+                    <div class="master-pin-fields-stack">
+                        <div class="master-modal-field-group">
+                            <label for="resetPinPassword" class="master-modal-field-label">Masukkan Password Anda</label>
+                            <div class="master-password-input-wrap">
+                                <input
+                                    type="password"
+                                    name="password"
+                                    id="resetPinPassword"
+                                    class="master-modal-text-input"
+                                    placeholder="Masukkan password akun Anda"
+                                    autocomplete="current-password"
+                                    aria-describedby="resetPinModalError"
+                                    required
+                                >
+                                <button
+                                    type="button"
+                                    class="master-password-toggle"
+                                    id="btnToggleResetPinPassword"
+                                    aria-label="Tampilkan password"
+                                    aria-pressed="false"
+                                >
+                                    <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="master-modal-field-group">
+                            <span class="master-modal-field-label" id="resetNewPinGroupLabel">Masukkan PIN Terbaru</span>
+                            <?php partial('pin-input', [
+                                'pinState'        => 'empty',
+                                'inputPrefix'     => 'resetNewPinDigit',
+                                'hiddenInputId'   => 'resetNewPinInput',
+                                'hiddenInputName' => 'new_pin',
+                                'digitsInputName' => 'reset_new_pin_digits[]',
+                                'errorId'         => 'resetPinModalError',
+                                'groupLabelId'    => 'resetNewPinGroupLabel',
+                                'pinDisabled'     => false,
+                            ]); ?>
+                        </div>
+
+                        <div class="master-modal-field-group">
+                            <span class="master-modal-field-label" id="resetConfirmPinGroupLabel">Masukkan PIN Terbaru Verifikasi</span>
+                            <?php partial('pin-input', [
+                                'pinState'        => 'empty',
+                                'inputPrefix'     => 'resetConfirmPinDigit',
+                                'hiddenInputId'   => 'resetConfirmPinInput',
+                                'hiddenInputName' => 'confirm_pin',
+                                'digitsInputName' => 'reset_confirm_pin_digits[]',
+                                'errorId'         => 'resetPinModalError',
+                                'groupLabelId'    => 'resetConfirmPinGroupLabel',
+                                'pinDisabled'     => false,
+                            ]); ?>
+                        </div>
+                    </div>
+
+                    <div
+                        class="signing-validation-error <?= $resetPinErrorDisplay !== '' ? '' : 'd-none' ?>"
+                        id="resetPinModalError"
+                        role="alert"
+                    ><?= $resetPinErrorDisplay !== '' ? e($resetPinErrorDisplay) : '' ?></div>
+
+                    <div class="master-pin-modal-actions">
+                        <button type="button" class="btn-master-secondary-sm" data-bs-dismiss="modal">
+                            Batal
+                        </button>
+                        <button type="submit" class="btn-master-primary-sm" id="btnSaveResetPin">
                             Simpan
                         </button>
                     </div>

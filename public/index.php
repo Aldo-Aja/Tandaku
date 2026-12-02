@@ -447,6 +447,15 @@ switch ($uri) {
         }
         break;
 
+    case '/master-ttd/pin/reset':
+        $masterTtdController = new \App\Controllers\MasterTtdController();
+        if ($method === 'POST') {
+            $masterTtdController->resetPin();
+        } else {
+            $masterTtdController->index();
+        }
+        break;
+
     case '/ajukan/instant':
         $documentController = new \App\Controllers\DocumentController();
         if ($method === 'POST') {

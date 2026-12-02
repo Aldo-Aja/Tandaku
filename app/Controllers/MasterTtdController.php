@@ -44,7 +44,7 @@ class MasterTtdController extends Controller
         Session::remove('_master_ttd_old_valid_until');
         Session::remove('_master_ttd_old_signature');
 
-        if (!is_string($openModal) || !in_array($openModal, ['ttd', 'pin'], true)) {
+        if (!is_string($openModal) || !in_array($openModal, ['ttd', 'pin', 'reset_pin'], true)) {
             $openModal = '';
         }
         if (!is_string($modalError)) {
@@ -159,6 +159,44 @@ class MasterTtdController extends Controller
         }
 
         Session::setFlash('success', 'PIN 6-digit keamanan penandatangan berhasil diperbarui.');
+        $this->redirect('/master-ttd');
+    }
+
+    // Proses reset PIN 6-digit penandatangan melalui verifikasi password akun (POST /master-ttd/pin/reset)
+    public function resetPin(): void
+    {
+        Auth::requireAuth();
+
+        $user = Auth::user();
+        $userRole = $user['role'] ?? 'mahasiswa';
+
+        if (!in_array($userRole, self::ALLOWED_ROLES, true)) {
+            Session::setFlash('danger', 'Akses ditolak: role Anda tidak diizinkan mereset PIN penandatangan.');
+            $this->redirect('/dashboard');
+            return;
+        }
+
+        $csrfToken = $this->scalarInput($_POST, '_csrf_token');
+        if (!Csrf::validate($csrfToken)) {
+            Session::setFlash('danger', 'Sesi formulir kedaluwarsa. Silakan ulangi kembali.');
+            $this->redirect('/master-ttd');
+            return;
+        }
+
+        $password = isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : '';
+        $newPin = $this->extractPinFromPost($_POST, 'new_pin', 'reset_new_pin_digits');
+        $confirmPin = $this->extractPinFromPost($_POST, 'confirm_pin', 'reset_confirm_pin_digits');
+
+        $result = User::resetPin($user, $password, $newPin, $confirmPin);
+        if (!$result['ok']) {
+            Session::setFlash('danger', $result['error']);
+            Session::set('_master_ttd_open_modal', 'reset_pin');
+            Session::set('_master_ttd_modal_error', $result['error']);
+            $this->redirect('/master-ttd');
+            return;
+        }
+
+        Session::setFlash('success', 'PIN 6-digit keamanan penandatangan berhasil direset.');
         $this->redirect('/master-ttd');
     }
 

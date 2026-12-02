@@ -559,6 +559,178 @@ class User
     }
 
     /**
+     * Reset PIN 6-digit penandatangan setelah memverifikasi password akun dengan password_verify.
+     * Juga mereset status lockout PIN jika sebelumnya terkunci akibat lupa/salah PIN.
+     */
+    public static function resetPin(array $user, string $password, string $newPin, string $confirmPin): array
+    {
+        $email = strtolower(trim((string) ($user['email'] ?? 'unknown')));
+        $resetRateKey = 'pin_reset_rate_limit_' . md5($email);
+        $now = time();
+
+        $rateState = Session::get($resetRateKey, null);
+        if (is_array($rateState)) {
+            $firstAt = (int) ($rateState['first_at'] ?? $now);
+            $attempts = (int) ($rateState['count'] ?? 0);
+            $lockedUntil = (int) ($rateState['locked_until'] ?? 0);
+
+            if ($attempts >= self::MAX_PIN_ATTEMPTS) {
+                $effectiveUntil = $lockedUntil > 0 ? $lockedUntil : ($firstAt + self::PIN_LOCKOUT_SECONDS);
+                if (($effectiveUntil - $now) > 0) {
+                    return [
+                        'ok'    => false,
+                        'error' => 'Terlalu banyak percobaan password yang gagal. Fitur Reset PIN dikunci sementara selama 15 menit demi keamanan.',
+                    ];
+                }
+                Session::remove($resetRateKey);
+            } elseif (($now - $firstAt) >= self::PIN_LOCKOUT_SECONDS) {
+                Session::remove($resetRateKey);
+            }
+        }
+
+        if ($password === '') {
+            return [
+                'ok'    => false,
+                'error' => 'Password akun wajib diisi untuk mereset PIN.',
+            ];
+        }
+
+        $cleanNew = trim($newPin);
+        $cleanConfirm = trim($confirmPin);
+
+        if (preg_match('/^\d{6}$/', $cleanNew) !== 1) {
+            return [
+                'ok'    => false,
+                'error' => 'PIN terbaru wajib terdiri dari tepat 6 digit angka.',
+            ];
+        }
+
+        if (!hash_equals($cleanNew, $cleanConfirm)) {
+            return [
+                'ok'    => false,
+                'error' => 'Verifikasi PIN terbaru tidak cocok dengan PIN terbaru.',
+            ];
+        }
+
+        $userId = !empty($user['id']) ? (int) $user['id'] : 0;
+        if ($userId <= 0) {
+            return [
+                'ok'    => false,
+                'error' => 'Identitas akun pengguna tidak valid.',
+            ];
+        }
+
+        $db = Database::getConnection();
+        if (!$db) {
+            return [
+                'ok'    => false,
+                'error' => 'Koneksi basis data tidak tersedia. Silakan coba kembali.',
+            ];
+        }
+
+        try {
+            $db->beginTransaction();
+
+            $stmt = $db->prepare("SELECT id, name, email, role, password_hash FROM users WHERE id = :id FOR UPDATE");
+            $stmt->execute([':id' => $userId]);
+            $existing = $stmt->fetch();
+
+            if (!$existing) {
+                $db->rollBack();
+                return [
+                    'ok'    => false,
+                    'error' => 'Akun pengguna tidak ditemukan di basis data.',
+                ];
+            }
+
+            if (!password_verify($password, (string) ($existing['password_hash'] ?? ''))) {
+                $db->rollBack();
+
+                $curState = Session::get($resetRateKey, ['count' => 0, 'first_at' => $now]);
+                if (!is_array($curState)) {
+                    $curState = ['count' => 0, 'first_at' => $now];
+                }
+                $firstAt = (int) ($curState['first_at'] ?? $now);
+                $attempts = (int) ($curState['count'] ?? 0);
+                if (($now - $firstAt) >= self::PIN_LOCKOUT_SECONDS) {
+                    $attempts = 0;
+                    $firstAt = $now;
+                }
+                $attempts++;
+                $remaining = max(0, self::MAX_PIN_ATTEMPTS - $attempts);
+                $newState = [
+                    'count'    => $attempts,
+                    'first_at' => $firstAt,
+                ];
+                if ($remaining === 0) {
+                    $newState['locked_until'] = $now + self::PIN_LOCKOUT_SECONDS;
+                }
+                Session::set($resetRateKey, $newState);
+
+                return [
+                    'ok'    => false,
+                    'error' => $remaining === 0
+                        ? 'Terlalu banyak percobaan password yang gagal. Fitur Reset PIN dikunci sementara selama 15 menit demi keamanan.'
+                        : "Password akun yang Anda masukkan tidak sesuai. Sisa percobaan: {$remaining}.",
+                ];
+            }
+
+            $newHash = password_hash($cleanNew, PASSWORD_DEFAULT);
+
+            $pinStmt = $db->prepare("
+                INSERT INTO user_pins (user_id, pin_hash, created_at, updated_at)
+                VALUES (:user_id, :pin_hash, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                ON CONFLICT (user_id) DO UPDATE
+                SET pin_hash = EXCLUDED.pin_hash,
+                    updated_at = CURRENT_TIMESTAMP
+            ");
+            $pinStmt->execute([
+                ':user_id'  => $userId,
+                ':pin_hash' => $newHash,
+            ]);
+
+            self::resetDbPinFailures($db, $userId);
+
+            $activity = sprintf(
+                'Keamanan Akun: %s mereset PIN 6-digit melalui verifikasi password',
+                (string) ($existing['name'] ?? 'Pengguna')
+            );
+            $payloadHash = hash('sha256', (string) json_encode([
+                'action'  => 'reset_pin',
+                'user_id' => $userId,
+            ], JSON_UNESCAPED_UNICODE));
+            self::appendAuditLog($db, $existing, $activity, $payloadHash, 'VALID');
+
+            $db->commit();
+        } catch (Throwable) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            return [
+                'ok'    => false,
+                'error' => 'Gagal mereset PIN ke basis data. Silakan coba kembali.',
+            ];
+        }
+
+        Session::remove($resetRateKey);
+        $cleanEmail = strtolower(trim((string) ($user['email'] ?? '')));
+        if ($cleanEmail !== '') {
+            Session::remove('pin_rate_limit_' . md5($cleanEmail));
+            $sessionPins = Session::get('user_pin_hashes', []);
+            if (!is_array($sessionPins)) {
+                $sessionPins = [];
+            }
+            $sessionPins[$cleanEmail] = $newHash;
+            Session::set('user_pin_hashes', $sessionPins);
+        }
+
+        return [
+            'ok'    => true,
+            'error' => '',
+        ];
+    }
+
+    /**
      * Ambil status tanda tangan digital aktif & riwayat masa aktif sertifikat TTD pengguna.
      */
     public static function getSignatureState(array $user): array

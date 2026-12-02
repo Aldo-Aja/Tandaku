@@ -250,18 +250,18 @@ $isProfilActive = ($currentActive === 'profil' || $currentActive === 'profile');
                 aria-labelledby="sidebarProfileTrigger"
                 hidden
             >
+            <a
+                href="/profil"
+                class="sidebar-profile-action <?= $isProfilActive ? 'active' : '' ?>"
+                role="menuitem"
+                <?= $isProfilActive ? 'aria-current="page"' : '' ?>
+            >
+                <i class="fa-solid fa-gear" aria-hidden="true"></i>
+                <span>Pengaturan Profil</span>
+            </a>
                 <a href="/logout" class="sidebar-profile-action is-logout" role="menuitem">
                     <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
                     <span>Log out</span>
-                </a>
-                <a
-                    href="/profil"
-                    class="sidebar-profile-action <?= $isProfilActive ? 'active' : '' ?>"
-                    role="menuitem"
-                    <?= $isProfilActive ? 'aria-current="page"' : '' ?>
-                >
-                    <i class="fa-solid fa-gear" aria-hidden="true"></i>
-                    <span>Pengaturan Profil</span>
                 </a>
             </div>
 
