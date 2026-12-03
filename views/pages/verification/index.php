@@ -17,12 +17,6 @@ $computeInitials = static function (string $name): string {
 };
 ?>
 
-<?php if (!empty($activeMenu)): ?>
-    <div class="d-flex justify-content-end mb-3">
-        <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
-    </div>
-<?php endif; ?>
-
 <section class="verif-portal-section" aria-label="Portal Verifikasi Dokumen">
     <div class="verif-portal-card">
         <div class="verif-shield-wrap">

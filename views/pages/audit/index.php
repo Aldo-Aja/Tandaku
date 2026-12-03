@@ -44,13 +44,10 @@ $auditPreservedParams = array_filter([
 ], static fn($v): bool => $v !== null && $v !== '');
 ?>
 <div class="audit-trail-page">
-    <div class="audit-header-section page-header-with-search mb-4">
-        <div>
-            <span class="audit-category-label">ADMIN JURUSAN TIK</span>
-            <h1 class="page-title mb-1">Dasbor (Jejak Audit Hash)</h1>
-            <p class="page-subtitle mb-0">Pelacakan integritas rantai kriptografi berkas digital dan metrik waktu proses Jurusan TIK</p>
-        </div>
-        <?php partial('header-search', ['searchAction' => $searchAction ?? '/dashboard']); ?>
+    <div class="audit-header-section mb-4">
+        <span class="audit-category-label">ADMIN JURUSAN TIK</span>
+        <h1 class="page-title mb-1">Dasbor (Jejak Audit Hash)</h1>
+        <p class="page-subtitle mb-0">Pelacakan integritas rantai kriptografi berkas digital dan metrik waktu proses Jurusan TIK</p>
     </div>
 
     <!-- Ringkasan metrik audit (Figma 54:3807) -->

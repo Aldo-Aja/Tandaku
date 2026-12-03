@@ -50,13 +50,10 @@ $emptySubtitle = $isDosenBranch
 ?>
 <!-- Dasbor Mahasiswa & Dosen (Figma 61:2241 & 61:3713) -->
 <div class="dashboard-page mhs-dashboard-page">
-    <div class="page-header-strip page-header-with-search mb-4">
-        <div>
-            <span class="page-eyebrow"><?= e($eyebrowLabel) ?></span>
-            <h1 class="page-title mb-1">Selamat datang, <?= e($userName ?? 'Pengguna') ?></h1>
-            <p class="page-subtitle mb-0"><?= e($displayRole) ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
-        </div>
-        <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
+    <div class="page-header-strip mb-4">
+        <span class="page-eyebrow"><?= e($eyebrowLabel) ?></span>
+        <h1 class="page-title mb-1">Selamat datang, <?= e($userName ?? 'Pengguna') ?></h1>
+        <p class="page-subtitle mb-0"><?= e($displayRole) ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
     </div>
 
     <!-- Ringkasan 4 metrik datar tanpa kotak border (Figma 61:2241 / 61:3713) -->
