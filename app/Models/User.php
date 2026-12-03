@@ -2443,10 +2443,10 @@ class User
             $fromDt = self::parseIsoDate($validFrom);
             $untilDt = self::parseIsoDate($validUntil);
             if ($fromDt === null) {
-                $errors['valid_from'] = 'Tanggal mulai berlaku jabatan wajib diisi (YYYY-MM-DD).';
+                $errors['valid_from'] = 'Tanggal mulai berlaku jabatan wajib diisi (DD-MM-YYYY).';
             }
             if ($untilDt === null) {
-                $errors['valid_until'] = 'Tanggal berlaku sampai jabatan wajib diisi (YYYY-MM-DD).';
+                $errors['valid_until'] = 'Tanggal berlaku sampai jabatan wajib diisi (DD-MM-YYYY).';
             }
             if ($fromDt !== null && $untilDt !== null && $fromDt > $untilDt) {
                 $errors['valid_until'] = 'Tanggal berlaku sampai harus sama atau lebih besar dari tanggal mulai berlaku.';
@@ -2463,10 +2463,10 @@ class User
                     $fromDt = self::parseIsoDate($validFrom);
                     $untilDt = self::parseIsoDate($validUntil);
                     if ($fromDt === null) {
-                        $errors['valid_from'] = 'Tanggal mulai berlaku jabatan harus berformat YYYY-MM-DD.';
+                        $errors['valid_from'] = 'Tanggal mulai berlaku jabatan harus berformat DD-MM-YYYY.';
                     }
                     if ($untilDt === null) {
-                        $errors['valid_until'] = 'Tanggal berlaku sampai jabatan harus berformat YYYY-MM-DD.';
+                        $errors['valid_until'] = 'Tanggal berlaku sampai jabatan harus berformat DD-MM-YYYY.';
                     }
                     if ($fromDt !== null && $untilDt !== null && $fromDt > $untilDt) {
                         $errors['valid_until'] = 'Tanggal berlaku sampai harus sama atau lebih besar dari tanggal mulai berlaku.';

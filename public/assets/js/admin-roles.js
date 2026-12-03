@@ -459,7 +459,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (fromVal !== '' || untilVal !== '') {
         var fromValidDosen = isIsoDate(fromVal);
         if (!fromValidDosen) {
-          setFieldError(validFrom, 'Tanggal mulai berlaku jabatan harus berformat YYYY-MM-DD.');
+          setFieldError(validFrom, 'Tanggal mulai berlaku jabatan harus berformat DD-MM-YYYY.');
           okDosen = false;
         } else {
           clearFieldError(validFrom);
@@ -467,7 +467,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         var untilValidDosen = isIsoDate(untilVal);
         if (!untilValidDosen) {
-          setFieldError(validUntil, 'Tanggal berlaku sampai jabatan harus berformat YYYY-MM-DD.');
+          setFieldError(validUntil, 'Tanggal berlaku sampai jabatan harus berformat DD-MM-YYYY.');
           okDosen = false;
         } else if (fromValidDosen && fromVal > untilVal) {
           setFieldError(validUntil, 'Tanggal berlaku sampai harus sama atau lebih besar dari tanggal mulai berlaku.');

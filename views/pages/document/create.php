@@ -264,9 +264,6 @@ foreach ($signersList as $signerEntry) {
                                 Kompres ukuran PDF otomatis saat diunggah
                             </label>
                         </div>
-                        <a href="/alat-pdf?tab=merge" class="small text-decoration-none">
-                            <i class="fa-solid fa-object-group me-1" aria-hidden="true"></i>Perlu gabung beberapa PDF? Buka Alat PDF
-                        </a>
                     </div>
                 </div>
             </section>

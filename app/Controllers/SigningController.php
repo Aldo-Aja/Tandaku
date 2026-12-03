@@ -97,8 +97,8 @@ class SigningController extends Controller
             'bulkMode'     => $bulkMode,
             'selectedIds'  => $selectedIds,
             'pinLock'      => User::getPinLockStatus($user),
-            'extraStyles'  => ['/assets/css/dosen-signing.css'],
-            'extraScripts' => ['/assets/js/dosen-signing.js'],
+            'extraStyles'  => ['/assets/css/dosen-signing.css', '/assets/css/admin-monitoring.css'],
+            'extraScripts' => ['/assets/js/dosen-signing.js', '/assets/js/admin-monitoring.js'],
         ], 'main');
     }
 

@@ -821,7 +821,7 @@ class Document
         if ($scopedProdi !== null) {
             $logSql = "
                 SELECT al.log_code, al.actor_name, al.actor_role, al.activity, al.prev_hash, al.chain_hash, al.status,
-                       TO_CHAR(al.created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD | HH24:MI') AS formatted_ts
+                       TO_CHAR(al.created_at AT TIME ZONE 'Asia/Jakarta', 'DD-MM-YYYY | HH24:MI') AS formatted_ts
                 FROM audit_logs al
                 LEFT JOIN documents d ON d.id = al.document_id
                 LEFT JOIN users du ON du.id = d.owner_user_id
@@ -848,7 +848,7 @@ class Document
             $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $cleanSearch);
             $logStmt = $db->prepare("
                 SELECT log_code, actor_name, actor_role, activity, prev_hash, chain_hash, status,
-                       TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD | HH24:MI') AS formatted_ts
+                       TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'DD-MM-YYYY | HH24:MI') AS formatted_ts
                 FROM audit_logs
                 WHERE CONCAT_WS(' ', log_code, actor_name, actor_role, activity, COALESCE(prev_hash, ''), COALESCE(chain_hash, ''), status) ILIKE :q ESCAPE '!'
                 ORDER BY id DESC
@@ -858,7 +858,7 @@ class Document
         } else {
             $logRows = $db->query("
                 SELECT log_code, actor_name, actor_role, activity, prev_hash, chain_hash, status,
-                       TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD | HH24:MI') AS formatted_ts
+                       TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'DD-MM-YYYY | HH24:MI') AS formatted_ts
                 FROM audit_logs
                 ORDER BY id DESC
             ")->fetchAll();
@@ -877,7 +877,7 @@ class Document
             };
             $auditLogs[] = [
                 'log_id'      => (string) $lr['log_code'],
-                'timestamp'   => (string) ($lr['formatted_ts'] ?? date('Y-m-d | H:i')),
+                'timestamp'   => (string) ($lr['formatted_ts'] ?? date('d-m-Y | H:i')),
                 'user_name'   => (string) $lr['actor_name'],
                 'user_role'   => (string) $lr['actor_role'],
                 'activity'    => (string) $lr['activity'],

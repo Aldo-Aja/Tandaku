@@ -115,6 +115,7 @@
 
             function setDate(isoValue, shouldSubmit) {
                 hiddenInput.value = isoValue;
+                hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
                 updateDisplay();
                 close();
                 if (shouldSubmit) {

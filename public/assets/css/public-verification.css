@@ -429,8 +429,12 @@
 .verif-status-pill {
   display: inline-flex;
   align-items: center;
-  padding: 4px 14px;
-  border-radius: 999px;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
+  padding: 4px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
   background-color: var(--color-bg-app);
   color: var(--color-text);
   font-size: 13px;
@@ -498,6 +502,9 @@
 .verif-code-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
   padding: 2px 8px;
   border-radius: var(--radius-xs);
   background-color: var(--color-primary-soft);
@@ -582,21 +589,26 @@
 .verif-signer-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
   gap: 6px;
-  padding: 3px 10px;
-  border-radius: var(--radius-xs);
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
   font-size: 12px;
   font-weight: 700;
 }
 
 .verif-signer-badge.is-verified {
   background-color: var(--color-success-bg);
+  border-color: var(--color-success-border);
   color: var(--color-success-text);
 }
 
 .verif-signer-badge.is-pending {
   background-color: var(--color-warning-bg);
-  border: 1px solid var(--color-warning-border);
+  border-color: var(--color-warning-border);
   color: var(--color-warning-text);
 }
 

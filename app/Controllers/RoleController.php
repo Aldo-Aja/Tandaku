@@ -577,7 +577,8 @@ class RoleController extends Controller
             'formValues'   => $formValues,
             'formErrors'   => is_array($errors) ? $errors : [],
             'csrfToken'    => Csrf::getToken(),
-            'extraScripts' => ['/assets/js/admin-roles.js'],
+            'extraStyles'  => ['/assets/css/admin-monitoring.css'],
+            'extraScripts' => ['/assets/js/admin-monitoring.js', '/assets/js/admin-roles.js'],
         ], 'main');
     }
 

@@ -385,33 +385,69 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                             <?php endif; ?>
                         </div>
 
+                        <?php
+                        $rawValidFrom = $val('valid_from', date('Y-m-d'));
+                        $displayValidFrom = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawValidFrom, $vfMatch)
+                            ? ($vfMatch[3] . '-' . $vfMatch[2] . '-' . $vfMatch[1])
+                            : 'DD-MM-YYYY';
+                        $rawValidUntil = $val('valid_until', date('Y-m-d', strtotime('+1 year')));
+                        $displayValidUntil = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawValidUntil, $vuMatch)
+                            ? ($vuMatch[3] . '-' . $vuMatch[2] . '-' . $vuMatch[1])
+                            : 'DD-MM-YYYY';
+                        ?>
                         <div class="role-form-field">
-                            <label for="validFrom" class="role-field-label">Berlaku Dari</label>
-                            <input
-                                type="date"
-                                name="valid_from"
-                                id="validFrom"
-                                class="form-control role-field-control font-mono <?= $err('valid_from') !== '' ? 'is-invalid' : '' ?>"
-                                value="<?= e($val('valid_from', date('Y-m-d'))) ?>"
-                                <?= (!$isDosen && $currentRole === 'mahasiswa_berpangkat') ? 'required' : '' ?>
-                                <?= $err('valid_from') !== '' ? 'aria-invalid="true" aria-describedby="err_valid_from"' : '' ?>
-                            >
+                            <span id="validFromLabel" class="role-field-label">Berlaku Dari</span>
+                            <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                                <input
+                                    type="hidden"
+                                    name="valid_from"
+                                    id="validFrom"
+                                    class="<?= $err('valid_from') !== '' ? 'is-invalid' : '' ?>"
+                                    value="<?= e($rawValidFrom) ?>"
+                                    data-admin-dp-value
+                                >
+                                <button
+                                    type="button"
+                                    class="admin-dp-trigger<?= $rawValidFrom !== '' ? ' has-value' : '' ?>"
+                                    data-admin-dp-trigger
+                                    aria-labelledby="validFromLabel"
+                                    aria-expanded="false"
+                                    aria-haspopup="dialog"
+                                >
+                                    <span data-admin-dp-label><?= e($displayValidFrom) ?></span>
+                                    <i class="fa-regular fa-calendar admin-dp-icon" aria-hidden="true"></i>
+                                </button>
+                                <div class="admin-dp-popover" data-admin-dp-popover role="dialog" aria-label="Pilih tanggal mulai berlaku" hidden></div>
+                            </div>
                             <?php if ($err('valid_from') !== ''): ?>
                                 <div id="err_valid_from" class="role-field-error" role="alert"><?= e($err('valid_from')) ?></div>
                             <?php endif; ?>
                         </div>
 
                         <div class="role-form-field">
-                            <label for="validUntil" class="role-field-label">Berlaku Sampai</label>
-                            <input
-                                type="date"
-                                name="valid_until"
-                                id="validUntil"
-                                class="form-control role-field-control font-mono <?= $err('valid_until') !== '' ? 'is-invalid' : '' ?>"
-                                value="<?= e($val('valid_until', date('Y-m-d', strtotime('+1 year')))) ?>"
-                                <?= (!$isDosen && $currentRole === 'mahasiswa_berpangkat') ? 'required' : '' ?>
-                                <?= $err('valid_until') !== '' ? 'aria-invalid="true" aria-describedby="err_valid_until"' : '' ?>
-                            >
+                            <span id="validUntilLabel" class="role-field-label">Berlaku Sampai</span>
+                            <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                                <input
+                                    type="hidden"
+                                    name="valid_until"
+                                    id="validUntil"
+                                    class="<?= $err('valid_until') !== '' ? 'is-invalid' : '' ?>"
+                                    value="<?= e($rawValidUntil) ?>"
+                                    data-admin-dp-value
+                                >
+                                <button
+                                    type="button"
+                                    class="admin-dp-trigger<?= $rawValidUntil !== '' ? ' has-value' : '' ?>"
+                                    data-admin-dp-trigger
+                                    aria-labelledby="validUntilLabel"
+                                    aria-expanded="false"
+                                    aria-haspopup="dialog"
+                                >
+                                    <span data-admin-dp-label><?= e($displayValidUntil) ?></span>
+                                    <i class="fa-regular fa-calendar admin-dp-icon" aria-hidden="true"></i>
+                                </button>
+                                <div class="admin-dp-popover" data-admin-dp-popover role="dialog" aria-label="Pilih tanggal berlaku sampai" hidden></div>
+                            </div>
                             <?php if ($err('valid_until') !== ''): ?>
                                 <div id="err_valid_until" class="role-field-error" role="alert"><?= e($err('valid_until')) ?></div>
                             <?php endif; ?>

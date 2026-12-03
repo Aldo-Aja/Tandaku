@@ -541,36 +541,6 @@ switch ($uri) {
         }
         break;
 
-    case '/alat-pdf':
-        $pdfToolController = new \App\Controllers\PdfToolController();
-        $pdfToolController->index();
-        break;
-
-    case '/alat-pdf/compress':
-        $pdfToolController = new \App\Controllers\PdfToolController();
-        if ($method === 'POST') {
-            $pdfToolController->compress();
-        } else {
-            header('Location: /alat-pdf?tab=compress');
-            exit;
-        }
-        break;
-
-    case '/alat-pdf/merge':
-        $pdfToolController = new \App\Controllers\PdfToolController();
-        if ($method === 'POST') {
-            $pdfToolController->merge();
-        } else {
-            header('Location: /alat-pdf?tab=merge');
-            exit;
-        }
-        break;
-
-    case '/alat-pdf/unduh':
-        $pdfToolController = new \App\Controllers\PdfToolController();
-        $pdfToolController->download();
-        break;
-
     default:
         http_response_code(404);
         echo "<h2 style='font-family: sans-serif; text-align: center; margin-top: 50px;'>404 - Halaman Tidak Ditemukan</h2>";

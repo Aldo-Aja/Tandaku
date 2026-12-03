@@ -1,7 +1,7 @@
 <?php
 // Halaman katalog template dokumen otomatis mahasiswa (Figma 61:2869 + Modal Auto-fill 61:2165)
-$extraStyles = $extraStyles ?? ['/assets/css/mahasiswa-submission-revision.css'];
-$extraScripts = $extraScripts ?? ['/assets/js/mahasiswa-submission-revision.js'];
+$extraStyles = $extraStyles ?? ['/assets/css/mahasiswa-submission-revision.css', '/assets/css/admin-monitoring.css'];
+$extraScripts = $extraScripts ?? ['/assets/js/mahasiswa-submission-revision.js', '/assets/js/admin-monitoring.js'];
 
 $templatesList = isset($templates) && is_array($templates) ? array_values($templates) : [];
 $statusOptions = isset($statuses) && is_array($statuses) ? $statuses : ['Baru Diperbarui', 'Aktif'];
@@ -68,7 +68,7 @@ if (!empty($searchCarryParams)) {
     <?php endif; ?>
 
     <!-- Bar Filter 1 Baris Langsung di Bawah Garis Pemisah Header (Figma 61:2869) -->
-    <form method="get" action="/ajukan" class="template-filter-bar-row mb-4" aria-label="Filter katalog template dokumen">
+    <form method="get" action="/ajukan" class="template-filter-bar-row mb-4" data-admin-filter-form aria-label="Filter katalog template dokumen">
         <?php if (($activeFilters['q'] ?? '') !== ''): ?>
             <input type="hidden" name="q" value="<?= e($activeFilters['q']) ?>">
         <?php endif; ?>
@@ -97,28 +97,52 @@ if (!empty($searchCarryParams)) {
             </select>
         </div>
 
+        <?php
+        $rawTplFrom = (string) ($activeFilters['date_from'] ?? '');
+        $displayTplFrom = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawTplFrom, $tfMatch)
+            ? ($tfMatch[3] . '-' . $tfMatch[2] . '-' . $tfMatch[1])
+            : 'DD-MM-YYYY';
+        $rawTplTo = (string) ($activeFilters['date_to'] ?? '');
+        $displayTplTo = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawTplTo, $ttMatch)
+            ? ($ttMatch[3] . '-' . $ttMatch[2] . '-' . $ttMatch[1])
+            : 'DD-MM-YYYY';
+        ?>
         <div class="doc-filter-group">
-            <label for="templateFilterDateFrom" class="doc-filter-label">Dari Tanggal</label>
-            <input
-                type="date"
-                name="date_from"
-                id="templateFilterDateFrom"
-                class="doc-filter-date"
-                value="<?= e($activeFilters['date_from'] ?? '') ?>"
-                onchange="this.form.submit()"
-            >
+            <span id="templateFilterDateFromLabel" class="doc-filter-label">Dari Tanggal</span>
+            <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                <input type="hidden" name="date_from" id="templateFilterDateFrom" value="<?= e($rawTplFrom) ?>" data-admin-dp-value>
+                <button
+                    type="button"
+                    class="admin-dp-trigger<?= $rawTplFrom !== '' ? ' has-value' : '' ?>"
+                    data-admin-dp-trigger
+                    aria-labelledby="templateFilterDateFromLabel"
+                    aria-expanded="false"
+                    aria-haspopup="dialog"
+                >
+                    <span data-admin-dp-label><?= e($displayTplFrom) ?></span>
+                    <i class="fa-regular fa-calendar admin-dp-icon" aria-hidden="true"></i>
+                </button>
+                <div class="admin-dp-popover" data-admin-dp-popover role="dialog" aria-label="Pilih tanggal mulai" hidden></div>
+            </div>
         </div>
 
         <div class="doc-filter-group">
-            <label for="templateFilterDateTo" class="doc-filter-label">Sampai Tanggal</label>
-            <input
-                type="date"
-                name="date_to"
-                id="templateFilterDateTo"
-                class="doc-filter-date"
-                value="<?= e($activeFilters['date_to'] ?? '') ?>"
-                onchange="this.form.submit()"
-            >
+            <span id="templateFilterDateToLabel" class="doc-filter-label">Sampai Tanggal</span>
+            <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                <input type="hidden" name="date_to" id="templateFilterDateTo" value="<?= e($rawTplTo) ?>" data-admin-dp-value>
+                <button
+                    type="button"
+                    class="admin-dp-trigger<?= $rawTplTo !== '' ? ' has-value' : '' ?>"
+                    data-admin-dp-trigger
+                    aria-labelledby="templateFilterDateToLabel"
+                    aria-expanded="false"
+                    aria-haspopup="dialog"
+                >
+                    <span data-admin-dp-label><?= e($displayTplTo) ?></span>
+                    <i class="fa-regular fa-calendar admin-dp-icon" aria-hidden="true"></i>
+                </button>
+                <div class="admin-dp-popover" data-admin-dp-popover role="dialog" aria-label="Pilih tanggal akhir" hidden></div>
+            </div>
         </div>
 
         <div class="doc-filter-actions">

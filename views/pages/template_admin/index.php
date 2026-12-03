@@ -48,63 +48,78 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 
                     <div class="tpl-field-group">
                         <label for="tplDesc" class="doc-filter-label">Deskripsi Singkat</label>
-                        <textarea class="form-control tpl-input" id="tplDesc" name="description" rows="2" placeholder="Keterangan singkat kegunaan surat template..."></textarea>
+                        <textarea class="form-control tpl-input" id="tplDesc" name="description" rows="1" placeholder="Keterangan singkat kegunaan surat template..."></textarea>
                     </div>
 
-                    <!-- Pemilih Penandatangan Khusus Dosen (Klik Langsung + Searchbar, Tanpa Ctrl/Cmd) -->
+                    <!-- Pemilih Penandatangan Khusus Dosen (Dropdown + Badge Urutan 1, 2, 3) -->
                     <div class="tpl-field-group">
                         <div class="d-flex align-items-center justify-content-between mb-1">
-                            <label for="dosenSignerSearch" class="doc-filter-label mb-0">Penandatangan Bawaan (Khusus Dosen)</label>
+                            <label for="dosenDropdownTrigger" class="doc-filter-label mb-0">Penandatangan Bawaan (Khusus Dosen)</label>
                             <span class="small text-muted font-mono" id="selectedDosenCount">0 dipilih</span>
                         </div>
 
-                        <div class="tpl-search-wrap mb-2">
-                            <i class="fa-solid fa-magnifying-glass tpl-search-icon" aria-hidden="true"></i>
-                            <input
-                                type="search"
-                                class="form-control tpl-input tpl-search-input"
-                                id="dosenSignerSearch"
-                                placeholder="Cari nama atau jabatan dosen..."
-                                autocomplete="off"
+                        <div class="tpl-dosen-dropdown" id="dosenDropdown">
+                            <button
+                                type="button"
+                                class="tpl-dosen-dropdown-trigger"
+                                id="dosenDropdownTrigger"
+                                aria-expanded="false"
+                                aria-haspopup="listbox"
                             >
-                        </div>
+                                <span id="dosenDropdownLabel" class="is-placeholder">Pilih dosen penandatangan...</span>
+                                <i class="fa-solid fa-chevron-down tpl-dosen-chevron" aria-hidden="true"></i>
+                            </button>
 
-                        <div id="selectedDosenChips" class="tpl-selected-chips mb-2" aria-live="polite"></div>
-                        <div id="selectedDosenHiddenInputs"></div>
-
-                        <div class="tpl-dosen-list" id="dosenSignerList" role="listbox" aria-label="Daftar Dosen Penandatangan">
-                            <?php if (empty($signersList)): ?>
-                                <div class="p-3 text-center small text-muted">Belum ada akun dosen aktif di sistem.</div>
-                            <?php else: ?>
-                                <?php foreach ($signersList as $s): ?>
-                                    <?php
-                                    $sid = (string) ($s['id'] ?? '');
-                                    $sName = (string) ($s['name'] ?? 'Dosen');
-                                    $sStage = (string) ($s['stage'] ?? ($s['role'] ?? 'Dosen'));
-                                    ?>
-                                    <button
-                                        type="button"
-                                        class="tpl-dosen-item"
-                                        data-signer-id="<?= e($sid) ?>"
-                                        data-signer-name="<?= e($sName) ?>"
-                                        data-signer-stage="<?= e($sStage) ?>"
-                                        data-search-text="<?= e(strtolower($sName . ' ' . $sStage)) ?>"
-                                        aria-pressed="false"
+                            <div class="tpl-dosen-dropdown-menu" id="dosenDropdownMenu" hidden>
+                                <div class="tpl-search-wrap mb-2">
+                                    <i class="fa-solid fa-magnifying-glass tpl-search-icon" aria-hidden="true"></i>
+                                    <input
+                                        type="search"
+                                        class="form-control tpl-input tpl-search-input"
+                                        id="dosenSignerSearch"
+                                        placeholder="Cari nama atau jabatan dosen..."
+                                        autocomplete="off"
                                     >
-                                        <span class="tpl-dosen-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
-                                        <span class="tpl-dosen-meta">
-                                            <span class="tpl-dosen-name"><?= e($sName) ?></span>
-                                            <span class="tpl-dosen-stage"><?= e($sStage) ?></span>
-                                        </span>
-                                        <span class="tpl-dosen-order-badge d-none"></span>
-                                    </button>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                            <div id="dosenSearchEmpty" class="p-3 text-center small text-muted d-none">
-                                Nama dosen tidak ditemukan.
+                                </div>
+
+                                <div class="tpl-dosen-list" id="dosenSignerList" role="listbox" aria-label="Daftar Dosen Penandatangan">
+                                    <?php if (empty($signersList)): ?>
+                                        <div class="p-3 text-center small text-muted">Belum ada akun dosen aktif di sistem.</div>
+                                    <?php else: ?>
+                                        <?php foreach ($signersList as $s): ?>
+                                            <?php
+                                            $sid = (string) ($s['id'] ?? '');
+                                            $sName = (string) ($s['name'] ?? 'Dosen');
+                                            $sStage = (string) ($s['stage'] ?? ($s['role'] ?? 'Dosen'));
+                                            ?>
+                                            <button
+                                                type="button"
+                                                class="tpl-dosen-item"
+                                                data-signer-id="<?= e($sid) ?>"
+                                                data-signer-name="<?= e($sName) ?>"
+                                                data-signer-stage="<?= e($sStage) ?>"
+                                                data-search-text="<?= e(strtolower($sName . ' ' . $sStage)) ?>"
+                                                aria-pressed="false"
+                                            >
+                                                <span class="tpl-dosen-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
+                                                <span class="tpl-dosen-meta">
+                                                    <span class="tpl-dosen-name"><?= e($sName) ?></span>
+                                                    <span class="tpl-dosen-stage"><?= e($sStage) ?></span>
+                                                </span>
+                                                <span class="tpl-dosen-order-badge d-none"></span>
+                                            </button>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                    <div id="dosenSearchEmpty" class="p-3 text-center small text-muted d-none">
+                                        Nama dosen tidak ditemukan.
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                        <div class="form-text mt-1">Klik langsung nama dosen sesuai urutan tanda tangan (tidak perlu menekan Ctrl/Cmd).</div>
+
+                        <div id="selectedDosenChips" class="tpl-selected-chips mt-2 d-none" aria-live="polite"></div>
+                        <div id="selectedDosenHiddenInputs"></div>
+                        <div class="form-text mt-1">Klik dropdown untuk memilih dosen sesuai urutan tanda tangan (1, 2, 3...).</div>
                     </div>
 
                     <div class="tpl-field-group">
@@ -158,9 +173,9 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
                                         </td>
                                         <td>
                                             <?php if (!empty($tpl['is_published'])): ?>
-                                                <span class="status-badge status-selesai"><span class="status-dot"></span>Publik</span>
+                                                <span class="status-badge status-selesai">Publik</span>
                                             <?php else: ?>
-                                                <span class="status-badge status-menunggu"><span class="status-dot"></span>Draf</span>
+                                                <span class="status-badge status-menunggu">Draf</span>
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-end">
@@ -197,9 +212,9 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 </div>
 
 <style>
-.tpl-admin-card { padding: 0; overflow: hidden; }
-.tpl-admin-form { padding: 20px 24px 24px; }
-.tpl-field-group { margin-bottom: 16px; }
+.tpl-admin-card { padding: 0; overflow: visible; }
+.tpl-admin-form { padding: 16px 20px 20px; }
+.tpl-field-group { margin-bottom: 12px; }
 .tpl-input {
     border: 1px solid var(--color-border);
     border-radius: 10px;
@@ -210,6 +225,49 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 .tpl-input:focus {
     border-color: var(--color-primary);
     box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+}
+.tpl-dosen-dropdown { position: relative; }
+.tpl-dosen-dropdown-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+    font-size: 14px;
+    color: var(--color-text);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.tpl-dosen-dropdown-trigger .is-placeholder { color: var(--color-text-muted); }
+.tpl-dosen-dropdown.is-open .tpl-dosen-dropdown-trigger,
+.tpl-dosen-dropdown-trigger:focus-visible {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+}
+.tpl-dosen-chevron {
+    font-size: 12px;
+    color: var(--color-text-muted);
+    transition: transform 0.18s ease;
+    flex-shrink: 0;
+}
+.tpl-dosen-dropdown.is-open .tpl-dosen-chevron { transform: rotate(180deg); }
+.tpl-dosen-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 40;
+    background: var(--color-surface);
+    border: 1px solid var(--color-primary-border);
+    border-radius: 10px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    padding: 8px;
 }
 .tpl-search-wrap { position: relative; }
 .tpl-search-icon {
@@ -226,11 +284,14 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 .tpl-selected-chip {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.2;
     gap: 6px;
     background: var(--color-primary-soft);
     color: var(--color-primary);
     border: 1px solid var(--color-primary-border);
-    border-radius: 999px;
+    border-radius: 6px;
     padding: 4px 10px;
     font-size: 12px;
     font-weight: 600;
@@ -246,8 +307,8 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 }
 .tpl-dosen-list {
     border: 1px solid var(--color-border);
-    border-radius: 10px;
-    max-height: 220px;
+    border-radius: 8px;
+    max-height: 196px;
     overflow-y: auto;
     background: var(--color-surface);
 }
@@ -256,7 +317,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 10px 12px;
+    padding: 8px 10px;
     border: none;
     border-bottom: 1px solid var(--color-bg-app);
     background: var(--color-surface);
@@ -290,11 +351,13 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 .tpl-dosen-order-badge {
     min-width: 22px;
     height: 22px;
-    border-radius: 999px;
+    border-radius: 6px;
     background: var(--color-primary);
     color: var(--color-surface);
     font-size: 11px;
     font-weight: 700;
+    line-height: 1;
+    text-align: center;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -333,6 +396,10 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    const dropdown = document.getElementById('dosenDropdown');
+    const trigger = document.getElementById('dosenDropdownTrigger');
+    const menu = document.getElementById('dosenDropdownMenu');
+    const dropdownLabel = document.getElementById('dosenDropdownLabel');
     const searchInput = document.getElementById('dosenSignerSearch');
     const items = Array.from(document.querySelectorAll('#dosenSignerList .tpl-dosen-item'));
     const emptyEl = document.getElementById('dosenSearchEmpty');
@@ -341,31 +408,85 @@ document.addEventListener('DOMContentLoaded', () => {
     const countEl = document.getElementById('selectedDosenCount');
     const selectedOrder = [];
 
+    const setDropdownOpen = (open) => {
+        if (!dropdown || !trigger || !menu) return;
+        dropdown.classList.toggle('is-open', open);
+        menu.hidden = !open;
+        trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open && searchInput) {
+            setTimeout(() => searchInput.focus(), 10);
+        }
+    };
+
+    if (trigger && menu) {
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setDropdownOpen(menu.hidden);
+        });
+    }
+
+    document.addEventListener('click', (e) => {
+        if (dropdown && menu && !menu.hidden && !dropdown.contains(e.target)) {
+            setDropdownOpen(false);
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && menu && !menu.hidden) {
+            setDropdownOpen(false);
+            if (trigger) trigger.focus();
+        }
+    });
+
     const syncSelectionUI = () => {
         if (countEl) countEl.textContent = `${selectedOrder.length} dipilih`;
-        if (chipsEl) chipsEl.innerHTML = '';
-        if (hiddenWrap) hiddenWrap.innerHTML = '';
+        if (dropdownLabel) {
+            dropdownLabel.textContent = selectedOrder.length > 0
+                ? `${selectedOrder.length} dosen dipilih — klik untuk ubah`
+                : 'Pilih dosen penandatangan...';
+            dropdownLabel.classList.toggle('is-placeholder', selectedOrder.length === 0);
+        }
+        if (chipsEl) {
+            chipsEl.replaceChildren();
+            chipsEl.classList.toggle('d-none', selectedOrder.length === 0);
+        }
+        if (hiddenWrap) hiddenWrap.replaceChildren();
 
         selectedOrder.forEach((id, idx) => {
             const btn = items.find((el) => el.getAttribute('data-signer-id') === id);
             if (!btn) return;
             const name = btn.getAttribute('data-signer-name') || 'Dosen';
 
-            const hidden = document.createElement('input');
-            hidden.type = 'hidden';
-            hidden.name = 'signer_ids[]';
-            hidden.value = id;
-            hiddenWrap.appendChild(hidden);
+            if (hiddenWrap) {
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = 'signer_ids[]';
+                hidden.value = id;
+                hiddenWrap.appendChild(hidden);
+            }
 
-            const chip = document.createElement('span');
-            chip.className = 'tpl-selected-chip';
-            chip.innerHTML = `<span>${idx + 1}. ${name}</span><button type="button" aria-label="Hapus ${name}">&times;</button>`;
-            chip.querySelector('button').addEventListener('click', () => {
-                const pos = selectedOrder.indexOf(id);
-                if (pos >= 0) selectedOrder.splice(pos, 1);
-                syncSelectionUI();
-            });
-            chipsEl.appendChild(chip);
+            if (chipsEl) {
+                const chip = document.createElement('span');
+                chip.className = 'tpl-selected-chip';
+
+                const labelSpan = document.createElement('span');
+                labelSpan.textContent = `${idx + 1}. ${name}`;
+
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.setAttribute('aria-label', `Hapus ${name}`);
+                removeBtn.textContent = '×';
+                removeBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const pos = selectedOrder.indexOf(id);
+                    if (pos >= 0) selectedOrder.splice(pos, 1);
+                    syncSelectionUI();
+                });
+
+                chip.appendChild(labelSpan);
+                chip.appendChild(removeBtn);
+                chipsEl.appendChild(chip);
+            }
         });
 
         items.forEach((el) => {
@@ -407,10 +528,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    if (items.length > 0) {
-        const firstId = items[0].getAttribute('data-signer-id');
-        if (firstId) selectedOrder.push(firstId);
-    }
     syncSelectionUI();
 });
 </script>

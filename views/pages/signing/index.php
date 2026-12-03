@@ -442,7 +442,7 @@ $statusOptions = [
         </div>
 
         <!-- Bar Filter Status, Kategori, Rentang Tanggal, & Reset -->
-        <form method="get" action="/pengesahan" class="document-filter-bar dosen-queue-filter-bar" id="queueFilterForm" aria-label="Filter antrean dokumen">
+        <form method="get" action="/pengesahan" class="document-filter-bar dosen-queue-filter-bar" id="queueFilterForm" data-admin-filter-form aria-label="Filter antrean dokumen">
             <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
             <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 5) ?>">
             <input type="hidden" name="mode" id="filterModeInput" value="<?= $isBulkMode ? 'bulk' : '' ?>">
@@ -474,28 +474,52 @@ $statusOptions = [
                 </select>
             </div>
 
+            <?php
+            $rawQueueFrom = (string) ($activeFilters['date_from'] ?? '');
+            $displayQueueFrom = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawQueueFrom, $qfMatch)
+                ? ($qfMatch[3] . '-' . $qfMatch[2] . '-' . $qfMatch[1])
+                : 'DD-MM-YYYY';
+            $rawQueueTo = (string) ($activeFilters['date_to'] ?? '');
+            $displayQueueTo = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawQueueTo, $qtMatch)
+                ? ($qtMatch[3] . '-' . $qtMatch[2] . '-' . $qtMatch[1])
+                : 'DD-MM-YYYY';
+            ?>
             <div class="doc-filter-group">
-                <label for="queueFilterDateFrom" class="doc-filter-label">Dari Tanggal</label>
-                <input
-                    type="date"
-                    name="date_from"
-                    id="queueFilterDateFrom"
-                    class="doc-filter-date"
-                    value="<?= e($activeFilters['date_from'] ?? '') ?>"
-                    onchange="this.form.submit()"
-                >
+                <span id="queueFilterDateFromLabel" class="doc-filter-label">Dari Tanggal</span>
+                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                    <input type="hidden" name="date_from" id="queueFilterDateFrom" value="<?= e($rawQueueFrom) ?>" data-admin-dp-value>
+                    <button
+                        type="button"
+                        class="admin-dp-trigger<?= $rawQueueFrom !== '' ? ' has-value' : '' ?>"
+                        data-admin-dp-trigger
+                        aria-labelledby="queueFilterDateFromLabel"
+                        aria-expanded="false"
+                        aria-haspopup="dialog"
+                    >
+                        <span data-admin-dp-label><?= e($displayQueueFrom) ?></span>
+                        <i class="fa-regular fa-calendar admin-dp-icon" aria-hidden="true"></i>
+                    </button>
+                    <div class="admin-dp-popover" data-admin-dp-popover role="dialog" aria-label="Pilih tanggal mulai" hidden></div>
+                </div>
             </div>
 
             <div class="doc-filter-group">
-                <label for="queueFilterDateTo" class="doc-filter-label">Sampai Tanggal</label>
-                <input
-                    type="date"
-                    name="date_to"
-                    id="queueFilterDateTo"
-                    class="doc-filter-date"
-                    value="<?= e($activeFilters['date_to'] ?? '') ?>"
-                    onchange="this.form.submit()"
-                >
+                <span id="queueFilterDateToLabel" class="doc-filter-label">Sampai Tanggal</span>
+                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                    <input type="hidden" name="date_to" id="queueFilterDateTo" value="<?= e($rawQueueTo) ?>" data-admin-dp-value>
+                    <button
+                        type="button"
+                        class="admin-dp-trigger<?= $rawQueueTo !== '' ? ' has-value' : '' ?>"
+                        data-admin-dp-trigger
+                        aria-labelledby="queueFilterDateToLabel"
+                        aria-expanded="false"
+                        aria-haspopup="dialog"
+                    >
+                        <span data-admin-dp-label><?= e($displayQueueTo) ?></span>
+                        <i class="fa-regular fa-calendar admin-dp-icon" aria-hidden="true"></i>
+                    </button>
+                    <div class="admin-dp-popover" data-admin-dp-popover role="dialog" aria-label="Pilih tanggal akhir" hidden></div>
+                </div>
             </div>
 
             <div class="doc-filter-actions">

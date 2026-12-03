@@ -148,15 +148,15 @@
 }
 
 .master-ttd-card-actions {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
 .btn-master-card-cta {
   width: 100%;
   min-height: 40px;
-  padding: 10px 16px;
+  padding: 10px 12px;
   border: none;
   border-radius: var(--radius-md);
   background-color: var(--color-primary);
@@ -165,15 +165,32 @@
   font-size: 13px;
   font-weight: 700;
   text-align: center;
+  white-space: nowrap;
   cursor: pointer;
   box-shadow: var(--shadow-button);
-  transition: background-color 0.15s ease, transform 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
 .btn-master-card-cta:hover,
 .btn-master-card-cta:focus-visible {
   background-color: var(--color-primary-strong);
   color: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+.btn-master-card-cta-outline {
+  background-color: transparent;
+  border: 1.5px solid var(--color-primary);
+  color: var(--color-primary);
+  box-shadow: none;
+}
+
+.btn-master-card-cta-outline:hover,
+.btn-master-card-cta-outline:focus-visible {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #FFFFFF;
+  box-shadow: var(--shadow-button);
   transform: translateY(-1px);
 }
 
@@ -207,24 +224,28 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
   min-width: 74px;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: var(--radius-xs);
+  height: auto;
+  min-height: 24px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
   font-size: 12px;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.2;
 }
 
 .master-ttd-cert-badge.is-active {
-  background-color: var(--color-primary);
-  color: #FFFFFF;
+  background-color: #F0FDF4;
+  border: 1px solid var(--color-success-border);
+  color: var(--color-success);
 }
 
 .master-ttd-cert-badge.is-inactive {
-  background-color: var(--color-primary-soft);
-  border: 1px solid var(--color-primary-border);
-  color: var(--color-primary-text);
+  background-color: #FEF2F2;
+  border: 1px solid var(--color-danger-border);
+  color: #C21313;
 }
 
 .master-ttd-cert-title {

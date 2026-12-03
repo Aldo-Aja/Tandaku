@@ -18,9 +18,9 @@ $catalogJson = json_encode($catalog, JSON_UNESCAPED_UNICODE) ?: '{}';
             <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                 <h1 class="page-title mb-0"><?= e((string) ($tpl['title'] ?? 'Template Dokumen')) ?></h1>
                 <?php if (!empty($tpl['is_published'])): ?>
-                    <span class="status-badge status-selesai"><span class="status-dot"></span>Publik</span>
+                    <span class="status-badge status-selesai">Publik</span>
                 <?php else: ?>
-                    <span class="status-badge status-menunggu"><span class="status-dot"></span>Draf</span>
+                    <span class="status-badge status-menunggu">Draf</span>
                 <?php endif; ?>
             </div>
             <p class="page-subtitle mb-0">

@@ -195,8 +195,8 @@ class DocumentController extends Controller
             'hasFilters'        => $filtered['has_filters'],
             'studentData'       => $studentData,
             'csrfToken'         => Csrf::getToken(),
-            'extraStyles'       => ['/assets/css/mahasiswa-submission-revision.css'],
-            'extraScripts'      => ['/assets/js/mahasiswa-submission-revision.js'],
+            'extraStyles'       => ['/assets/css/mahasiswa-submission-revision.css', '/assets/css/admin-monitoring.css'],
+            'extraScripts'      => ['/assets/js/mahasiswa-submission-revision.js', '/assets/js/admin-monitoring.js'],
         ], 'main');
     }
 

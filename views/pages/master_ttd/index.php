@@ -204,7 +204,7 @@ $formatCountdown = static function (int $secs): string {
                 </button>
                 <button
                     type="button"
-                    class="btn-master-card-cta"
+                    class="btn-master-card-cta btn-master-card-cta-outline"
                     id="btnOpenUpdatePin"
                     data-bs-toggle="modal"
                     data-bs-target="#updatePinModal"

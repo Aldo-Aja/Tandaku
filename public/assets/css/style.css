@@ -1204,6 +1204,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
   line-height: 1;
 }
 
@@ -1775,11 +1776,14 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
 .status-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 6px;
-  padding: 5px 10px;
-  border-radius: var(--radius-xs);
+  padding: 4px 10px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
+  line-height: 1.2;
   letter-spacing: 0.02em;
   border: 1px solid transparent;
   white-space: nowrap;
@@ -1822,11 +1826,15 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
 }
 
 .status-badge.status-selesai {
+  background-color: #F0FDF4;
+  border-color: var(--color-success-border);
   color: var(--color-success);
 }
 
 .status-badge.status-menunggu {
-  color: var(--color-warning);
+  background-color: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  color: #92400E;
 }
 
 /* Table Status Indicators: teks berwarna saja tanpa background & border */
@@ -2661,6 +2669,11 @@ table .role-status-badge {
 }
 
 .rev-id-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
   font-size: 12px;
   font-weight: 700;
   color: var(--color-text);
@@ -2926,9 +2939,12 @@ table .role-status-badge {
 .doc-search-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
   gap: 6px;
   padding: 3px 10px;
-  border-radius: 9999px;
+  border-radius: 6px;
   background-color: var(--color-primary-soft);
   border: 1px solid var(--color-primary-border);
   color: var(--color-primary-text);
@@ -3370,6 +3386,7 @@ table .role-status-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
   gap: 5px;
   min-height: 20px;
   background-color: var(--color-warning-bg);
@@ -3377,8 +3394,9 @@ table .role-status-badge {
   color: var(--color-warning-text);
   font-size: 12px;
   font-weight: 700;
-  padding: 2px 10px;
-  border-radius: 4px;
+  line-height: 1.2;
+  padding: 4px 10px;
+  border-radius: 6px;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -3388,15 +3406,17 @@ table .role-status-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
   gap: 5px;
   min-height: 20px;
   background-color: var(--color-primary-soft);
-  border: 1px solid var(--color-primary);
+  border: 1px solid var(--color-primary-border);
   color: var(--color-primary);
   font-size: 12px;
   font-weight: 700;
-  padding: 2px 10px;
-  border-radius: 4px;
+  line-height: 1.2;
+  padding: 4px 10px;
+  border-radius: 6px;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -4026,13 +4046,14 @@ table .role-status-badge {
   padding: 0 16px;
   background-color: rgba(243, 241, 255, 0.83);
   border: 1px solid var(--color-primary-border);
-  border-radius: var(--radius-lg);
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
   color: var(--color-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
   line-height: 1;
 }
 
@@ -4218,12 +4239,17 @@ table .role-status-badge {
 }
 
 .template-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
   font-size: 12px;
   font-weight: 600;
   color: var(--color-text-muted);
   background-color: var(--color-bg-app);
   border: 1px solid var(--color-border);
-  border-radius: 9999px;
+  border-radius: 6px;
   padding: 3px 10px;
   white-space: nowrap;
 }
@@ -4820,7 +4846,11 @@ table .role-status-badge {
 
 /* Tier badges */
 .tier-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
   font-size: 11px;
   font-weight: 700;
   padding: 3px 8px;
@@ -5085,10 +5115,12 @@ table .role-status-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
+  line-height: 1.2;
   padding: 4px 12px;
   background-color: var(--color-primary);
   color: var(--color-surface);
-  border-radius: 9999px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -5471,6 +5503,8 @@ table .role-status-badge {
 .signing-sig-auto-status {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 6px;
   align-self: flex-start;
   padding: 3px 8px;
@@ -6180,22 +6214,28 @@ table .role-status-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
   min-width: 72px;
-  height: 24px;
-  padding: 0 10px;
+  height: auto;
+  min-height: 24px;
+  padding: 3px 10px;
   border-radius: 6px;
+  border: 1px solid transparent;
   font-size: 12px;
   font-weight: 700;
-  color: var(--color-surface);
-  line-height: 1;
+  line-height: 1.2;
 }
 
 .master-ttd-cert-badge.is-active {
-  background-color: var(--color-primary-strong);
+  background-color: #F0FDF4;
+  border: 1px solid var(--color-success-border);
+  color: var(--color-success);
 }
 
 .master-ttd-cert-badge.is-inactive {
-  background-color: var(--color-text-muted);
+  background-color: #FEF2F2;
+  border: 1px solid var(--color-danger-border);
+  color: #C21313;
 }
 
 .master-ttd-cert-title {
