@@ -27,7 +27,6 @@ class DocumentController extends Controller
 
     private const ALLOWED_FLOW_MODES = [
         'berjenjang' => 'Berjenjang (Sekuensial)',
-        'paralel'    => 'Paralel',
     ];
 
     // Halaman arsip dan daftar dokumen

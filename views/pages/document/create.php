@@ -24,7 +24,6 @@ $flowModeOptions = isset($flowModes) && is_array($flowModes) && !empty($flowMode
     ? $flowModes
     : [
         'berjenjang' => 'Berjenjang (Sekuensial)',
-        'paralel'    => 'Paralel',
     ];
 $selectedFlowMode = isset($oldFlowMode) && is_string($oldFlowMode) && array_key_exists($oldFlowMode, $flowModeOptions)
     ? $oldFlowMode

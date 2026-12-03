@@ -36,7 +36,35 @@ $backUrl = isset($backUrl) && is_string($backUrl) && str_starts_with($backUrl, '
 $backText = ($backUrl === '/pemantauan') ? 'Kembali ke Pemantauan Berkas' : 'Semua pengajuan';
 
 // Hitung lebar pengisian progress bar kapsul secara dinamis sesuai jumlah tahap (Figma 241:1035 & 259:5609)
-$steps = $doc['steps'] ?? [];
+$steps = is_array($doc['steps'] ?? null) ? array_values($doc['steps']) : [];
+$hasFinalEndStep = false;
+if (!empty($steps)) {
+    $lastStepName = trim((string) ($steps[count($steps) - 1]['name'] ?? ''));
+    if (strcasecmp($lastStepName, 'Selesai') !== 0) {
+        $allPriorDone = true;
+        foreach ($steps as $priorStep) {
+            if (($priorStep['status'] ?? 'pending') !== 'completed') {
+                $allPriorDone = false;
+                break;
+            }
+        }
+        $isTimelineDone = $isFinished || $allPriorDone;
+        $steps[] = [
+            'number'         => count($steps) + 1,
+            'name'           => 'Selesai',
+            'actor'          => '',
+            'note'           => $isTimelineDone ? 'Disahkan' : 'Menunggu',
+            'status'         => $isTimelineDone ? 'completed' : 'pending',
+            'duration_label' => '',
+            'estimate_basis' => '',
+            'is_final'       => true,
+        ];
+        $hasFinalEndStep = true;
+    } else {
+        $steps[count($steps) - 1]['is_final'] = true;
+        $hasFinalEndStep = true;
+    }
+}
 $stepCount = max(1, count($steps));
 $allCompleted = !empty($steps);
 $lastReachedIdx = -1;
@@ -54,13 +82,24 @@ foreach ($steps as $idx => $stepItem) {
 if ($allCompleted) {
     $fillWidthStyle = '100%';
 } elseif ($lastReachedIdx >= 0) {
-    $totalGapPx = max(0, $stepCount - 1) * 16;
-    $fillWidthStyle = sprintf(
-        'min(100%%, calc(%d * ((100%% - %dpx) / %d + 16px) + 40px))',
-        $lastReachedIdx,
-        $totalGapPx,
-        $stepCount
-    );
+    if ($hasFinalEndStep && $stepCount > 1) {
+        $mainColCount = $stepCount - 1;
+        $totalGapPx = ($stepCount - 1) * 16;
+        $fillWidthStyle = sprintf(
+            'min(100%%, calc(%d * ((100%% - %dpx - 84px) / %d + 16px) + 28px))',
+            $lastReachedIdx,
+            $totalGapPx,
+            $mainColCount
+        );
+    } else {
+        $totalGapPx = max(0, $stepCount - 1) * 16;
+        $fillWidthStyle = sprintf(
+            'min(100%%, calc(%d * ((100%% - %dpx) / %d + 16px) + 40px))',
+            $lastReachedIdx,
+            $totalGapPx,
+            $stepCount
+        );
+    }
 } else {
     $fillWidthStyle = '0%';
 }
@@ -157,25 +196,24 @@ if ($allCompleted) {
             <p class="card-subtitle-main mb-0">Alur pengesahan berjenjang tanda tangan digital civitas akademika Jurusan TIK PNJ.</p>
         </div>
 
-        <div class="timeline-stepper-wrapper" style="--step-count: <?= (int) $stepCount ?>;">
+        <div class="timeline-stepper-wrapper <?= $hasFinalEndStep ? 'has-final-end-step' : '' ?>" style="--step-count: <?= (int) $stepCount ?>; --main-step-count: <?= (int) max(1, $stepCount - 1) ?>;">
             <div class="timeline-capsule-track d-none d-md-flex" aria-hidden="true">
                 <div class="timeline-capsule-fill" style="width: <?= e($fillWidthStyle) ?>;"></div>
 
                 <div class="timeline-markers-grid">
                     <?php foreach ($steps as $step):
                         $stepState = $step['status'] ?? 'pending';
+                        $isFinalSlot = !empty($step['is_final']);
                     ?>
-                        <div class="timeline-marker-slot">
+                        <div class="timeline-marker-slot <?= $isFinalSlot ? 'is-final-step' : '' ?>">
                             <div class="timeline-marker <?= e($stepState) ?>">
                                 <div class="marker-circle">
                                     <?php if ($stepState === 'completed'): ?>
                                         <i class="fa-solid fa-check"></i>
-                                    <?php elseif ($stepState === 'active'): ?>
-                                        <i class="fa-solid fa-hourglass-half"></i>
                                     <?php elseif ($stepState === 'revision'): ?>
                                         <i class="fa-solid fa-triangle-exclamation"></i>
                                     <?php else: ?>
-                                        <span class="marker-dot"></span>
+                                        <i class="fa-solid fa-hourglass-half"></i>
                                     <?php endif; ?>
                                 </div>
                             </div>
@@ -187,29 +225,34 @@ if ($allCompleted) {
             <div class="timeline-labels-grid mt-md-3">
                 <?php foreach ($steps as $step):
                     $stepState = $step['status'] ?? 'pending';
+                    $isFinalCol = !empty($step['is_final']);
                 ?>
-                    <div class="timeline-label-col">
+                    <div class="timeline-label-col <?= $isFinalCol ? 'is-final-step' : '' ?>">
                         <div class="timeline-mobile-indicator d-md-none <?= e($stepState) ?>" aria-hidden="true">
                             <?php if ($stepState === 'completed'): ?>
                                 <i class="fa-solid fa-check"></i>
-                            <?php elseif ($stepState === 'active'): ?>
-                                <i class="fa-solid fa-hourglass-half"></i>
                             <?php elseif ($stepState === 'revision'): ?>
                                 <i class="fa-solid fa-triangle-exclamation"></i>
                             <?php else: ?>
-                                <span class="marker-dot"></span>
+                                <i class="fa-solid fa-hourglass-half"></i>
                             <?php endif; ?>
                         </div>
                         <?php
                         $stepDurationLabel = (string) ($step['duration_label'] ?? '');
                         $stepEstimateBasis = (string) ($step['estimate_basis'] ?? '');
+                        $stepDurationIcon = match ($stepState) {
+                            'completed' => 'fa-regular fa-circle-check',
+                            'revision'  => 'fa-solid fa-triangle-exclamation',
+                            default     => 'fa-solid fa-hourglass-half',
+                        };
                         ?>
                         <div class="timeline-label-text">
                             <h3 class="step-title mb-1"><?= e($step['name']) ?></h3>
-                            <p class="step-detail mb-0"><?= e($step['note']) ?> | <?= e($step['actor']) ?></p>
+                            <?php $stepActor = trim((string) ($step['actor'] ?? '')); ?>
+                            <p class="step-detail mb-0"><?= e($step['note']) ?><?= $stepActor !== '' ? ' | ' . e($stepActor) : '' ?></p>
                             <?php if ($stepDurationLabel !== ''): ?>
                                 <p class="step-duration-est is-<?= e($stepState) ?> mb-0"<?= $stepEstimateBasis !== '' ? ' title="' . e($stepEstimateBasis) . '"' : '' ?>>
-                                    <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                                    <i class="<?= e($stepDurationIcon) ?>" aria-hidden="true"></i>
                                     <span><?= e($stepDurationLabel) ?></span>
                                 </p>
                             <?php endif; ?>

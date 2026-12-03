@@ -1917,6 +1917,20 @@ table .role-status-badge {
   padding-left: 8px;
 }
 
+.timeline-stepper-wrapper.has-final-end-step .timeline-markers-grid {
+  grid-template-columns: repeat(var(--main-step-count, 4), minmax(0, 1fr)) 84px;
+}
+
+.timeline-stepper-wrapper.has-final-end-step .timeline-marker-slot {
+  padding-left: 3px;
+}
+
+.timeline-stepper-wrapper.has-final-end-step .timeline-marker-slot.is-final-step {
+  justify-content: flex-end;
+  padding-left: 0;
+  padding-right: 3px;
+}
+
 .timeline-marker {
   display: flex;
   align-items: center;
@@ -1930,7 +1944,7 @@ table .role-status-badge {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10.5px;
+  font-size: 11px;
   background-color: rgba(255, 255, 255, 0.3);
   color: #FFFFFF;
   border: 1.5px solid rgba(255, 255, 255, 0.9);
@@ -1938,7 +1952,7 @@ table .role-status-badge {
 
 .timeline-marker.completed .marker-circle {
   background-color: #FFFFFF;
-  color: var(--color-primary);
+  color: var(--color-success);
   border: none;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
@@ -1958,9 +1972,9 @@ table .role-status-badge {
 }
 
 .timeline-marker.pending .marker-circle {
-  background-color: var(--color-border);
+  background-color: var(--color-surface);
   color: var(--color-text-muted);
-  border: 2px solid var(--color-primary-border);
+  border: 1.5px solid var(--color-primary-border);
 }
 
 .marker-dot {
@@ -2199,6 +2213,16 @@ table .role-status-badge {
 @media (max-width: 991.98px) {
   .tracking-metrics-strip .tracking-metric-col:not(:last-child) {
     margin-bottom: 12px;
+  }
+}
+
+@media (min-width: 768px) {
+  .timeline-stepper-wrapper.has-final-end-step .timeline-labels-grid {
+    grid-template-columns: repeat(var(--main-step-count, 4), minmax(0, 1fr)) 84px;
+  }
+
+  .timeline-stepper-wrapper.has-final-end-step .timeline-label-col.is-final-step {
+    text-align: right;
   }
 }
 

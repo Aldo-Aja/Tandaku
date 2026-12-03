@@ -1061,8 +1061,8 @@ class Document
         $title = (string) ($payload['title'] ?? 'Dokumen Pengajuan');
         $sizeLabel = (string) ($payload['size'] ?? '100 KB');
         $category = (string) ($payload['category'] ?? 'Administrasi Akademik');
-        $flowMode = (($payload['flow_mode'] ?? 'berjenjang') === 'paralel') ? 'paralel' : 'berjenjang';
-        $isParallelFlow = ($flowMode === 'paralel');
+        $flowMode = 'berjenjang';
+        $isParallelFlow = false;
         $safeBaseName = trim((string) preg_replace('/[^A-Za-z0-9_\-]+/', '_', $title), '_');
         if ($safeBaseName === '') {
             $safeBaseName = 'dokumen';
@@ -1367,18 +1367,18 @@ class Document
         }
 
         $activeStmt = $db->prepare("
-            SELECT id, step_order FROM signing_steps
-            WHERE document_id = :doc_id AND assigned_user_id = :uid AND status = 'active'
+            SELECT id, step_order, status, assigned_user_id FROM signing_steps
+            WHERE document_id = :doc_id AND status <> 'completed'
             ORDER BY step_order ASC
             LIMIT 1
         ");
-        $activeStmt->execute([':doc_id' => $docDbId, ':uid' => $signerId]);
+        $activeStmt->execute([':doc_id' => $docDbId]);
         $activeRow = $activeStmt->fetch();
-        if (!$activeRow) {
-            return true;
+        if (!$activeRow || ($activeRow['status'] ?? '') !== 'active' || (int) ($activeRow['assigned_user_id'] ?? 0) !== $signerId) {
+            return false;
         }
 
-        // Berlaku untuk alur berjenjang maupun paralel: final bila tidak ada tahap lain yang belum selesai
+        // Berlaku wajib berjenjang: final bila tidak ada tahap lain setelah tahap terawal ini yang belum selesai
         $remainingStmt = $db->prepare("
             SELECT 1 FROM signing_steps
             WHERE document_id = :doc_id AND id <> :active_id AND status <> 'completed'
@@ -1416,15 +1416,15 @@ class Document
 
             $stepStmt = $db->prepare("
                 SELECT * FROM signing_steps
-                WHERE document_id = :doc_id AND assigned_user_id = :uid AND status = 'active'
+                WHERE document_id = :doc_id AND status <> 'completed'
                 ORDER BY step_order ASC
                 LIMIT 1
                 FOR UPDATE
             ");
-            $stepStmt->execute([':doc_id' => $docDbId, ':uid' => $signerId]);
+            $stepStmt->execute([':doc_id' => $docDbId]);
             $activeStep = $stepStmt->fetch();
-            if (!$activeStep) {
-                throw new RuntimeException('Anda bukan penandatangan tahap aktif pada dokumen ini.');
+            if (!$activeStep || ($activeStep['status'] ?? '') !== 'active' || (int) ($activeStep['assigned_user_id'] ?? 0) !== $signerId) {
+                throw new RuntimeException('Belum giliran Anda. Penandatanganan wajib mengikuti urutan tahap yang ditentukan.');
             }
 
             $verStmt = $db->prepare("
@@ -1648,15 +1648,15 @@ class Document
 
             $stepStmt = $db->prepare("
                 SELECT * FROM signing_steps
-                WHERE document_id = :doc_id AND assigned_user_id = :uid AND status = 'active'
+                WHERE document_id = :doc_id AND status <> 'completed'
                 ORDER BY step_order ASC
                 LIMIT 1
                 FOR UPDATE
             ");
-            $stepStmt->execute([':doc_id' => $docDbId, ':uid' => $reviewerId]);
+            $stepStmt->execute([':doc_id' => $docDbId]);
             $activeStep = $stepStmt->fetch();
-            if (!$activeStep) {
-                throw new RuntimeException('Hanya penandatangan tahap aktif yang dapat meminta revisi.');
+            if (!$activeStep || ($activeStep['status'] ?? '') !== 'active' || (int) ($activeStep['assigned_user_id'] ?? 0) !== $reviewerId) {
+                throw new RuntimeException('Belum giliran Anda. Hanya penandatangan tahap aktif sesuai urutan yang dapat meminta revisi.');
             }
 
             $maxVerStmt = $db->prepare("SELECT COALESCE(MAX(version_no), 1) FROM document_versions WHERE document_id = :doc_id");
@@ -2083,12 +2083,23 @@ class Document
 
             $rawSteps = $stepsByDoc[$dbId] ?? [];
             $totalSigningSteps = count($rawSteps);
+            $firstUncompletedIdx = null;
+            foreach ($rawSteps as $rIdx => $rSt) {
+                if ((string) ($rSt['status'] ?? 'pending') !== 'completed') {
+                    $firstUncompletedIdx = $rIdx;
+                    break;
+                }
+            }
             foreach ($rawSteps as $idx => $st) {
                 $sEmail = strtolower(trim((string) ($st['assigned_email'] ?? '')));
                 if ($sEmail !== '' && !in_array($sEmail, $signerEmails, true)) {
                     $signerEmails[] = $sEmail;
                 }
                 $stStatus = (string) ($st['status'] ?? 'pending');
+                $isEarliestPendingStep = ($firstUncompletedIdx !== null && $idx === $firstUncompletedIdx);
+                if ($firstUncompletedIdx !== null && $idx > $firstUncompletedIdx && $stStatus === 'active') {
+                    $stStatus = 'pending';
+                }
                 $assignedUid = (int) ($st['assigned_user_id'] ?? 0);
                 $est = $estimateMap[$assignedUid] ?? [
                     'avg_hours'  => \App\Services\SigningDurationEstimator::DEFAULT_SLA_HOURS,
@@ -2128,13 +2139,13 @@ class Document
                     'number'         => $idx + 2,
                     'name'           => (string) $st['stage_name'],
                     'actor'          => (string) $st['assigned_name'],
-                    'note'           => (string) ($st['note'] ?? ''),
+                    'note'           => $stStatus === 'pending' && (($st['note'] ?? '') === 'Menunggu TTD') ? 'Belum dimulai' : (string) ($st['note'] ?? ''),
                     'date'           => !empty($st['acted_display']) ? (string) $st['acted_display'] : ($stStatus === 'active' ? 'Menunggu TTD' : 'Belum dimulai'),
                     'status'         => $stStatus,
                     'duration_label' => $stepDurationLabel,
                     'estimate_basis' => $stepEstimateBasis,
                 ];
-                if ($stStatus === 'active' || $stStatus === 'revision') {
+                if ($isEarliestPendingStep && ($stStatus === 'active' || $stStatus === 'revision')) {
                     $currentStage = (string) $st['stage_name'];
                     $currentSigner = (string) $st['assigned_name'];
                     if ($stStatus === 'active' && $viewerUserId > 0 && $assignedUid === $viewerUserId && $ownerUserId !== $viewerUserId) {
