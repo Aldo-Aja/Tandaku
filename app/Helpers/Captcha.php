@@ -14,6 +14,24 @@ class Captcha
     public const GOOGLE_TEST_SECRET_KEY = '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe';
 
     /**
+     * Ambil versi reCAPTCHA ('v2' atau 'v3'). Default 'v2'.
+     */
+    public static function getVersion(): string
+    {
+        $ver = strtolower(trim((string) Env::get('RECAPTCHA_VERSION', 'v2')));
+        return $ver === 'v3' ? 'v3' : 'v2';
+    }
+
+    /**
+     * Ambil skor minimum untuk reCAPTCHA v3 (0.0 - 1.0). Default 0.5.
+     */
+    public static function getMinScore(): float
+    {
+        $raw = (float) Env::get('RECAPTCHA_MIN_SCORE', '0.5');
+        return ($raw >= 0.0 && $raw <= 1.0) ? $raw : 0.5;
+    }
+
+    /**
      * Ambil Site Key publik untuk komponen frontend.
      */
     public static function getSiteKey(): string
@@ -31,8 +49,9 @@ class Captcha
 
     /**
      * Verifikasi token respons reCAPTCHA dari pengiriman formulir ke server Google.
+     * Mendukung reCAPTCHA v2 (checkbox) dan v3 (score + action).
      */
-    public static function verify(?string $response): bool
+    public static function verify(?string $response, ?string $expectedAction = null): bool
     {
         if (empty($response)) {
             return false;
@@ -86,6 +105,23 @@ class Captcha
         }
 
         $data = json_decode($result, true);
-        return is_array($data) && !empty($data['success']);
+        if (!is_array($data) || empty($data['success'])) {
+            return false;
+        }
+
+        if (self::getVersion() === 'v3') {
+            $score = isset($data['score']) ? (float) $data['score'] : 0.0;
+            if ($score < self::getMinScore()) {
+                return false;
+            }
+            if ($expectedAction !== null && $expectedAction !== '') {
+                $action = (string) ($data['action'] ?? '');
+                if ($action !== $expectedAction) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 }

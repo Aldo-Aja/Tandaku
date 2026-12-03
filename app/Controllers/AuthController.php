@@ -43,12 +43,15 @@ class AuthController extends Controller
             return;
         }
 
-        // Validasi Captcha ("Saya bukan robot") bila diaktifkan di konfigurasi
+        // Validasi Captcha (reCAPTCHA v2/v3) bila diaktifkan di konfigurasi
         $captchaEnabled = filter_var(Env::get('RECAPTCHA_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN);
         if ($captchaEnabled) {
             $captchaResponse = (string) ($_POST['g-recaptcha-response'] ?? '');
-            if (!Captcha::verify($captchaResponse)) {
-                Session::setFlash('danger', 'Silakan selesaikan verifikasi "Saya bukan robot" terlebih dahulu.');
+            if (!Captcha::verify($captchaResponse, 'login')) {
+                $msg = Captcha::getVersion() === 'v3'
+                    ? 'Verifikasi keamanan (reCAPTCHA) gagal. Silakan coba masuk kembali.'
+                    : 'Silakan selesaikan verifikasi "Saya bukan robot" terlebih dahulu.';
+                Session::setFlash('danger', $msg);
                 $this->redirect('/login');
                 return;
             }
