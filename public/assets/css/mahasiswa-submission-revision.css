@@ -542,7 +542,8 @@
   .template-filter-bar-row .doc-filter-date,
   .template-filter-bar-row .btn-doc-filter-reset,
   .template-btn-outline-primary {
-    min-height: 44px;
+    min-height: 36px;
+    font-size: 12px;
   }
 
   .template-preview-modal-footer {

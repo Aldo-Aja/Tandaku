@@ -51,22 +51,22 @@ $auditPreservedParams = array_filter([
     </div>
 
     <!-- Ringkasan metrik audit (Figma 54:3807) -->
-    <div class="row g-4 mb-4">
-        <div class="col-12 col-md-4">
+    <div class="row g-2 g-md-4 mb-3 mb-md-4 audit-summary-strip">
+        <div class="col-4">
             <div class="audit-summary-card audit-metric-clean">
                 <span class="summary-card-label">TOTAL DOKUMEN</span>
                 <div class="summary-card-val"><?= e($summary['total_documents']) ?></div>
             </div>
         </div>
 
-        <div class="col-12 col-md-4">
+        <div class="col-4">
             <div class="audit-summary-card audit-metric-clean">
                 <span class="summary-card-label">RATA-RATA DURASI</span>
                 <div class="summary-card-val"><?= e($summary['average_duration']) ?></div>
             </div>
         </div>
 
-        <div class="col-12 col-md-4">
+        <div class="col-4">
             <div class="audit-summary-card audit-metric-clean">
                 <span class="summary-card-label">TERTAHAN SLA</span>
                 <div class="summary-card-val audit-metric-stuck"><?= e($summary['stuck_documents']) ?></div>

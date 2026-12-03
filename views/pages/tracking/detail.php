@@ -165,11 +165,11 @@ if ($allCompleted) {
     <!-- Metrik status dokumen -->
     <div class="tracking-metrics-strip mb-4">
         <div class="row g-0">
-            <div class="col-12 col-md-4 tracking-metric-col">
+            <div class="col-4 tracking-metric-col">
                 <span class="metric-label">DIAJUKAN PADA</span>
                 <div class="metric-value font-mono"><?= e($doc['submitted_at']) ?></div>
             </div>
-            <div class="col-12 col-md-4 tracking-metric-col">
+            <div class="col-4 tracking-metric-col">
                 <span class="metric-label">DURASI DI TAHAP INI</span>
                 <div class="metric-value"><?= e($doc['duration']) ?></div>
                 <?php
@@ -182,7 +182,7 @@ if ($allCompleted) {
                     </div>
                 <?php endif; ?>
             </div>
-            <div class="col-12 col-md-4 tracking-metric-col">
+            <div class="col-4 tracking-metric-col">
                 <span class="metric-label">STANDAR SLA PRODI</span>
                 <div class="metric-value"><?= e($doc['sla']) ?></div>
             </div>

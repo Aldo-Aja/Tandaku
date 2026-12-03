@@ -67,15 +67,25 @@
             'userRole'                => $userRole ?? \App\Helpers\Auth::role(),
             'unreadNotificationCount' => (int) $unreadNotificationCount,
         ]); ?>
+        <div class="sidebar-backdrop d-lg-none" id="sidebarBackdrop" aria-hidden="true"></div>
 
         <!-- Area Konten Utama -->
         <div class="app-main">
             <!-- Topbar Panel (Mobile/Tablet Toggle Only) -->
             <header class="app-topbar d-lg-none">
-                <!-- Mobile Toggle Button -->
-                <button type="button" class="btn-sidebar-toggle d-lg-none" id="sidebarToggle" aria-label="Buka Menu Navigasi">
-                    <i class="fa-solid fa-bars"></i>
+                <button type="button" class="btn-sidebar-toggle" id="sidebarToggle" aria-label="Buka Menu Navigasi" aria-expanded="false">
+                    <i class="fa-solid fa-bars" aria-hidden="true"></i>
                 </button>
+                <a href="/dashboard" class="mobile-topbar-brand">
+                    <img src="/assets/images/Logo_Tandaku.svg" alt="Logo Tandaku" class="mobile-topbar-logo" width="26" height="26">
+                    <span class="mobile-topbar-title">Tandaku</span>
+                </a>
+                <a href="/notifikasi" class="mobile-topbar-notif" aria-label="Notifikasi">
+                    <i class="fa-regular fa-bell" aria-hidden="true"></i>
+                    <?php if ((int) $unreadNotificationCount > 0): ?>
+                        <span class="mobile-topbar-badge"><?= (int) $unreadNotificationCount > 99 ? '99+' : (int) $unreadNotificationCount ?></span>
+                    <?php endif; ?>
+                </a>
             </header>
 
             <!-- Panel Konten Berlatar Putih Radius 12px -->

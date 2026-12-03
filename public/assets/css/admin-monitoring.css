@@ -855,16 +855,24 @@
   .admin-doc-filter-bar {
     flex-direction: column;
     align-items: stretch;
+    gap: 10px;
   }
 
   .admin-doc-filter-bar .doc-filter-group {
-    justify-content: space-between;
+    flex-direction: column;
+    align-items: stretch;
     width: 100%;
+    gap: 6px;
   }
 
   .admin-dp,
   .admin-dp-trigger {
     width: 100%;
+  }
+
+  .admin-dp-trigger {
+    min-height: 36px;
+    font-size: 12px;
   }
 
   .admin-dp-popover {
@@ -886,13 +894,14 @@
   }
 
   .btn-admin-row-action,
-  .btn-admin-eye,
   .btn-admin-modal-accept {
-    min-height: 44px;
+    min-height: 34px;
+    font-size: 11.5px;
   }
 
   .btn-admin-eye {
-    min-width: 44px;
+    min-width: 34px;
+    min-height: 34px;
   }
 
   .admin-preview-sheet {
@@ -1057,4 +1066,81 @@
 .audit-log-card .admin-doc-filter-bar {
   padding: 16px 24px 18px 24px;
   border-bottom: 1px solid var(--color-border);
+}
+
+@media (max-width: 767.98px) {
+  .audit-trail-page .page-title {
+    font-size: 17px;
+    line-height: 1.25;
+  }
+
+  .audit-summary-card.audit-metric-clean {
+    min-height: 0;
+    height: auto;
+    padding: 9px 6px;
+    border-radius: var(--radius-md);
+    align-items: center;
+    text-align: center;
+  }
+
+  .audit-metric-clean .summary-card-label {
+    font-size: 8.5px;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    margin-bottom: 3px;
+  }
+
+  .audit-metric-clean .summary-card-val {
+    font-size: 13.5px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .audit-panel-card.audit-stage-card {
+    padding: 14px 12px;
+  }
+
+  .audit-signer-card .card-header,
+  .audit-log-card .card-header {
+    padding: 11px 14px !important;
+  }
+
+  .audit-signer-card .admin-doc-filter-bar,
+  .audit-log-card .admin-doc-filter-bar {
+    padding: 12px 14px 14px 14px;
+  }
+
+  .audit-signer-card .audit-signer-table {
+    min-width: 560px;
+  }
+
+  .audit-signer-card .audit-signer-table thead th,
+  .audit-signer-card .audit-signer-table tbody td {
+    padding: 9px 10px;
+    font-size: 11.5px;
+  }
+
+  .audit-signer-card .signer-name-text {
+    font-size: 12px;
+  }
+
+  .audit-signer-card .signer-meta-text,
+  .audit-signer-card .signer-count-pill,
+  .audit-signer-card .signer-duration-badge {
+    font-size: 10.5px;
+  }
+
+  .audit-hash-table {
+    min-width: 680px;
+  }
+
+  .audit-header-actions {
+    width: 100%;
+  }
+
+  .audit-header-actions .btn-dashboard-see-all {
+    width: 100%;
+    min-height: 34px;
+    font-size: 11.5px;
+  }
 }

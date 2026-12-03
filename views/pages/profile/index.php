@@ -55,15 +55,12 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                 </p>
             </div>
 
-            <div class="page-header-actions d-flex align-items-center flex-wrap gap-2">
-                <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
-                <div class="account-role-pill" aria-label="Peran akun saat ini">
-                    <i class="fa-solid fa-id-badge" aria-hidden="true"></i>
-                    <span><?= e($roleLabel) ?></span>
-                    <?php if ($positionText !== ''): ?>
-                        <span class="font-mono">· <?= e($positionText) ?></span>
-                    <?php endif; ?>
-                </div>
+            <div class="account-role-pill" aria-label="Peran akun saat ini">
+                <i class="fa-solid fa-id-badge" aria-hidden="true"></i>
+                <span><?= e($roleLabel) ?></span>
+                <?php if ($positionText !== ''): ?>
+                    <span class="font-mono">· <?= e($positionText) ?></span>
+                <?php endif; ?>
             </div>
         </div>
     </header>

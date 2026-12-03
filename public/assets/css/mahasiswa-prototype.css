@@ -298,8 +298,13 @@
 @media (max-width: 767.98px) {
   .proto-btn-primary,
   .proto-btn-secondary,
-  .proto-btn-lime,
+  .proto-btn-lime {
+    min-height: 36px;
+    font-size: 12px;
+  }
+
   .sidebar-menu-link {
-    min-height: 44px;
+    min-height: 36px;
+    font-size: 12.5px;
   }
 }

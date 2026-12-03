@@ -212,6 +212,9 @@ $isProfilActive = ($currentActive === 'profil' || $currentActive === 'profile');
             <img src="/assets/images/Logo_Tandaku.svg" alt="Logo Tandaku" class="sidebar-brand-logo">
             <span class="sidebar-brand-name">Tandaku</span>
         </a>
+        <button type="button" class="btn-sidebar-close d-lg-none" id="sidebarClose" aria-label="Tutup Menu Navigasi">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
     </div>
 
     <nav class="sidebar-nav" aria-label="Navigasi Utama">
