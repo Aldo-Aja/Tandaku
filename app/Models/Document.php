@@ -788,7 +788,7 @@ class Document
                 ];
             }
         }
-        $signerDurations = \App\Services\SigningDurationEstimator::signerAverages($scopedProdi, 10);
+        $signerDurations = \App\Services\SigningDurationEstimator::signerAverages($scopedProdi, null);
 
         if ($scopedProdi !== null) {
             $logSql = "
@@ -812,7 +812,7 @@ class Document
                 $logSql .= " AND CONCAT_WS(' ', al.log_code, al.actor_name, al.actor_role, al.activity, COALESCE(al.prev_hash, ''), COALESCE(al.chain_hash, ''), al.status) ILIKE :q ESCAPE '!'";
                 $logParams[':q'] = '%' . $escaped . '%';
             }
-            $logSql .= " ORDER BY al.id DESC LIMIT 1000";
+            $logSql .= " ORDER BY al.id DESC";
             $logStmt = $db->prepare($logSql);
             $logStmt->execute($logParams);
             $logRows = $logStmt->fetchAll();
@@ -824,7 +824,6 @@ class Document
                 FROM audit_logs
                 WHERE CONCAT_WS(' ', log_code, actor_name, actor_role, activity, COALESCE(prev_hash, ''), COALESCE(chain_hash, ''), status) ILIKE :q ESCAPE '!'
                 ORDER BY id DESC
-                LIMIT 1000
             ");
             $logStmt->execute([':q' => '%' . $escaped . '%']);
             $logRows = $logStmt->fetchAll();
@@ -834,7 +833,6 @@ class Document
                        TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD | HH24:MI') AS formatted_ts
                 FROM audit_logs
                 ORDER BY id DESC
-                LIMIT 1000
             ")->fetchAll();
         }
 
@@ -871,6 +869,155 @@ class Document
             'signer_durations' => $signerDurations,
             'audit_logs'       => $auditLogs,
             'search_query'     => $cleanSearch,
+        ];
+    }
+
+    /**
+     * Ambil daftar lengkap log audit dengan filter pencarian, status, peran, dan rentang tanggal.
+     *
+     * @return array{items: array<int, array<string, mixed>>, role_options: array<int, string>}
+     */
+    public static function listAuditLogs(array $filters = [], ?string $prodiScope = null): array
+    {
+        $db = Database::getConnection();
+        if (!$db) {
+            return [
+                'items'        => [],
+                'role_options' => [],
+            ];
+        }
+
+        $scopedProdi = $prodiScope !== null ? trim($prodiScope) : null;
+        if ($scopedProdi !== null && (!self::hasUserProfileColumns($db) || $scopedProdi === '')) {
+            return [
+                'items'        => [],
+                'role_options' => [],
+            ];
+        }
+
+        $whereParts = [];
+        $params = [];
+
+        if ($scopedProdi !== null) {
+            $whereParts[] = "(
+                (al.document_id IS NOT NULL AND LOWER(TRIM(COALESCE(du.prodi, ''))) = LOWER(TRIM(:prodi_doc)))
+                OR (al.document_id IS NULL AND LOWER(TRIM(COALESCE(au.prodi, ''))) = LOWER(TRIM(:prodi_actor)))
+            )";
+            $params[':prodi_doc'] = $scopedProdi;
+            $params[':prodi_actor'] = $scopedProdi;
+        }
+
+        // Ambil daftar peran unik dalam cakupan admin untuk opsi filter
+        $roleOptions = [];
+        try {
+            $roleSql = "
+                SELECT DISTINCT TRIM(al.actor_role) AS actor_role
+                FROM audit_logs al
+                LEFT JOIN documents d ON d.id = al.document_id
+                LEFT JOIN users du ON du.id = d.owner_user_id
+                LEFT JOIN users au ON au.id = al.actor_user_id
+                WHERE TRIM(COALESCE(al.actor_role, '')) <> ''
+            ";
+            if ($scopedProdi !== null) {
+                $roleSql .= " AND (
+                    (al.document_id IS NOT NULL AND LOWER(TRIM(COALESCE(du.prodi, ''))) = LOWER(TRIM(:prodi_doc)))
+                    OR (al.document_id IS NULL AND LOWER(TRIM(COALESCE(au.prodi, ''))) = LOWER(TRIM(:prodi_actor)))
+                )";
+            }
+            $roleSql .= ' ORDER BY actor_role ASC';
+            $roleStmt = $db->prepare($roleSql);
+            $roleStmt->execute($params);
+            foreach ($roleStmt->fetchAll(PDO::FETCH_COLUMN) as $roleItem) {
+                $cleanRoleItem = trim((string) $roleItem);
+                if ($cleanRoleItem !== '') {
+                    $roleOptions[] = $cleanRoleItem;
+                }
+            }
+        } catch (Throwable) {
+            $roleOptions = [];
+        }
+
+        $cleanSearch = is_string($filters['q'] ?? null) ? trim((string) $filters['q']) : '';
+        if ($cleanSearch !== '') {
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $cleanSearch);
+            $whereParts[] = "CONCAT_WS(' ', al.log_code, al.actor_name, al.actor_role, al.activity, COALESCE(al.prev_hash, ''), COALESCE(al.chain_hash, ''), al.status) ILIKE :q ESCAPE '!'";
+            $params[':q'] = '%' . $escaped . '%';
+        }
+
+        $cleanStatus = is_string($filters['status'] ?? null) ? strtoupper(trim((string) $filters['status'])) : '';
+        if ($cleanStatus !== '') {
+            $whereParts[] = "UPPER(TRIM(COALESCE(al.status, ''))) = :status";
+            $params[':status'] = $cleanStatus;
+        }
+
+        $cleanRole = is_string($filters['role'] ?? null) ? trim((string) $filters['role']) : '';
+        if ($cleanRole !== '') {
+            $whereParts[] = "LOWER(TRIM(COALESCE(al.actor_role, ''))) = LOWER(TRIM(:role))";
+            $params[':role'] = $cleanRole;
+        }
+
+        $dateFrom = is_string($filters['date_from'] ?? null) ? trim((string) $filters['date_from']) : '';
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom) === 1) {
+            $whereParts[] = "(al.created_at AT TIME ZONE 'Asia/Jakarta')::date >= :date_from";
+            $params[':date_from'] = $dateFrom;
+        }
+
+        $dateTo = is_string($filters['date_to'] ?? null) ? trim((string) $filters['date_to']) : '';
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo) === 1) {
+            $whereParts[] = "(al.created_at AT TIME ZONE 'Asia/Jakarta')::date <= :date_to";
+            $params[':date_to'] = $dateTo;
+        }
+
+        $sql = "
+            SELECT al.log_code, al.actor_name, al.actor_role, al.activity, al.prev_hash, al.chain_hash, al.status,
+                   TO_CHAR(al.created_at AT TIME ZONE 'Asia/Jakarta', 'DD-MM-YYYY | HH24:MI') AS formatted_ts
+            FROM audit_logs al
+            LEFT JOIN documents d ON d.id = al.document_id
+            LEFT JOIN users du ON du.id = d.owner_user_id
+            LEFT JOIN users au ON au.id = al.actor_user_id
+        ";
+        if (!empty($whereParts)) {
+            $sql .= ' WHERE ' . implode(' AND ', $whereParts);
+        }
+        $sql .= ' ORDER BY al.id DESC';
+
+        try {
+            $stmt = $db->prepare($sql);
+            $stmt->execute($params);
+            $logRows = $stmt->fetchAll();
+        } catch (Throwable) {
+            return [
+                'items'        => [],
+                'role_options' => $roleOptions,
+            ];
+        }
+
+        $auditLogs = [];
+        foreach ($logRows as $lr) {
+            $prevShort = !empty($lr['prev_hash']) ? substr((string) $lr['prev_hash'], 0, 6) . '...' : 'genesis';
+            $chainShort = !empty($lr['chain_hash']) ? substr((string) $lr['chain_hash'], 0, 12) : '-';
+            $statusUpper = strtoupper((string) ($lr['status'] ?? 'VALID'));
+            $statusType = match ($statusUpper) {
+                'PERLU REVISI', 'WARNING' => 'warning',
+                'DIPROSES'                => 'processing',
+                'DITOLAK', 'TIDAK SAH'    => 'danger',
+                default                   => 'success',
+            };
+            $auditLogs[] = [
+                'log_id'      => (string) $lr['log_code'],
+                'timestamp'   => (string) ($lr['formatted_ts'] ?? date('d-m-Y | H:i')),
+                'user_name'   => (string) $lr['actor_name'],
+                'user_role'   => (string) $lr['actor_role'],
+                'activity'    => (string) $lr['activity'],
+                'chain_hash'  => $prevShort . ' → ' . $chainShort,
+                'status'      => $statusUpper,
+                'status_type' => $statusType,
+            ];
+        }
+
+        return [
+            'items'        => $auditLogs,
+            'role_options' => $roleOptions,
         ];
     }
 

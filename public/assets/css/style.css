@@ -80,6 +80,7 @@
 
   /* Global Display Scale (90% zoom-out across all views) */
   --app-zoom: 0.9;
+  --app-full-vw: calc(100vw / var(--app-zoom));
   --app-full-vh: calc(100vh / var(--app-zoom));
 }
 
@@ -100,6 +101,35 @@ body {
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Kompensasi global zoom (0.9) pada overlay fixed Bootstrap yang memakai 100vw / 100vh */
+.modal-backdrop,
+.offcanvas-backdrop {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.modal {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.modal-fullscreen,
+.modal-fullscreen-sm-down,
+.modal-fullscreen-md-down,
+.modal-fullscreen-lg-down,
+.modal-fullscreen-xl-down,
+.modal-fullscreen-xxl-down {
+  width: 100%;
+  max-width: none;
+  height: 100%;
 }
 
 button,
@@ -1692,7 +1722,10 @@ table .role-status-badge {
 @media (max-width: 991.98px) {
   .app-sidebar {
     position: fixed;
+    top: 0;
+    bottom: 0;
     left: -250px;
+    height: 100%;
     transition: left 0.3s ease;
   }
 

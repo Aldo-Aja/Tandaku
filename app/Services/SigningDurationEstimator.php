@@ -385,7 +385,7 @@ class SigningDurationEstimator
      *
      * @return array<int, array{user_id: int, name: string, prodi: string, position: string, completed_count: int, avg_hours: float, avg_days: float, duration_label: string}>
      */
-    public static function signerAverages(?string $prodiScope = null, int $limit = 10): array
+    public static function signerAverages(?string $prodiScope = null, ?int $limit = null): array
     {
         $db = Database::getConnection();
         if (!$db) {
@@ -397,7 +397,7 @@ class SigningDurationEstimator
             return [];
         }
 
-        $safeLimit = max(1, min(100, $limit));
+        $safeLimit = ($limit !== null && $limit > 0) ? min(1000, $limit) : null;
 
         try {
             $startExpr = self::stepStartSqlExpression($db);
@@ -407,6 +407,7 @@ class SigningDurationEstimator
             $scopeWhere = $scopedProdi !== null
                 ? "AND LOWER(TRIM(COALESCE(owner_u.prodi, ''))) = LOWER(TRIM(:prodi))"
                 : '';
+            $limitClause = $safeLimit !== null ? 'LIMIT :limit' : '';
 
             $stmt = $db->prepare("
                 SELECT
@@ -436,13 +437,15 @@ class SigningDurationEstimator
                   {$scopeWhere}
                 GROUP BY signer.id, signer.name, signer.prodi, pos.position_name
                 ORDER BY avg_hours ASC, completed_count DESC, signer.name ASC
-                LIMIT :limit
+                {$limitClause}
             ");
 
             if ($scopedProdi !== null) {
                 $stmt->bindValue(':prodi', $scopedProdi, PDO::PARAM_STR);
             }
-            $stmt->bindValue(':limit', $safeLimit, PDO::PARAM_INT);
+            if ($safeLimit !== null) {
+                $stmt->bindValue(':limit', $safeLimit, PDO::PARAM_INT);
+            }
             $stmt->execute();
 
             $rows = $stmt->fetchAll();

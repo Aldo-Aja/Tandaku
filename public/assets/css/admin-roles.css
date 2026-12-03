@@ -977,6 +977,16 @@
   box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
 }
 
+.role-field-control.is-invalid,
+.role-field-control.is-invalid:hover {
+  border-color: #C21313;
+}
+
+.role-field-control.is-invalid:focus {
+  border-color: #C21313;
+  box-shadow: 0 0 0 3px rgba(194, 19, 19, 0.14);
+}
+
 .role-readonly-pill {
   min-height: 42px;
   display: inline-flex;

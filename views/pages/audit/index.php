@@ -5,9 +5,43 @@ $activeSearchQuery = isset($searchQuery) && is_string($searchQuery) ? trim($sear
 if (!isset($signerDurations) || !is_array($signerDurations)) {
     $signerDurations = \App\Services\SigningDurationEstimator::signerAverages(
         \App\Models\Document::resolveAdminProdiScope(\App\Helpers\Auth::user() ?? []),
-        10
+        null
     );
 }
+
+$baseUrl = $auditBasePath ?? '/dashboard';
+$signerPag = $signerPagination ?? [
+    'total'       => count($signerDurations),
+    'per_page'    => 5,
+    'per_options' => [5, 10, 25, 50],
+    'page'        => 1,
+    'total_pages' => 1,
+    'from'        => !empty($signerDurations) ? 1 : 0,
+    'to'          => count($signerDurations),
+    'sort'        => 'asc',
+];
+$auditPag = $auditPagination ?? [
+    'total'       => count($auditLogs ?? []),
+    'per_page'    => 5,
+    'per_options' => [5, 10, 25, 50],
+    'page'        => 1,
+    'total_pages' => 1,
+    'from'        => !empty($auditLogs) ? 1 : 0,
+    'to'          => count($auditLogs ?? []),
+    'sort'        => 'desc',
+];
+
+$signerPreservedParams = array_filter([
+    'q'        => $activeSearchQuery !== '' ? $activeSearchQuery : null,
+    'page'     => (int) ($auditPag['page'] ?? 1),
+    'per_page' => (int) ($auditPag['per_page'] ?? 5),
+], static fn($v): bool => $v !== null && $v !== '');
+
+$auditPreservedParams = array_filter([
+    'q'               => $activeSearchQuery !== '' ? $activeSearchQuery : null,
+    'signer_page'     => (int) ($signerPag['page'] ?? 1),
+    'signer_per_page' => (int) ($signerPag['per_page'] ?? 5),
+], static fn($v): bool => $v !== null && $v !== '');
 ?>
 <div class="audit-trail-page">
     <div class="audit-header-section mb-4">
@@ -67,14 +101,16 @@ if (!isset($signerDurations) || !is_array($signerDurations)) {
     </section>
 
     <!-- Rata-rata durasi tanda tangan per dosen (Fase 2) -->
-    <section class="card card-custom audit-panel-card audit-signer-card p-0 overflow-hidden mb-4" aria-labelledby="signerDurationTitle">
+    <section class="card card-custom audit-panel-card audit-signer-card p-0 overflow-hidden mb-4" id="signerDurationSection" aria-labelledby="signerDurationTitle">
         <div class="card-header bg-white border-0 py-3 px-4">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <div>
                     <h2 class="card-title-main mb-1" id="signerDurationTitle">Rata-Rata Durasi TTD per Dosen</h2>
                     <p class="panel-subtitle mb-0">Kecepatan penyelesaian tanda tangan berjenjang berdasarkan riwayat berkas yang telah disahkan.</p>
                 </div>
-                <span class="audit-log-caption">10 Penandatangan Teratas</span>
+                <div class="audit-header-actions">
+                    <a href="/audit-trail/durasi-dosen" class="btn-dashboard-see-all">Lihat Semua</a>
+                </div>
             </div>
         </div>
 
@@ -125,22 +161,38 @@ if (!isset($signerDurations) || !is_array($signerDurations)) {
                 </div>
             <?php endif; ?>
         </div>
+
+        <?php partial('table-pagination', [
+            'pagination'   => $signerPag,
+            'basePath'     => $baseUrl,
+            'queryParams'  => $signerPreservedParams,
+            'pageParam'    => 'signer_page',
+            'perPageParam' => 'signer_per_page',
+            'fragment'     => 'signerDurationSection',
+            'selectId'     => 'signerDurationPerPage',
+            'ariaLabel'    => 'Navigasi halaman rata-rata durasi TTD per dosen',
+        ]); ?>
     </section>
 
     <!-- Riwayat audit log rantai hash (Figma 54:3839) -->
-    <section class="card card-custom audit-log-card p-0 overflow-hidden" aria-labelledby="auditLogTableTitle">
+    <section class="card card-custom audit-log-card p-0 overflow-hidden" id="auditLogSection" aria-labelledby="auditLogTableTitle">
         <div class="card-header bg-white border-0 py-3 px-4">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <div class="d-flex align-items-center flex-wrap gap-2">
-                    <h2 class="card-title-main mb-0" id="auditLogTableTitle">Riwayat rantai hash SHA-256</h2>
-                    <?php if ($activeSearchQuery !== ''): ?>
-                        <a href="/dashboard" class="doc-search-chip" title="Hapus kata kunci pencarian">
-                            <span>Pencarian: &ldquo;<?= e($activeSearchQuery) ?>&rdquo;</span>
-                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                        </a>
-                    <?php endif; ?>
+                <div>
+                    <div class="d-flex align-items-center flex-wrap gap-2">
+                        <h2 class="card-title-main mb-1" id="auditLogTableTitle">Riwayat rantai hash SHA-256</h2>
+                        <?php if ($activeSearchQuery !== ''): ?>
+                            <a href="/dashboard" class="doc-search-chip mb-1" title="Hapus kata kunci pencarian">
+                                <span>Pencarian: &ldquo;<?= e($activeSearchQuery) ?>&rdquo;</span>
+                                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                    <p class="panel-subtitle mb-0">Catatan Audit Permanen &amp; Terenkripsi</p>
                 </div>
-                <span class="audit-log-caption">Catatan Audit Permanen &amp; Terenkripsi</span>
+                <div class="audit-header-actions">
+                    <a href="/audit-trail/riwayat" class="btn-dashboard-see-all">Lihat Semua</a>
+                </div>
             </div>
         </div>
 
@@ -217,18 +269,10 @@ if (!isset($signerDurations) || !is_array($signerDurations)) {
         </div>
 
         <?php partial('table-pagination', [
-            'pagination'  => $auditPagination ?? [
-                'total'       => count($auditLogs ?? []),
-                'per_page'    => 5,
-                'per_options' => [5, 10, 25, 50],
-                'page'        => 1,
-                'total_pages' => 1,
-                'from'        => !empty($auditLogs) ? 1 : 0,
-                'to'          => count($auditLogs ?? []),
-                'sort'        => 'desc',
-            ],
-            'basePath'    => $auditBasePath ?? '/dashboard',
-            'queryParams' => $activeSearchQuery !== '' ? ['q' => $activeSearchQuery] : [],
+            'pagination'  => $auditPag,
+            'basePath'    => $baseUrl,
+            'queryParams' => $auditPreservedParams,
+            'fragment'    => 'auditLogSection',
             'selectId'    => 'auditLogPerPage',
             'ariaLabel'   => 'Navigasi halaman riwayat rantai hash SHA-256',
         ]); ?>

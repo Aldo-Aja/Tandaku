@@ -17,6 +17,7 @@ $err = static fn(string $key): string => (string) ($errors[$key] ?? '');
 
 $idLabel = ($isDosen || $isAdminGroup) ? 'NIP' : 'NIM';
 $idPlaceholder = ($isDosen || $isAdminGroup) ? 'Contoh: 197805122003121002' : 'Contoh: 2207411028';
+$idExactLength = ($isDosen || $isAdminGroup) ? 18 : 10;
 
 if ($isAdminGroup) {
     $subtitleText = 'Kelola identitas administrator, tingkat akses (Super Admin atau Admin Prodi), program studi cakupan, dan kata sandi akun.';
@@ -49,20 +50,17 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                 <h1 class="page-title mb-1"><?= e($pageHeading) ?></h1>
                 <p class="page-subtitle mb-0"><?= e($subtitleText) ?></p>
             </div>
-            <div class="page-header-actions d-flex align-items-center flex-wrap gap-2">
-                <?php partial('header-search', ['searchAction' => $searchAction ?? '/peran']); ?>
-                <?php if ($isProdiLocked): ?>
-                    <span class="role-prodi-scope-pill">
-                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
-                        <span>Prodi Terkunci: <?= e($scopedProdi) ?></span>
-                    </span>
-                <?php endif; ?>
-            </div>
+            <?php if ($isProdiLocked): ?>
+                <span class="role-prodi-scope-pill">
+                    <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                    <span>Prodi Terkunci: <?= e($scopedProdi) ?></span>
+                </span>
+            <?php endif; ?>
         </div>
     </div>
 
     <div class="role-form-card">
-        <form action="<?= e($formAction) ?>" method="POST" id="managedUserForm" novalidate>
+        <form action="<?= e($formAction) ?>" method="POST" id="managedUserForm" data-user-group="<?= e($currentGroup) ?>" data-is-edit="<?= $isEditMode ? '1' : '0' ?>" novalidate>
             <?= Csrf::field() ?>
             <?php if ($isEditMode): ?>
                 <input type="hidden" name="id" value="<?= (int) $targetUser['id'] ?>">
@@ -85,7 +83,10 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                             class="form-control role-field-control font-mono <?= $err('nim_nip') !== '' ? 'is-invalid' : '' ?>"
                             value="<?= e($val('nim_nip')) ?>"
                             placeholder="<?= e($idPlaceholder) ?>"
-                            maxlength="50"
+                            inputmode="numeric"
+                            pattern="\d{<?= $idExactLength ?>}"
+                            minlength="<?= $idExactLength ?>"
+                            maxlength="<?= $idExactLength ?>"
                             required
                             <?= $err('nim_nip') !== '' ? 'aria-invalid="true" aria-describedby="err_nim_nip"' : '' ?>
                         >
@@ -114,7 +115,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                         <?php endif; ?>
                     </div>
 
-                    <div class="role-form-field">
+                    <div class="role-form-field <?= $currentGroup === 'mahasiswa' ? 'role-form-field-full' : '' ?>">
                         <label for="userName" class="role-field-label">
                             Nama Lengkap <span class="text-danger" aria-hidden="true">*</span>
                         </label>
@@ -125,6 +126,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                             class="form-control role-field-control <?= $err('name') !== '' ? 'is-invalid' : '' ?>"
                             value="<?= e($val('name')) ?>"
                             placeholder="<?= e($isAdminGroup ? 'Contoh: Admin Prodi Teknik Informatika' : ($isDosen ? 'Contoh: Dr. Bambang Sutrisno, M.T.' : 'Contoh: Dewi Lestari')) ?>"
+                            minlength="2"
                             maxlength="150"
                             required
                             <?= $err('name') !== '' ? 'aria-invalid="true" aria-describedby="err_name"' : '' ?>
@@ -155,6 +157,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                 class="form-control role-field-control <?= $err('prodi') !== '' ? 'is-invalid' : '' ?>"
                                 value="<?= e($val('prodi')) ?>"
                                 placeholder="Contoh: Teknik Informatika"
+                                minlength="2"
                                 maxlength="120"
                                 required
                                 <?= $err('prodi') !== '' ? 'aria-invalid="true" aria-describedby="err_prodi"' : '' ?>
@@ -184,6 +187,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                 class="form-control role-field-control font-mono <?= $err('kelas') !== '' ? 'is-invalid' : '' ?>"
                                 value="<?= e($val('kelas')) ?>"
                                 placeholder="Contoh: TI-3A"
+                                minlength="2"
                                 maxlength="32"
                                 required
                                 <?= $err('kelas') !== '' ? 'aria-invalid="true" aria-describedby="err_kelas"' : '' ?>
@@ -297,11 +301,10 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                         </div>
                         <?php if ($err('password') !== ''): ?>
                             <div id="err_password" class="role-field-error" role="alert"><?= e($err('password')) ?></div>
-                        <?php else: ?>
-                            <div class="role-field-hint">
-                                <?= $isEditMode ? 'Biarkan kosong untuk mempertahankan kata sandi saat ini (minimal 8 karakter jika diisi).' : 'Wajib diisi minimal 8 karakter.' ?>
-                            </div>
                         <?php endif; ?>
+                        <div class="role-field-hint <?= $err('password') !== '' ? 'd-none' : '' ?>">
+                            <?= $isEditMode ? 'Biarkan kosong untuk mempertahankan kata sandi saat ini (minimal 8 karakter jika diisi).' : 'Wajib diisi minimal 8 karakter.' ?>
+                        </div>
                     </div>
 
                     <div class="role-form-field">
@@ -335,11 +338,10 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                         </div>
                         <?php if ($err('password_confirmation') !== ''): ?>
                             <div id="err_password_confirmation" class="role-field-error" role="alert"><?= e($err('password_confirmation')) ?></div>
-                        <?php else: ?>
-                            <div class="role-field-hint" id="rolePasswordMatchHint">
-                                Pastikan verifikasi kata sandi sama persis dengan kata sandi.
-                            </div>
                         <?php endif; ?>
+                        <div class="role-field-hint <?= $err('password_confirmation') !== '' ? 'd-none' : '' ?>" id="rolePasswordMatchHint">
+                            Pastikan verifikasi kata sandi sama persis dengan kata sandi.
+                        </div>
                     </div>
                 </div>
             </div>
@@ -373,6 +375,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                 class="form-control role-field-control <?= $err('position_name') !== '' ? 'is-invalid' : '' ?>"
                                 value="<?= e($val('position_name')) ?>"
                                 placeholder="<?= e($isDosen ? 'Contoh: Dosen Pembimbing / Koordinator Prodi' : 'Contoh: Ketua Himpunan Mahasiswa TIK') ?>"
+                                minlength="2"
                                 maxlength="255"
                                 <?= (!$isDosen && $currentRole === 'mahasiswa_berpangkat') ? 'required' : '' ?>
                                 <?= $err('position_name') !== '' ? 'aria-invalid="true" aria-describedby="err_position_name"' : '' ?>
@@ -447,11 +450,10 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                             >
                             <?php if ($err('pin') !== ''): ?>
                                 <div id="err_pin" class="role-field-error" role="alert"><?= e($err('pin')) ?></div>
-                            <?php else: ?>
-                                <div class="role-field-hint">
-                                    <?= !empty($values['has_pin']) ? 'PIN telah terdaftar. Isi 6 digit angka hanya jika ingin mengganti PIN.' : 'Opsional. Digunakan untuk otorisasi tanda tangan 6-digit.' ?>
-                                </div>
                             <?php endif; ?>
+                            <div class="role-field-hint <?= $err('pin') !== '' ? 'd-none' : '' ?>">
+                                <?= !empty($values['has_pin']) ? 'PIN telah terdaftar. Isi 6 digit angka hanya jika ingin mengganti PIN.' : 'Opsional. Digunakan untuk otorisasi tanda tangan 6-digit.' ?>
+                            </div>
                         </div>
                     </div>
                 </div>

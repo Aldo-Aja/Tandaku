@@ -88,13 +88,274 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
-  /* 4. Petunjuk Kecocokan Password Secara Langsung */
+  /* 4. Validasi Formulir Tambah / Ubah Pengguna (#managedUserForm) */
+  var managedForm = document.getElementById('managedUserForm');
+  var nimNipInput = document.getElementById('userNimNip');
+  var emailInput = document.getElementById('userEmail');
+  var nameInput = document.getElementById('userName');
+  var prodiInput = document.getElementById('userProdi');
+  var kelasInput = document.getElementById('userKelas');
+  var adminRoleSelect = document.getElementById('userAdminRoleSelect');
+  var statusSelect = document.getElementById('userStatus');
   var pwdInput = document.getElementById('userPassword');
   var confirmInput = document.getElementById('userPasswordConfirm');
   var matchHint = document.getElementById('rolePasswordMatchHint');
+  var pinInput = document.getElementById('userPin');
 
-  if (pwdInput && confirmInput && matchHint) {
+  if (managedForm) {
+    var userGroup = managedForm.getAttribute('data-user-group') || 'mahasiswa';
+    var isEdit = managedForm.getAttribute('data-is-edit') === '1';
+
+    var getFieldWrapper = function (el) {
+      return el ? el.closest('.role-form-field') : null;
+    };
+
+    var setFieldError = function (el, message) {
+      if (!el) {
+        return;
+      }
+      el.classList.add('is-invalid');
+      el.setAttribute('aria-invalid', 'true');
+
+      var wrapper = getFieldWrapper(el);
+      if (!wrapper) {
+        return;
+      }
+
+      var hintEl = wrapper.querySelector('.role-field-hint');
+      if (hintEl) {
+        hintEl.classList.add('d-none');
+      }
+
+      var errEl = wrapper.querySelector('.role-field-error');
+      if (!errEl) {
+        errEl = document.createElement('div');
+        errEl.className = 'role-field-error';
+        errEl.setAttribute('role', 'alert');
+        if (el.id) {
+          errEl.id = 'err_js_' + el.id;
+        }
+        wrapper.appendChild(errEl);
+      }
+      errEl.textContent = message;
+      errEl.classList.remove('d-none');
+      if (errEl.id) {
+        el.setAttribute('aria-describedby', errEl.id);
+      }
+    };
+
+    var clearFieldError = function (el) {
+      if (!el) {
+        return;
+      }
+      el.classList.remove('is-invalid');
+      el.removeAttribute('aria-invalid');
+      el.removeAttribute('aria-describedby');
+
+      var wrapper = getFieldWrapper(el);
+      if (!wrapper) {
+        return;
+      }
+
+      wrapper.querySelectorAll('.role-field-error').forEach(function (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('d-none');
+      });
+
+      var hintEl = wrapper.querySelector('.role-field-hint');
+      if (hintEl) {
+        hintEl.classList.remove('d-none');
+      }
+    };
+
+    var isIsoDate = function (str) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+        return false;
+      }
+      var parts = str.split('-');
+      var y = parseInt(parts[0], 10);
+      var m = parseInt(parts[1], 10);
+      var d = parseInt(parts[2], 10);
+      var dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+    };
+
+    var validateNimNip = function () {
+      if (!nimNipInput) {
+        return true;
+      }
+      var val = (nimNipInput.value || '').trim();
+      var isMahasiswa = userGroup === 'mahasiswa';
+      var expectedLen = isMahasiswa ? 10 : 18;
+      var regex = isMahasiswa ? /^\d{10}$/ : /^\d{18}$/;
+      var label = isMahasiswa ? 'NIM' : 'NIP';
+      if (val.length !== expectedLen || !regex.test(val)) {
+        setFieldError(nimNipInput, label + ' wajib terdiri dari tepat ' + expectedLen + ' digit angka.');
+        return false;
+      }
+      clearFieldError(nimNipInput);
+      return true;
+    };
+
+    var validateEmail = function () {
+      if (!emailInput) {
+        return true;
+      }
+      var val = (emailInput.value || '').trim();
+      if (val === '' || val.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val)) {
+        setFieldError(emailInput, 'Alamat email kampus wajib diisi dengan format yang valid.');
+        return false;
+      }
+      clearFieldError(emailInput);
+      return true;
+    };
+
+    var validateName = function () {
+      if (!nameInput) {
+        return true;
+      }
+      var val = (nameInput.value || '').trim();
+      if (val.length < 2 || val.length > 150) {
+        setFieldError(nameInput, 'Nama lengkap wajib diisi (2 hingga 150 karakter).');
+        return false;
+      }
+      clearFieldError(nameInput);
+      return true;
+    };
+
+    var validateProdi = function () {
+      if (!prodiInput) {
+        return true;
+      }
+      var val = (prodiInput.value || '').trim();
+      var allowEmpty = userGroup === 'admin' && adminRoleSelect && adminRoleSelect.value === 'super_admin';
+      if (val === '') {
+        if (allowEmpty) {
+          clearFieldError(prodiInput);
+          return true;
+        }
+        setFieldError(prodiInput, 'Program studi wajib diisi (2-120 karakter).');
+        return false;
+      }
+      if (val.length < 2 || val.length > 120) {
+        setFieldError(prodiInput, 'Program studi wajib diisi (2-120 karakter).');
+        return false;
+      }
+      clearFieldError(prodiInput);
+      return true;
+    };
+
+    var validateKelas = function () {
+      if (!kelasInput || userGroup !== 'mahasiswa') {
+        return true;
+      }
+      var val = (kelasInput.value || '').trim();
+      if (val.length < 2 || val.length > 32 || !/^[A-Za-z0-9.\-\/\s]+$/.test(val)) {
+        setFieldError(kelasInput, 'Kelas mahasiswa wajib diisi (2-32 karakter, mis. TI-3A).');
+        return false;
+      }
+      clearFieldError(kelasInput);
+      return true;
+    };
+
+    var validateRole = function () {
+      if (userGroup === 'mahasiswa' && roleSelect) {
+        if (roleSelect.value !== 'mahasiswa' && roleSelect.value !== 'mahasiswa_berpangkat') {
+          setFieldError(roleSelect, 'Peran tidak valid untuk kelompok Mahasiswa.');
+          return false;
+        }
+        clearFieldError(roleSelect);
+      } else if (userGroup === 'admin' && adminRoleSelect) {
+        if (adminRoleSelect.value !== 'admin_prodi' && adminRoleSelect.value !== 'super_admin') {
+          setFieldError(adminRoleSelect, 'Tingkat peran tidak valid untuk kelompok Administrator.');
+          return false;
+        }
+        clearFieldError(adminRoleSelect);
+      }
+      return true;
+    };
+
+    var validateStatus = function () {
+      if (!statusSelect) {
+        return true;
+      }
+      if (statusSelect.value !== 'active' && statusSelect.value !== 'inactive') {
+        setFieldError(statusSelect, 'Status akun wajib dipilih antara Aktif atau Nonaktif.');
+        return false;
+      }
+      clearFieldError(statusSelect);
+      return true;
+    };
+
+    var validatePasswordFields = function (showMissingConfirm) {
+      if (!pwdInput || !confirmInput) {
+        return true;
+      }
+      var p1 = pwdInput.value || '';
+      var p2 = confirmInput.value || '';
+      var ok = true;
+
+      if (!isEdit) {
+        if (p1.length < 8) {
+          setFieldError(pwdInput, 'Kata sandi wajib diisi minimal 8 karakter.');
+          ok = false;
+        } else if (p1.length > 128) {
+          setFieldError(pwdInput, 'Kata sandi maksimal 128 karakter.');
+          ok = false;
+        } else {
+          clearFieldError(pwdInput);
+        }
+
+        if (p2 === '') {
+          if (showMissingConfirm) {
+            setFieldError(confirmInput, 'Verifikasi kata sandi wajib diisi.');
+            ok = false;
+          } else {
+            clearFieldError(confirmInput);
+          }
+        } else if (p1 !== p2) {
+          setFieldError(confirmInput, 'Verifikasi kata sandi tidak cocok dengan kata sandi.');
+          ok = false;
+        } else {
+          clearFieldError(confirmInput);
+        }
+        return ok;
+      }
+
+      if (p1 === '' && p2 === '') {
+        clearFieldError(pwdInput);
+        clearFieldError(confirmInput);
+        return true;
+      }
+
+      if (p1.length < 8 || p1.length > 128) {
+        setFieldError(pwdInput, 'Kata sandi baru minimal 8 karakter (atau kosongkan bila tidak diubah).');
+        ok = false;
+      } else {
+        clearFieldError(pwdInput);
+      }
+
+      if (p2 === '') {
+        if (showMissingConfirm) {
+          setFieldError(confirmInput, 'Verifikasi kata sandi tidak cocok dengan kata sandi baru.');
+          ok = false;
+        } else {
+          clearFieldError(confirmInput);
+        }
+      } else if (p1 !== p2) {
+        setFieldError(confirmInput, 'Verifikasi kata sandi tidak cocok dengan kata sandi baru.');
+        ok = false;
+      } else {
+        clearFieldError(confirmInput);
+      }
+
+      return ok;
+    };
+
     var syncPasswordMatchHint = function () {
+      if (!pwdInput || !confirmInput || !matchHint) {
+        return;
+      }
       var p1 = pwdInput.value || '';
       var p2 = confirmInput.value || '';
       if (p1 === '' && p2 === '') {
@@ -107,11 +368,14 @@ document.addEventListener('DOMContentLoaded', function () {
         matchHint.className = 'role-field-hint';
         return;
       }
-      if (p1 === p2 && p1.length >= 8) {
+      if (p1 === p2 && p1.length >= 8 && p1.length <= 128) {
         matchHint.textContent = 'Kata sandi dan verifikasi kata sandi cocok.';
         matchHint.className = 'role-field-hint text-success fw-semibold';
       } else if (p1 !== p2) {
         matchHint.textContent = 'Verifikasi kata sandi belum cocok dengan kata sandi.';
+        matchHint.className = 'role-field-error';
+      } else if (p1.length > 128) {
+        matchHint.textContent = 'Kata sandi maksimal 128 karakter.';
         matchHint.className = 'role-field-error';
       } else {
         matchHint.textContent = 'Kata sandi minimal 8 karakter.';
@@ -119,7 +383,270 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     };
 
-    pwdInput.addEventListener('input', syncPasswordMatchHint);
-    confirmInput.addEventListener('input', syncPasswordMatchHint);
+    var syncDateMinBound = function () {
+      if (validFrom && validUntil) {
+        validUntil.min = isIsoDate(validFrom.value) ? validFrom.value : '';
+      }
+    };
+
+    var clearPositionErrors = function () {
+      clearFieldError(positionName);
+      clearFieldError(validFrom);
+      clearFieldError(validUntil);
+    };
+
+    var validatePositionFields = function () {
+      if (userGroup === 'admin') {
+        return true;
+      }
+
+      var posVal = positionName ? (positionName.value || '').trim() : '';
+      var fromVal = validFrom ? (validFrom.value || '').trim() : '';
+      var untilVal = validUntil ? (validUntil.value || '').trim() : '';
+
+      if (userGroup === 'mahasiswa') {
+        if (!roleSelect || roleSelect.value !== 'mahasiswa_berpangkat') {
+          clearPositionErrors();
+          return true;
+        }
+        var okMhs = true;
+        if (posVal.length < 2 || posVal.length > 255) {
+          setFieldError(positionName, 'Nama jabatan organisasi wajib diisi untuk Mahasiswa Berpangkat (2-255 karakter).');
+          okMhs = false;
+        } else {
+          clearFieldError(positionName);
+        }
+
+        var fromValidMhs = isIsoDate(fromVal);
+        if (!fromValidMhs) {
+          setFieldError(validFrom, 'Tanggal mulai berlaku jabatan wajib diisi.');
+          okMhs = false;
+        } else {
+          clearFieldError(validFrom);
+        }
+
+        var untilValidMhs = isIsoDate(untilVal);
+        if (!untilValidMhs) {
+          setFieldError(validUntil, 'Tanggal berlaku sampai jabatan wajib diisi.');
+          okMhs = false;
+        } else if (fromValidMhs && fromVal > untilVal) {
+          setFieldError(validUntil, 'Tanggal berlaku sampai harus sama atau lebih besar dari tanggal mulai berlaku.');
+          okMhs = false;
+        } else {
+          clearFieldError(validUntil);
+        }
+        return okMhs;
+      }
+
+      // Grup Dosen (jabatan opsional)
+      if (posVal === '') {
+        clearPositionErrors();
+        return true;
+      }
+
+      var okDosen = true;
+      if (posVal.length > 255) {
+        setFieldError(positionName, 'Nama jabatan maksimal 255 karakter.');
+        okDosen = false;
+      } else {
+        clearFieldError(positionName);
+      }
+
+      if (fromVal !== '' || untilVal !== '') {
+        var fromValidDosen = isIsoDate(fromVal);
+        if (!fromValidDosen) {
+          setFieldError(validFrom, 'Tanggal mulai berlaku jabatan harus berformat YYYY-MM-DD.');
+          okDosen = false;
+        } else {
+          clearFieldError(validFrom);
+        }
+
+        var untilValidDosen = isIsoDate(untilVal);
+        if (!untilValidDosen) {
+          setFieldError(validUntil, 'Tanggal berlaku sampai jabatan harus berformat YYYY-MM-DD.');
+          okDosen = false;
+        } else if (fromValidDosen && fromVal > untilVal) {
+          setFieldError(validUntil, 'Tanggal berlaku sampai harus sama atau lebih besar dari tanggal mulai berlaku.');
+          okDosen = false;
+        } else {
+          clearFieldError(validUntil);
+        }
+      } else {
+        clearFieldError(validFrom);
+        clearFieldError(validUntil);
+      }
+
+      return okDosen;
+    };
+
+    var validatePin = function () {
+      if (!pinInput || userGroup === 'admin') {
+        return true;
+      }
+      var val = (pinInput.value || '').trim();
+      if (val !== '' && !/^\d{6}$/.test(val)) {
+        setFieldError(pinInput, 'PIN otorisasi opsional wajib terdiri dari tepat 6 digit angka.');
+        return false;
+      }
+      clearFieldError(pinInput);
+      return true;
+    };
+
+    // Pasang validasi blur & input ulang saat field sudah ditandai invalid
+    [
+      [nimNipInput, validateNimNip],
+      [emailInput, validateEmail],
+      [nameInput, validateName],
+      [prodiInput, validateProdi],
+      [kelasInput, validateKelas],
+      [roleSelect, validateRole],
+      [adminRoleSelect, validateRole],
+      [statusSelect, validateStatus],
+      [positionName, validatePositionFields],
+      [validFrom, validatePositionFields],
+      [validUntil, validatePositionFields],
+      [pinInput, validatePin]
+    ].forEach(function (pair) {
+      var el = pair[0];
+      var fn = pair[1];
+      if (!el) {
+        return;
+      }
+      el.addEventListener('blur', fn);
+      var revalidateIfInvalid = function () {
+        if (el.classList.contains('is-invalid')) {
+          fn();
+        }
+      };
+      if (el !== nimNipInput && el !== pinInput) {
+        el.addEventListener('input', revalidateIfInvalid);
+      }
+      el.addEventListener('change', revalidateIfInvalid);
+    });
+
+    if (adminRoleSelect) {
+      adminRoleSelect.addEventListener('change', function () {
+        if (prodiInput && prodiInput.classList.contains('is-invalid')) {
+          validateProdi();
+        }
+      });
+    }
+
+    if (roleSelect) {
+      roleSelect.addEventListener('change', function () {
+        if (roleSelect.value !== 'mahasiswa_berpangkat') {
+          clearPositionErrors();
+        }
+      });
+    }
+
+    if (pwdInput && confirmInput) {
+      var onPwdInput = function () {
+        if (pwdInput.classList.contains('is-invalid') || confirmInput.classList.contains('is-invalid')) {
+          validatePasswordFields(false);
+        }
+        syncPasswordMatchHint();
+      };
+      pwdInput.addEventListener('input', onPwdInput);
+      confirmInput.addEventListener('input', onPwdInput);
+      pwdInput.addEventListener('blur', function () {
+        validatePasswordFields(false);
+        syncPasswordMatchHint();
+      });
+      confirmInput.addEventListener('blur', function () {
+        validatePasswordFields(confirmInput.value !== '' || !isEdit);
+        syncPasswordMatchHint();
+      });
+    }
+
+    if (validFrom) {
+      syncDateMinBound();
+      validFrom.addEventListener('change', function () {
+        syncDateMinBound();
+        validatePositionFields();
+      });
+    }
+
+    if (validUntil) {
+      validUntil.addEventListener('change', validatePositionFields);
+    }
+
+    if (nimNipInput) {
+      var maxIdLen = userGroup === 'mahasiswa' ? 10 : 18;
+      nimNipInput.addEventListener('input', function () {
+        var cleaned = (nimNipInput.value || '').replace(/\D+/g, '').slice(0, maxIdLen);
+        if (nimNipInput.value !== cleaned) {
+          nimNipInput.value = cleaned;
+        }
+        if (nimNipInput.classList.contains('is-invalid')) {
+          validateNimNip();
+        }
+      });
+    }
+
+    if (pinInput) {
+      pinInput.addEventListener('input', function () {
+        var cleaned = (pinInput.value || '').replace(/\D+/g, '').slice(0, 6);
+        if (pinInput.value !== cleaned) {
+          pinInput.value = cleaned;
+        }
+        if (pinInput.classList.contains('is-invalid')) {
+          validatePin();
+        }
+      });
+    }
+
+    /* 5. Validasi Lengkap Saat Submit & Cegah Double Submit */
+    managedForm.addEventListener('submit', function (e) {
+      var checks = [
+        [nimNipInput, validateNimNip()],
+        [emailInput, validateEmail()],
+        [nameInput, validateName()],
+        [prodiInput, validateProdi()],
+        [kelasInput, validateKelas()],
+        [roleSelect || adminRoleSelect, validateRole()],
+        [statusSelect, validateStatus()]
+      ];
+
+      var pwdOk = validatePasswordFields(true);
+      syncPasswordMatchHint();
+      checks.push([pwdInput && pwdInput.classList.contains('is-invalid') ? pwdInput : confirmInput, pwdOk]);
+
+      var posOk = validatePositionFields();
+      var firstInvalidPosEl = [positionName, validFrom, validUntil].find(function (el) {
+        return el && el.classList.contains('is-invalid');
+      }) || positionName;
+      checks.push([firstInvalidPosEl, posOk]);
+
+      checks.push([pinInput, validatePin()]);
+
+      var firstInvalid = null;
+      for (var i = 0; i < checks.length; i++) {
+        if (!checks[i][1]) {
+          firstInvalid = checks[i][0];
+          break;
+        }
+      }
+
+      if (firstInvalid) {
+        e.preventDefault();
+        if (typeof firstInvalid.focus === 'function') {
+          firstInvalid.focus({ preventScroll: true });
+        }
+        if (typeof firstInvalid.scrollIntoView === 'function') {
+          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        return;
+      }
+
+      var submitBtn = managedForm.querySelector('button[type="submit"]');
+      if (submitBtn && !submitBtn.disabled) {
+        var labelSpan = submitBtn.querySelector('span');
+        if (labelSpan) {
+          labelSpan.textContent = 'Menyimpan...';
+        }
+        submitBtn.disabled = true;
+      }
+    });
   }
 });

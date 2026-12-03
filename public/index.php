@@ -100,6 +100,16 @@ switch ($uri) {
         $auditController->index();
         break;
 
+    case '/audit-trail/durasi-dosen':
+        $auditController = new \App\Controllers\AuditController();
+        $auditController->signerDurations();
+        break;
+
+    case '/audit-trail/riwayat':
+        $auditController = new \App\Controllers\AuditController();
+        $auditController->logs();
+        break;
+
     case '/template-admin':
         $tplAdminController = new \App\Controllers\TemplateAdminController();
         $tplAdminController->index();
