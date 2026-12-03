@@ -17,6 +17,7 @@
       "php -S localhost:8000 -t public"
     ],
     "migrate": "php database/migrate.php",
+    "migrate:prod": "php database/migrate.php --no-seed",
     "migrate:fresh": "php database/migrate.php --fresh",
     "db:empty": "php database/migrate.php --empty"
   }

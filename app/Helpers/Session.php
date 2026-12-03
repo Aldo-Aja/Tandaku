@@ -2,9 +2,34 @@
 
 namespace App\Helpers;
 
+use App\Core\Env;
+
 class Session
 {
     private static bool $started = false;
+
+    public static function isHttpsRequest(): bool
+    {
+        if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
+            return true;
+        }
+        if (($_SERVER['SERVER_PORT'] ?? '') == 443) {
+            return true;
+        }
+        $forwardedProto = strtolower(trim((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')));
+        if ($forwardedProto === 'https' || str_starts_with($forwardedProto, 'https,')) {
+            return true;
+        }
+        if (!empty($_SERVER['HTTP_X_FORWARDED_SSL']) && strtolower((string) $_SERVER['HTTP_X_FORWARDED_SSL']) === 'on') {
+            return true;
+        }
+        $appUrl = strtolower(trim((string) Env::get('APP_URL', '')));
+        $appEnv = strtolower(trim((string) Env::get('APP_ENV', 'local')));
+        if ($appEnv === 'production' && str_starts_with($appUrl, 'https://')) {
+            return true;
+        }
+        return false;
+    }
 
     public static function start(): void
     {
@@ -14,8 +39,7 @@ class Session
         }
 
         if (!headers_sent()) {
-            $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
-                        ($_SERVER['SERVER_PORT'] ?? '') == 443;
+            $isSecure = self::isHttpsRequest();
 
             session_set_cookie_params([
                 'lifetime' => 0, // session cookie
@@ -31,6 +55,23 @@ class Session
             session_start();
         }
         self::$started = true;
+
+        // Idle session timeout (default 120 menit, dapat diatur via SESSION_LIFETIME)
+        $timeoutMinutes = (int) Env::get('SESSION_LIFETIME', '120');
+        if ($timeoutMinutes > 0 && isset($_SESSION['user_id'])) {
+            $now = time();
+            $lastActivity = isset($_SESSION['_last_activity']) ? (int) $_SESSION['_last_activity'] : null;
+            if ($lastActivity !== null && ($now - $lastActivity) > ($timeoutMinutes * 60)) {
+                self::destroy();
+                if (!headers_sent()) {
+                    session_start();
+                }
+                self::$started = true;
+                $_SESSION['_flash']['error'] = 'Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali.';
+                return;
+            }
+            $_SESSION['_last_activity'] = $now;
+        }
     }
 
     public static function set(string $key, mixed $value): void
@@ -71,10 +112,14 @@ class Session
         $_SESSION = [];
         if (!headers_sent() && ini_get("session.use_cookies")) {
             $params = session_get_cookie_params();
-            setcookie(session_name(), '', time() - 42000,
-                $params["path"], $params["domain"],
-                $params["secure"], $params["httponly"]
-            );
+            setcookie(session_name(), '', [
+                'expires'  => time() - 42000,
+                'path'     => $params['path'] ?: '/',
+                'domain'   => $params['domain'] ?: '',
+                'secure'   => (bool) $params['secure'],
+                'httponly' => (bool) $params['httponly'],
+                'samesite' => $params['samesite'] ?: 'Lax',
+            ]);
         }
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_destroy();

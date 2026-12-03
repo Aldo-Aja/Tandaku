@@ -180,9 +180,24 @@ class EncryptMachine
 
     private static function resolveMasterKey(): string
     {
-        $secret = (string) Env::get('APP_MASTER_KEY', '');
+        $appEnv = strtolower(trim((string) Env::get('APP_ENV', 'local')));
+        $secret = trim((string) Env::get('APP_MASTER_KEY', ''));
         if ($secret === '') {
-            $secret = (string) Env::get('APP_KEY', 'tandaku-pnj-tik-master-key-v1-secret');
+            $secret = trim((string) Env::get('APP_KEY', ''));
+        }
+
+        $devFallback = 'tandaku-pnj-tik-master-key-v1-secret';
+        if ($secret === '' || $secret === $devFallback) {
+            if (!in_array($appEnv, ['local', 'testing', 'dev', 'development'], true)) {
+                throw new RuntimeException(
+                    'Konfigurasi kunci enkripsi aplikasi (APP_KEY atau APP_MASTER_KEY) wajib diatur untuk lingkungan produksi.'
+                );
+            }
+            $secret = $devFallback;
+        } elseif (!in_array($appEnv, ['local', 'testing', 'dev', 'development'], true) && strlen($secret) < 16) {
+            throw new RuntimeException(
+                'Panjang APP_KEY / APP_MASTER_KEY tidak memenuhi standar minimum produksi (minimal 16 karakter).'
+            );
         }
 
         return hash('sha256', 'TANDAKU-MASTER-KEY-v1:' . $secret, true);

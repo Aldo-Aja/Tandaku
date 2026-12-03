@@ -65,7 +65,7 @@ if (file_exists($composerAutoload)) {
 // Inisialisasi sesi
 \App\Helpers\Session::start();
 
-// Error reporting
+// Error reporting & penanganan eksepsi global (AGENTS.md §6: tanpa stack trace di produksi)
 $debug = \App\Core\Env::get('APP_DEBUG', 'false') === 'true';
 if ($debug) {
     ini_set('display_errors', '1');
@@ -73,8 +73,29 @@ if ($debug) {
     error_reporting(E_ALL);
 } else {
     ini_set('display_errors', '0');
-    error_reporting(0);
+    ini_set('display_startup_errors', '0');
+    ini_set('log_errors', '1');
+    error_reporting(E_ALL & ~E_DEPRECATED & ~E_STRICT);
 }
+
+set_exception_handler(static function (\Throwable $e) use ($debug): void {
+    error_log(sprintf('[Tandaku Unhandled Exception] %s in %s:%d', $e->getMessage(), $e->getFile(), $e->getLine()));
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: text/html; charset=UTF-8');
+    }
+    if ($debug) {
+        echo '<pre style="font-family:monospace;padding:24px;">'
+            . htmlspecialchars((string) $e, ENT_QUOTES, 'UTF-8')
+            . '</pre>';
+        return;
+    }
+    echo '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>500 - Gangguan Sistem</title></head>'
+        . '<body style="font-family:sans-serif;text-align:center;margin-top:64px;color:#1f2937;">'
+        . '<h2>500 - Terjadi Gangguan pada Server</h2>'
+        . '<p style="color:#6b7280;">Permintaan Anda belum dapat diproses saat ini. Silakan coba beberapa saat lagi atau hubungi administrator.</p>'
+        . '</body></html>';
+});
 
 // Router aplikasi
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);

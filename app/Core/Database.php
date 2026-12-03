@@ -18,8 +18,12 @@ class Database
             $dbName = Env::get('DB_NAME', 'tandaku_db');
             $user = Env::get('DB_USER', 'postgres');
             $pass = Env::get('DB_PASS', 'postgres');
+            $sslMode = trim((string) Env::get('DB_SSLMODE', ''));
 
             $dsn = "pgsql:host={$host};port={$port};dbname={$dbName}";
+            if ($sslMode !== '') {
+                $dsn .= ";sslmode={$sslMode}";
+            }
 
             try {
                 self::$connection = new PDO($dsn, $user, $pass, [
