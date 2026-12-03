@@ -82,6 +82,15 @@ try {
         echo "[✓] Skema tabel berhasil dibuat.\n";
     }
 
+    // Eksekusi routines.sql (Trigger, Function, Stored Procedure)
+    $routinesFile = __DIR__ . '/routines.sql';
+    if (file_exists($routinesFile)) {
+        echo "Mengeksekusi trigger, function, dan procedure dari database/routines.sql...\n";
+        $routinesSql = file_get_contents($routinesFile);
+        $appPdo->exec($routinesSql);
+        echo "[✓] Trigger, function, dan stored procedure berhasil diterapkan.\n";
+    }
+
     // Eksekusi seed.sql
     $seedFile = __DIR__ . '/seed.sql';
     if (file_exists($seedFile)) {

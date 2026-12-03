@@ -165,10 +165,25 @@ $pinLockFormatted = sprintf('%02d:%02d', $pinLockMm, $pinLockSs);
                         </div>
                     </div>
 
+                    <?php $missingMasterTtd = empty($hasActiveSignature); ?>
+                    <?php if ($missingMasterTtd): ?>
+                        <div class="alert alert-warning d-flex flex-column gap-1 py-2 px-3 mb-3" role="alert" id="missingMasterTtdBanner" style="font-size: 13px;">
+                            <div>
+                                <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>
+                                <strong>Master TTD belum tersedia.</strong> Anda perlu membuat tanda tangan digital terlebih dahulu (atau gunakan mode <em>QR Code Saja</em>).
+                            </div>
+                            <div>
+                                <a href="/master-ttd" class="fw-semibold text-decoration-underline" style="color: inherit;">
+                                    Atur Master TTD &amp; PIN sekarang &rarr;
+                                </a>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
                     <div class="dosen-visual-mode-group">
                         <label for="detailVisualMode" class="dosen-visual-mode-label">Mode Visual Tanda Tangan</label>
                         <div class="dosen-visual-select-wrap">
-                            <select name="visual_mode" id="detailVisualMode" class="form-select dosen-visual-select">
+                            <select name="visual_mode" id="detailVisualMode" class="form-select dosen-visual-select" data-has-active-signature="<?= $missingMasterTtd ? '0' : '1' ?>">
                                 <option value="qr_and_signature" selected>Kode QR + Tanda Tangan Visual</option>
                                 <option value="signature_only">Tanda Tangan Visual Saja</option>
                                 <option value="qr_only">Kode QR Saja</option>
@@ -185,7 +200,7 @@ $pinLockFormatted = sprintf('%02d:%02d', $pinLockMm, $pinLockSs);
                     </div>
 
                     <div class="signing-pin-submit-wrap">
-                        <button type="submit" class="btn-confirm-ttd" id="btnConfirmTtd" <?= $isPinLocked ? 'disabled aria-disabled="true"' : '' ?>>
+                        <button type="submit" class="btn-confirm-ttd" id="btnConfirmTtd" <?= ($isPinLocked || $missingMasterTtd) ? 'disabled aria-disabled="true"' : '' ?>>
                             Konfirmasi TTD
                         </button>
                     </div>

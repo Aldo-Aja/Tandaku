@@ -16,12 +16,15 @@ $roleCountLabel = $superAdminView ? '3 Peran Sistem' : '2 Peran Sistem';
                         : 'Kelola akun mahasiswa dan dosen pembimbing pada Program Studi ' . e($scopedProdi !== '' ? $scopedProdi : 'Anda') . '.' ?>
                 </p>
             </div>
-            <?php if (!$superAdminView && $scopedProdi !== ''): ?>
-                <span class="role-prodi-scope-pill">
-                    <i class="fa-solid fa-building-columns" aria-hidden="true"></i>
-                    <span>Cakupan Prodi: <?= e($scopedProdi) ?></span>
-                </span>
-            <?php endif; ?>
+            <div class="page-header-actions d-flex align-items-center flex-wrap gap-2">
+                <?php partial('header-search', ['searchAction' => $searchAction ?? '/peran']); ?>
+                <?php if (!$superAdminView && $scopedProdi !== ''): ?>
+                    <span class="role-prodi-scope-pill">
+                        <i class="fa-solid fa-building-columns" aria-hidden="true"></i>
+                        <span>Cakupan Prodi: <?= e($scopedProdi) ?></span>
+                    </span>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 

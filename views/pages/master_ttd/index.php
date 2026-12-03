@@ -124,10 +124,13 @@ $formatCountdown = static function (int $secs): string {
 ?>
 <div class="master-ttd-page" data-open-modal="<?= e($activeModal) ?>" data-pin-locked="<?= $isPinLocked ? '1' : '0' ?>" data-pin-lockout-seconds="<?= $pinLockSeconds ?>">
     <!-- Header Halaman Master TTD & PIN (Figma 61:5693) -->
-    <header class="page-header-strip mb-4">
-        <span class="page-eyebrow">PENGELOLAAN TANDA TANGAN DIGITAL</span>
-        <h1 class="page-title mb-1">Kelola TTD &amp; PIN</h1>
-        <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
+    <header class="page-header-strip page-header-with-search mb-4">
+        <div>
+            <span class="page-eyebrow">PENGELOLAAN TANDA TANGAN DIGITAL</span>
+            <h1 class="page-title mb-1">Kelola TTD &amp; PIN</h1>
+            <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
+        </div>
+        <?php partial('header-search', ['searchAction' => $searchAction ?? '/master-ttd']); ?>
     </header>
 
     <!-- 3 Kartu Atas: Tanda Tangan, PIN, Masa Aktif TTD (Figma 61:5699) -->

@@ -13,13 +13,15 @@ $oldProf = is_array($oldProfile ?? null) ? $oldProfile : [];
 
 $roleKey = (string) ($userRecord['role'] ?? $userRole ?? 'mahasiswa');
 $roleLabels = [
+    'super_admin'          => 'Super Admin',
+    'admin_prodi'          => 'Admin Prodi',
     'admin_jurusan'        => 'Admin Jurusan TIK',
     'dosen'                => 'Dosen',
     'mahasiswa_berpangkat' => 'Mahasiswa Berpangkat',
     'mahasiswa'            => 'Mahasiswa',
 ];
 $roleLabel = $roleLabels[$roleKey] ?? 'Mahasiswa';
-$isLecturerOrAdmin = in_array($roleKey, ['dosen', 'admin_jurusan'], true);
+$isLecturerOrAdmin = in_array($roleKey, ['dosen', 'super_admin', 'admin_prodi', 'admin_jurusan'], true);
 
 $nimNipLabel = $isLecturerOrAdmin ? 'NIP' : 'NIM';
 $nimNipValue = trim((string) ($userRecord['nim_nip'] ?? ''));

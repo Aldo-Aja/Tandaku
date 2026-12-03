@@ -68,7 +68,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
 
             <!-- Bagian 1: Informasi Akun -->
             <div class="role-form-section <?= $isAdminGroup ? 'role-form-section-last' : '' ?>">
-                <h2 class="role-form-section-title">Informasi Akun</h2>
+                <h2 class="role-form-section-title">1. Informasi Akun</h2>
                 <p class="role-form-section-desc">Data ini digunakan pada proses autentikasi, pelacakan dokumen, dan jejak audit sistem.</p>
 
                 <div class="role-form-grid">
@@ -428,8 +428,8 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
 
                 <!-- Bagian 3: PIN Otorisasi TTD -->
                 <div class="role-form-section role-form-section-last">
-                    <h2 class="role-form-section-title">3. Otorisasi PIN Tanda Tangan</h2>
-                    <p class="role-form-section-desc">PIN disimpan menggunakan enkripsi hash aman dan tidak pernah ditampilkan kembali.</p>
+                    <h2 class="role-form-section-title"><span id="pinSectionNumber"><?= $showPositionFields ? '3' : '2' ?></span>. Otorisasi PIN Tanda Tangan</h2>
+                    <p class="role-form-section-desc">PIN disimpan menggunakan hashing aman dan tidak pernah ditampilkan kembali.</p>
 
                     <div class="role-form-grid">
                         <div class="role-form-field">

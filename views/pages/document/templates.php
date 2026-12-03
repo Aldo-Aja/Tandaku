@@ -392,4 +392,27 @@ if (!empty($searchCarryParams)) {
     </div>
 </div>
 
+<!-- Modal Konfirmasi Pengajuan Dokumen -->
+<div class="modal fade" id="templateAjukanConfirmModal" tabindex="-1" aria-labelledby="templateAjukanConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5 fw-bold mb-0" id="templateAjukanConfirmModalLabel">Konfirmasi Pengajuan Dokumen</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Apakah Anda yakin ingin mengajukan dokumen template berikut?</p>
+                <div class="p-3 rounded-3 bg-light border">
+                    <div class="fw-semibold" id="confirmAjukanTemplateTitle">-</div>
+                </div>
+                <p class="small text-muted mt-2 mb-0">Dokumen akan dibuat otomatis menggunakan identitas profil Anda dan dikirim ke antrean verifikasi.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="btnConfirmAjukanTemplate">Ya, Ajukan Dokumen</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script type="application/json" id="templateCatalogData"><?= json_encode($templatesList, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>

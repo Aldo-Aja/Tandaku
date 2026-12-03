@@ -55,6 +55,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var validFrom = document.getElementById('validFrom');
   var validUntil = document.getElementById('validUntil');
   var downgradeNotice = document.getElementById('downgradePositionNotice');
+  var pinSectionNumber = document.getElementById('pinSectionNumber');
 
   if (roleSelect && positionSection) {
     var syncRolePositionUI = function () {
@@ -65,6 +66,9 @@ document.addEventListener('DOMContentLoaded', function () {
       if (validUntil) validUntil.required = isBerpangkat;
       if (downgradeNotice) {
         downgradeNotice.classList.toggle('d-none', isBerpangkat);
+      }
+      if (pinSectionNumber) {
+        pinSectionNumber.textContent = isBerpangkat ? '3' : '2';
       }
     };
     roleSelect.addEventListener('change', syncRolePositionUI);

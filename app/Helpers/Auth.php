@@ -10,6 +10,13 @@ class Auth
 {
     // Cache data user saat request berlangsung
     private static ?array $currentUser = null;
+    private static ?string $lastAttemptError = null;
+
+    // Ambil pesan error terakhir dari proses attempt()
+    public static function lastAttemptError(): ?string
+    {
+        return self::$lastAttemptError;
+    }
 
     // Cek apakah user sudah login
     public static function check(): bool
@@ -135,6 +142,7 @@ class Auth
     // Proses login dengan email dan password
     public static function attempt(string $email, string $password): bool
     {
+        self::$lastAttemptError = null;
         $email = trim($email);
 
         if (empty($email) || empty($password)) {
@@ -151,9 +159,14 @@ class Auth
             return false;
         }
 
-        // Tolak login bila akun berstatus nonaktif atau ditangguhkan
+        // Tolak login bila akun berstatus nonaktif atau ditangguhkan (setelah kredensial terverifikasi)
         $status = strtolower(trim((string) ($user['status'] ?? 'active')));
-        if (in_array($status, ['inactive', 'suspended'], true)) {
+        if ($status === 'inactive') {
+            self::$lastAttemptError = 'Akun Anda saat ini sedang dinonaktifkan. Silakan hubungi Admin Prodi atau Super Admin untuk mengaktifkan kembali akun Anda.';
+            return false;
+        }
+        if ($status === 'suspended') {
+            self::$lastAttemptError = 'Akun Anda saat ini sedang ditangguhkan. Silakan hubungi Administrator untuk informasi lebih lanjut.';
             return false;
         }
 
@@ -207,7 +220,12 @@ class Auth
 
         if (!in_array($currentRole, $allowedRoles, true)) {
             http_response_code(403);
-            echo "<h2 style='font-family: sans-serif; text-align: center; margin-top: 50px;'>403 - Akses Ditolak: Anda tidak memiliki izin untuk halaman ini.</h2>";
+            echo "<!DOCTYPE html><html lang='id'><head><meta charset='UTF-8'><title>403 - Akses Ditolak</title></head>"
+                . "<body style='font-family: Inter, sans-serif; text-align: center; padding: 64px 20px; color: #0f172a; background: #f8fafc;'>"
+                . "<h1 style='font-size: 24px; margin-bottom: 8px;'>403 - Akses Ditolak</h1>"
+                . "<p style='color: #475569; margin-bottom: 24px;'>Anda tidak memiliki izin untuk mengakses halaman ini.</p>"
+                . "<a href='/dashboard' style='display: inline-block; padding: 10px 18px; background: #0f172a; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600;'>Kembali ke Dasbor</a>"
+                . "</body></html>";
             exit;
         }
     }

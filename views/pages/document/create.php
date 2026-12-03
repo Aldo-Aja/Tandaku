@@ -121,16 +121,18 @@ foreach ($signersList as $signerEntry) {
 
                 <!-- Input Judul Dokumen -->
                 <div class="submission-field-group mb-3">
-                    <label for="docTitle" class="submission-field-label">Judul Dokumen</label>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label for="docTitle" class="submission-field-label mb-0">Judul Dokumen</label>
+                        <small id="docTitleCounter" class="text-muted font-mono" style="font-size: 12px;"><?= mb_strlen((string) $initialTitle, 'UTF-8') ?>/200 karakter</small>
+                    </div>
                     <input
                         type="text"
                         name="title"
                         id="docTitle"
                         class="form-control submission-text-input"
                         placeholder="Contoh: Surat Pengantar Magang Industri TIK"
-                        maxlength="200"
                         value="<?= e($initialTitle) ?>"
-                        aria-describedby="docTitleError"
+                        aria-describedby="docTitleCounter docTitleError"
                         required
                     >
                     <div id="docTitleError" class="submission-field-error d-none" role="alert"></div>

@@ -2,6 +2,31 @@
 
 declare(strict_types=1);
 
+// Seragamkan zona waktu aplikasi ke WIB (Asia/Jakarta)
+date_default_timezone_set('Asia/Jakarta');
+
+// Security Headers Global (HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy)
+if (!headers_sent()) {
+    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    header(
+        "Content-Security-Policy: default-src 'self'; "
+        . "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.google.com https://www.gstatic.com; "
+        . "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
+        . "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; "
+        . "img-src 'self' data: blob:; "
+        . "connect-src 'self' blob:; "
+        . "frame-src 'self' blob: https://www.google.com; "
+        . "worker-src 'self' blob:; "
+        . "object-src 'self' blob:; "
+        . "base-uri 'self'; "
+        . "form-action 'self'; "
+        . "frame-ancestors 'self'"
+    );
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+}
+
 // Handle file statis built-in server
 if (php_sapi_name() === 'cli-server') {
     $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -182,14 +207,18 @@ switch ($uri) {
 
     case '/pengesahan':
     case '/antrean':
-    case '/pemantauan':
-    case '/monitoring':
         $signingController = new \App\Controllers\SigningController();
         if ($method === 'POST') {
             $signingController->sign();
         } else {
             $signingController->index();
         }
+        break;
+
+    case '/pemantauan':
+    case '/monitoring':
+        $signingController = new \App\Controllers\SigningController();
+        $signingController->monitoring();
         break;
 
     case '/pengesahan/detail':

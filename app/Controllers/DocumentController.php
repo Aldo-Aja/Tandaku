@@ -1340,58 +1340,8 @@ class DocumentController extends Controller
 
     private function notifyOnSubmission(array $user, array $doc): void
     {
-        if (!class_exists('\App\Models\Notification') || !method_exists('\App\Models\Notification', 'create')) {
-            return;
-        }
-
-        try {
-            $ownerUid = (int) ($user['id'] ?? 0);
-            $docDbId = !empty($doc['db_id']) ? (int) $doc['db_id'] : null;
-            $docCode = (string) ($doc['id'] ?? '');
-            $docTitle = (string) ($doc['title'] ?? 'Dokumen Pengajuan');
-            $ownerName = (string) ($user['name'] ?? 'Mahasiswa');
-
-            if ($ownerUid > 0 && $docCode !== '') {
-                \App\Models\Notification::create(
-                    $ownerUid,
-                    'Dokumen Berhasil Diajukan',
-                    "Pengajuan '{$docTitle}' ({$docCode}) telah terkirim ke antrean tanda tangan.",
-                    'info',
-                    $docDbId,
-                    null,
-                    '/pelacakan/detail?id=' . rawurlencode($docCode)
-                );
-            }
-
-            if ($docDbId !== null && $docDbId > 0) {
-                $db = \App\Core\Database::getConnection();
-                if ($db) {
-                    $stmt = $db->prepare("
-                        SELECT DISTINCT assigned_user_id
-                        FROM signing_steps
-                        WHERE document_id = :doc_id AND status = 'active'
-                    ");
-                    $stmt->execute([':doc_id' => $docDbId]);
-                    $activeSignerUids = $stmt->fetchAll(\PDO::FETCH_COLUMN);
-                    foreach ($activeSignerUids as $rawUid) {
-                        $signerUid = (int) $rawUid;
-                        if ($signerUid > 0 && $signerUid !== $ownerUid) {
-                            \App\Models\Notification::create(
-                                $signerUid,
-                                'Permintaan Tanda Tangan Baru',
-                                "{$ownerName} mengajukan dokumen '{$docTitle}' ({$docCode}) untuk ditandatangani.",
-                                'signing',
-                                $docDbId,
-                                null,
-                                '/pengesahan?id=' . rawurlencode($docCode)
-                            );
-                        }
-                    }
-                }
-            }
-        } catch (\Throwable) {
-            // Jangan gagalkan pengajuan dokumen bila notifikasi tidak tersedia
-        }
+        // Notifikasi pengaju & penandatangan tahap aktif sudah dikirim secara atomik oleh sp_submit_document().
+        return;
     }
 
     private function templateCatalog(?array $user = null): array

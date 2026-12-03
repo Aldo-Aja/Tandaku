@@ -16,43 +16,46 @@ use Throwable;
 
 class SigningController extends Controller
 {
-    // Halaman Antrean Dokumen & Bulk Sign (Dosen / Mahasiswa Berpangkat) atau Pemantauan Berkas (Admin Jurusan)
-    public function index(): void
+    // Halaman Pemantauan Berkas Antrean khusus Admin (GET /pemantauan)
+    public function monitoring(): void
     {
         Auth::requireAuth();
+        Auth::requireRole(['super_admin', 'admin_prodi', 'admin_jurusan']);
 
         $user = Auth::user();
         $userName = $user['name'] ?? 'Pengguna';
-        $userRole = $user['role'] ?? 'mahasiswa';
+        $userRole = $user['role'] ?? 'super_admin';
 
-        if (Document::isAdminRole($userRole)) {
-            $prodiScope = Document::resolveAdminProdiScope($user);
-            $monitoring = Document::adminMonitoringDocuments($_GET, $prodiScope);
+        $prodiScope = Document::resolveAdminProdiScope($user);
+        $monitoring = Document::adminMonitoringDocuments($_GET, $prodiScope);
 
-            $this->render('signing/index', [
-                'pageTitle'        => 'Pemantauan Berkas Antrean - Tandaku',
-                'activeMenu'       => 'pemantauan',
-                'searchAction'     => '/pemantauan',
-                'userName'         => $userName,
-                'userRole'         => $userRole,
-                'isAdmin'          => true,
-                'pendingDocuments' => $monitoring['items'],
-                'pendingCount'     => $monitoring['pending_count'],
-                'categories'       => $monitoring['categories'],
-                'filters'          => $monitoring['filters'],
-                'hasFilters'       => $monitoring['has_filters'],
-                'pagination'       => $monitoring['pagination'],
-                'extraStyles'      => ['/assets/css/admin-monitoring.css'],
-                'extraScripts'     => ['/assets/js/admin-monitoring.js'],
-            ], 'main');
-            return;
-        }
+        $this->render('signing/index', [
+            'pageTitle'        => 'Pemantauan Berkas Antrean - Tandaku',
+            'activeMenu'       => 'pemantauan',
+            'searchAction'     => '/pemantauan',
+            'userName'         => $userName,
+            'userRole'         => $userRole,
+            'isAdmin'          => true,
+            'pendingDocuments' => $monitoring['items'],
+            'pendingCount'     => $monitoring['pending_count'],
+            'categories'       => $monitoring['categories'],
+            'filters'          => $monitoring['filters'],
+            'hasFilters'       => $monitoring['has_filters'],
+            'pagination'       => $monitoring['pagination'],
+            'extraStyles'      => ['/assets/css/admin-monitoring.css'],
+            'extraScripts'     => ['/assets/js/admin-monitoring.js'],
+        ], 'main');
+    }
 
-        if (!in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true)) {
-            Session::setFlash('danger', 'Akses ditolak: hanya Dosen dan penandatangan berwenang yang dapat mengakses halaman Pengesahan PDF.');
-            $this->redirect('/dokumen');
-            return;
-        }
+    // Halaman Antrean Dokumen & Bulk Sign (khusus Dosen / Mahasiswa Berpangkat)
+    public function index(): void
+    {
+        Auth::requireAuth();
+        Auth::requireRole(['dosen', 'mahasiswa_berpangkat']);
+
+        $user = Auth::user();
+        $userName = $user['name'] ?? 'Pengguna';
+        $userRole = $user['role'] ?? 'dosen';
 
         if (!User::hasActiveSigningAuthority($user)) {
             Session::setFlash('danger', 'Masa jabatan penandatangan Anda telah berakhir sehingga hak menandatangani dicabut.');
@@ -103,16 +106,11 @@ class SigningController extends Controller
     public function detail(): void
     {
         Auth::requireAuth();
+        Auth::requireRole(['dosen', 'mahasiswa_berpangkat']);
 
         $user = Auth::user();
         $userName = $user['name'] ?? 'Pengguna';
-        $userRole = $user['role'] ?? 'mahasiswa';
-
-        if (!in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true)) {
-            Session::setFlash('danger', 'Akses ditolak: Anda tidak memiliki izin untuk membuka halaman Pengesahan PDF.');
-            $this->redirect('/dokumen');
-            return;
-        }
+        $userRole = $user['role'] ?? 'dosen';
 
         if (!User::hasActiveSigningAuthority($user)) {
             Session::setFlash('danger', 'Masa jabatan penandatangan Anda telah berakhir sehingga hak menandatangani dicabut.');
@@ -257,15 +255,10 @@ class SigningController extends Controller
     public function sign(): void
     {
         Auth::requireAuth();
+        Auth::requireRole(['dosen', 'mahasiswa_berpangkat']);
 
         $user = Auth::user();
-        $userRole = $user['role'] ?? 'mahasiswa';
-
-        if (!in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true)) {
-            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak diizinkan menandatangani dokumen.');
-            $this->redirect('/dokumen');
-            return;
-        }
+        $userRole = $user['role'] ?? 'dosen';
 
         if (!User::hasActiveSigningAuthority($user)) {
             Session::setFlash('danger', 'Masa jabatan penandatangan Anda telah berakhir sehingga hak menandatangani dicabut.');
@@ -660,15 +653,9 @@ class SigningController extends Controller
     public function sendReminder(): void
     {
         Auth::requireAuth();
+        Auth::requireRole(['super_admin', 'admin_prodi', 'admin_jurusan']);
 
         $user = Auth::user();
-        $userRole = $user['role'] ?? 'mahasiswa';
-
-        if (!Document::isAdminRole($userRole)) {
-            Session::setFlash('danger', 'Hanya Admin yang memiliki wewenang mengirimkan notifikasi pengingat.');
-            $this->redirect('/dashboard');
-            return;
-        }
 
         $csrfToken = $this->scalarInput($_POST, '_csrf_token');
         if (!Csrf::validate($csrfToken)) {
@@ -926,104 +913,14 @@ class SigningController extends Controller
 
     private function notifyOwnerOnSigning(array $doc, array $signer, bool $isFinalStep): void
     {
-        if (!class_exists('\App\Models\Notification') || !method_exists('\App\Models\Notification', 'create')) {
-            return;
-        }
-
-        try {
-            $db = \App\Core\Database::getConnection();
-            $docDbId = (int) ($doc['db_id'] ?? 0);
-            $docCode = (string) ($doc['id'] ?? '');
-            $docTitle = (string) ($doc['title'] ?? 'Dokumen');
-            $signerName = (string) ($signer['name'] ?? 'Penandatangan');
-            if (!$db || $docDbId <= 0) {
-                return;
-            }
-
-            $ownerStmt = $db->prepare("SELECT owner_user_id FROM documents WHERE id = :id LIMIT 1");
-            $ownerStmt->execute([':id' => $docDbId]);
-            $ownerUid = (int) $ownerStmt->fetchColumn();
-            if ($ownerUid > 0) {
-                $title = $isFinalStep ? 'Dokumen Selesai Disahkan' : 'Tahap Tanda Tangan Disetujui';
-                $msg = $isFinalStep
-                    ? "Dokumen '{$docTitle}' ({$docCode}) telah selesai disahkan dan difinalisasi secara kriptografis oleh {$signerName}."
-                    : "{$signerName} telah menandatangani dokumen '{$docTitle}' ({$docCode}) dan meneruskan ke tahap berikutnya.";
-                \App\Models\Notification::create(
-                    $ownerUid,
-                    $title,
-                    $msg,
-                    $isFinalStep ? 'success' : 'signing',
-                    $docDbId,
-                    null,
-                    '/pelacakan/detail?id=' . rawurlencode($docCode)
-                );
-            }
-
-            if (!$isFinalStep) {
-                $nextStmt = $db->prepare("
-                    SELECT assigned_user_id
-                    FROM signing_steps
-                    WHERE document_id = :doc_id AND status = 'active'
-                    ORDER BY step_order ASC
-                    LIMIT 1
-                ");
-                $nextStmt->execute([':doc_id' => $docDbId]);
-                $nextSignerUid = (int) $nextStmt->fetchColumn();
-                if ($nextSignerUid > 0 && $nextSignerUid !== (int) ($signer['id'] ?? 0)) {
-                    \App\Models\Notification::create(
-                        $nextSignerUid,
-                        'Giliran Pengesahan Dokumen',
-                        "Dokumen '{$docTitle}' ({$docCode}) telah masuk ke giliran tahap tanda tangan Anda.",
-                        'signing',
-                        $docDbId,
-                        null,
-                        '/pengesahan/detail?id=' . rawurlencode($docCode)
-                    );
-                }
-            }
-        } catch (Throwable) {
-            // Abaikan error notifikasi agar transaksi tanda tangan tetap aman
-        }
+        // Notifikasi pemilik dokumen & penandatangan tahap berikutnya sudah dikirim secara atomik oleh sp_process_signature().
+        return;
     }
 
     private function notifyOwnerOnReject(array $doc, array $reviewer, string $revisionTitle): void
     {
-        if (!class_exists('\App\Models\Notification') || !method_exists('\App\Models\Notification', 'create')) {
-            return;
-        }
-
-        try {
-            $db = \App\Core\Database::getConnection();
-            $docDbId = (int) ($doc['db_id'] ?? 0);
-            $docCode = (string) ($doc['id'] ?? '');
-            $docTitle = (string) ($doc['title'] ?? 'Dokumen');
-            $reviewerName = (string) ($reviewer['name'] ?? 'Peninjau');
-            if (!$db || $docDbId <= 0) {
-                return;
-            }
-
-            $ownerStmt = $db->prepare("SELECT owner_user_id FROM documents WHERE id = :id LIMIT 1");
-            $ownerStmt->execute([':id' => $docDbId]);
-            $ownerUid = (int) $ownerStmt->fetchColumn();
-
-            $revStmt = $db->prepare("SELECT rev_code FROM revision_notes WHERE document_id = :doc_id ORDER BY id DESC LIMIT 1");
-            $revStmt->execute([':doc_id' => $docDbId]);
-            $revCode = (string) ($revStmt->fetchColumn() ?: '');
-
-            if ($ownerUid > 0) {
-                \App\Models\Notification::create(
-                    $ownerUid,
-                    'Dokumen Perlu Revisi',
-                    "{$reviewerName} meminta perbaikan pada dokumen '{$docTitle}' ({$docCode}): {$revisionTitle}.",
-                    'revision',
-                    $docDbId,
-                    $revCode !== '' ? $revCode : null,
-                    $revCode !== '' ? ('/revisi?rev=' . rawurlencode($revCode)) : ('/revisi?id=' . rawurlencode($docCode))
-                );
-            }
-        } catch (Throwable) {
-            // Abaikan error notifikasi agar permintaan revisi tetap aman
-        }
+        // Notifikasi permintaan revisi ke pemilik dokumen sudah dikirim secara atomik oleh sp_request_revision().
+        return;
     }
 
     /**

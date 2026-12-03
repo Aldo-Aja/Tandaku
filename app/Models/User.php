@@ -329,15 +329,14 @@ class User
     private static function readDbPinLockState(PDO $db, int $userId): array
     {
         $stmt = $db->prepare("
-            SELECT
-                failed_attempts,
-                EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - first_failed_at)) AS first_elapsed_sec,
-                EXTRACT(EPOCH FROM (locked_until - CURRENT_TIMESTAMP)) AS remaining_lock_sec
-            FROM user_pins
-            WHERE user_id = :user_id
-            LIMIT 1
+            SELECT is_locked, failed_attempts, remaining_attempts, remaining_seconds
+            FROM fn_check_pin_lock(:user_id, :max_attempts, :lockout_secs)
         ");
-        $stmt->execute([':user_id' => $userId]);
+        $stmt->execute([
+            ':user_id'      => $userId,
+            ':max_attempts' => self::MAX_PIN_ATTEMPTS,
+            ':lockout_secs' => self::PIN_LOCKOUT_SECONDS,
+        ]);
         $row = $stmt->fetch();
 
         if (!is_array($row)) {
@@ -349,112 +348,43 @@ class User
             ];
         }
 
-        $attempts = max(0, (int) ($row['failed_attempts'] ?? 0));
-        if ($attempts >= self::MAX_PIN_ATTEMPTS) {
-            if ($row['remaining_lock_sec'] !== null) {
-                $remainingSeconds = (int) ceil((float) $row['remaining_lock_sec']);
-            } else {
-                $elapsed = $row['first_elapsed_sec'] !== null ? (int) floor((float) $row['first_elapsed_sec']) : 0;
-                $remainingSeconds = self::PIN_LOCKOUT_SECONDS - $elapsed;
-            }
-
-            if ($remainingSeconds <= 0) {
-                self::resetDbPinFailures($db, $userId);
-                return [
-                    'locked'             => false,
-                    'remaining_seconds'  => 0,
-                    'remaining_attempts' => self::MAX_PIN_ATTEMPTS,
-                    'error'              => '',
-                ];
-            }
-
-            return [
-                'locked'             => true,
-                'remaining_seconds'  => min(self::PIN_LOCKOUT_SECONDS, $remainingSeconds),
-                'remaining_attempts' => 0,
-                'error'              => 'Terlalu banyak percobaan PIN yang gagal. Akun pengesahan dikunci sementara selama 15 menit demi keamanan.',
-            ];
-        }
-
-        if ($attempts > 0 && $row['first_elapsed_sec'] !== null && (float) $row['first_elapsed_sec'] >= self::PIN_LOCKOUT_SECONDS) {
-            self::resetDbPinFailures($db, $userId);
-            return [
-                'locked'             => false,
-                'remaining_seconds'  => 0,
-                'remaining_attempts' => self::MAX_PIN_ATTEMPTS,
-                'error'              => '',
-            ];
-        }
+        $isLocked = !empty($row['is_locked']);
+        $remainingSeconds = max(0, (int) ($row['remaining_seconds'] ?? 0));
+        $remainingAttempts = max(0, (int) ($row['remaining_attempts'] ?? self::MAX_PIN_ATTEMPTS));
 
         return [
-            'locked'             => false,
-            'remaining_seconds'  => 0,
-            'remaining_attempts' => max(0, self::MAX_PIN_ATTEMPTS - $attempts),
-            'error'              => '',
+            'locked'             => $isLocked,
+            'remaining_seconds'  => $isLocked ? min(self::PIN_LOCKOUT_SECONDS, max(1, $remainingSeconds)) : 0,
+            'remaining_attempts' => $isLocked ? 0 : $remainingAttempts,
+            'error'              => $isLocked
+                ? 'Terlalu banyak percobaan PIN yang gagal. Akun pengesahan dikunci sementara selama 15 menit demi keamanan.'
+                : '',
         ];
     }
 
     /**
-     * Catat kegagalan verifikasi PIN ke PostgreSQL secara atomik dan tetapkan locked_until (+15 menit) bila mencapai batas.
+     * Catat kegagalan verifikasi PIN ke PostgreSQL secara atomik melalui fn_record_pin_failure().
      *
      * @return array{locked: bool, remaining: int, retry_after: int}
      */
     private static function recordDbPinFailure(PDO $db, int $userId, string $fallbackPinHash): array
     {
-        $max = self::MAX_PIN_ATTEMPTS;
-        $secs = self::PIN_LOCKOUT_SECONDS;
         $stmt = $db->prepare("
-            INSERT INTO user_pins (user_id, pin_hash, failed_attempts, first_failed_at, locked_until, created_at, updated_at)
-            VALUES (:user_id, :pin_hash, 1, CURRENT_TIMESTAMP, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-            ON CONFLICT (user_id) DO UPDATE SET
-                failed_attempts = CASE
-                    WHEN user_pins.first_failed_at IS NULL
-                         OR EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - user_pins.first_failed_at)) >= :window_secs_1
-                         OR (user_pins.locked_until IS NOT NULL AND user_pins.locked_until <= CURRENT_TIMESTAMP)
-                    THEN 1
-                    ELSE LEAST(:max_attempts_1, user_pins.failed_attempts + 1)
-                END,
-                first_failed_at = CASE
-                    WHEN user_pins.first_failed_at IS NULL
-                         OR EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - user_pins.first_failed_at)) >= :window_secs_2
-                         OR (user_pins.locked_until IS NOT NULL AND user_pins.locked_until <= CURRENT_TIMESTAMP)
-                    THEN CURRENT_TIMESTAMP
-                    ELSE user_pins.first_failed_at
-                END,
-                locked_until = CASE
-                    WHEN (
-                        CASE
-                            WHEN user_pins.first_failed_at IS NULL
-                                 OR EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - user_pins.first_failed_at)) >= :window_secs_3
-                                 OR (user_pins.locked_until IS NOT NULL AND user_pins.locked_until <= CURRENT_TIMESTAMP)
-                            THEN 1
-                            ELSE user_pins.failed_attempts + 1
-                        END
-                    ) >= :max_attempts_2
-                    THEN CURRENT_TIMESTAMP + (:lock_secs * INTERVAL '1 second')
-                    ELSE NULL
-                END,
-                updated_at = CURRENT_TIMESTAMP
-            RETURNING failed_attempts,
-                      EXTRACT(EPOCH FROM (locked_until - CURRENT_TIMESTAMP)) AS remaining_lock_sec
+            SELECT is_locked, failed_attempts, remaining_attempts, remaining_seconds
+            FROM fn_record_pin_failure(:user_id, :pin_hash, :max_attempts, :lockout_secs)
         ");
         $stmt->execute([
-            ':user_id'        => $userId,
-            ':pin_hash'       => $fallbackPinHash,
-            ':window_secs_1'  => $secs,
-            ':window_secs_2'  => $secs,
-            ':window_secs_3'  => $secs,
-            ':max_attempts_1' => $max,
-            ':max_attempts_2' => $max,
-            ':lock_secs'      => $secs,
+            ':user_id'      => $userId,
+            ':pin_hash'     => $fallbackPinHash,
+            ':max_attempts' => self::MAX_PIN_ATTEMPTS,
+            ':lockout_secs' => self::PIN_LOCKOUT_SECONDS,
         ]);
         $row = $stmt->fetch();
-        $attempts = is_array($row) ? (int) ($row['failed_attempts'] ?? 1) : 1;
-        $remaining = max(0, $max - $attempts);
-        $isLocked = ($remaining === 0);
-        $retryAfter = ($isLocked && is_array($row) && $row['remaining_lock_sec'] !== null)
-            ? max(1, (int) ceil((float) $row['remaining_lock_sec']))
-            : ($isLocked ? $secs : 0);
+        $isLocked = is_array($row) && !empty($row['is_locked']);
+        $remaining = is_array($row) ? max(0, (int) ($row['remaining_attempts'] ?? 0)) : max(0, self::MAX_PIN_ATTEMPTS - 1);
+        $retryAfter = $isLocked
+            ? max(1, (int) ($row['remaining_seconds'] ?? self::PIN_LOCKOUT_SECONDS))
+            : 0;
 
         return [
             'locked'      => $isLocked,
@@ -466,18 +396,10 @@ class User
     private static function resetDbPinFailures(PDO $db, int $userId): void
     {
         try {
-            $stmt = $db->prepare("
-                UPDATE user_pins
-                SET failed_attempts = 0,
-                    first_failed_at = NULL,
-                    locked_until = NULL,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE user_id = :user_id
-                  AND (failed_attempts <> 0 OR first_failed_at IS NOT NULL OR locked_until IS NOT NULL)
-            ");
+            $stmt = $db->prepare("SELECT fn_reset_pin_attempts(:user_id)");
             $stmt->execute([':user_id' => $userId]);
         } catch (Throwable) {
-            // Abaikan bila tabel/kolom belum tersedia
+            // Abaikan bila tabel/fungsi belum tersedia
         }
     }
 
@@ -911,15 +833,7 @@ class User
                     $tblExists = $db->query("SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'user_signatures'")->fetchColumn();
                     if ($tblExists) {
                         $db->beginTransaction();
-                        $deactStmt = $db->prepare("
-                            UPDATE user_signatures
-                            SET status = 'inactive',
-                                deactivated_at = CURRENT_TIMESTAMP,
-                                updated_at = CURRENT_TIMESTAMP
-                            WHERE user_id = :user_id AND status = 'active'
-                        ");
-                        $deactStmt->execute([':user_id' => (int) $user['id']]);
-
+                        // Trigger trg_user_signatures_deactivate_old otomatis menonaktifkan TTD aktif lama milik user ini
                         $insStmt = $db->prepare("
                             INSERT INTO user_signatures (user_id, signature_image, valid_from, valid_until, status)
                             VALUES (:user_id, :signature_image, CURRENT_DATE, :valid_until, 'active')
@@ -2137,6 +2051,25 @@ class User
             return false;
         }
 
+        if (!empty($user['id']) && (int) $user['id'] > 0) {
+            $db = Database::getConnection();
+            if ($db) {
+                try {
+                    $stmt = $db->prepare("SELECT fn_check_role_permission(:user_id, :task_key)");
+                    $stmt->execute([
+                        ':user_id'  => (int) $user['id'],
+                        ':task_key' => $taskKey,
+                    ]);
+                    $result = $stmt->fetchColumn();
+                    if ($result !== false && $result !== null) {
+                        return filter_var($result, FILTER_VALIDATE_BOOLEAN);
+                    }
+                } catch (Throwable) {
+                    // Fallback ke matriks lokal bila fungsi DB belum terpasang
+                }
+            }
+        }
+
         $role = strtolower(trim((string) ($user['role'] ?? 'mahasiswa')));
 
         if (
@@ -2636,21 +2569,6 @@ class User
         string $payloadHash,
         string $status = 'VALID'
     ): void {
-        $db->exec("LOCK TABLE audit_logs IN SHARE ROW EXCLUSIVE MODE");
-        $prevHash = $db->query("SELECT chain_hash FROM audit_logs ORDER BY id DESC LIMIT 1")->fetchColumn();
-        $prevHex = is_string($prevHash) && $prevHash !== '' ? $prevHash : str_repeat('0', 64);
-        $chainHash = hash('sha256', $prevHex . '|' . $activity . '|' . $payloadHash);
-
-        $logCode = 'LOG-' . random_int(10000, 99999);
-        $chk = $db->prepare("SELECT 1 FROM audit_logs WHERE log_code = :code LIMIT 1");
-        while (true) {
-            $chk->execute([':code' => $logCode]);
-            if (!$chk->fetchColumn()) {
-                break;
-            }
-            $logCode = 'LOG-' . random_int(10000, 99999);
-        }
-
         $actorRoleLabel = match ((string) ($actorUser['role'] ?? 'super_admin')) {
             'super_admin'          => 'Super Admin',
             'admin_prodi'          => 'Admin Prodi',
@@ -2660,19 +2578,18 @@ class User
             default                => 'Mahasiswa',
         };
 
-        $ins = $db->prepare("
-            INSERT INTO audit_logs (log_code, actor_user_id, actor_name, actor_role, document_id, activity, prev_hash, chain_hash, status)
-            VALUES (:log_code, :actor_uid, :actor_name, :actor_role, NULL, :activity, :prev_hash, :chain_hash, :status)
+        $stmt = $db->prepare("
+            SELECT fn_append_audit_log(
+                :actor_uid, :actor_name, :actor_role, NULL, :activity, :payload_hash, :status, ''
+            )
         ");
-        $ins->execute([
-            ':log_code'   => $logCode,
-            ':actor_uid'  => !empty($actorUser['id']) ? (int) $actorUser['id'] : null,
-            ':actor_name' => (string) ($actorUser['name'] ?? 'Admin Jurusan TIK'),
-            ':actor_role' => $actorRoleLabel,
-            ':activity'   => $activity,
-            ':prev_hash'  => $prevHex,
-            ':chain_hash' => $chainHash,
-            ':status'     => $status,
+        $stmt->execute([
+            ':actor_uid'    => !empty($actorUser['id']) ? (int) $actorUser['id'] : null,
+            ':actor_name'   => (string) ($actorUser['name'] ?? 'Admin Jurusan TIK'),
+            ':actor_role'   => $actorRoleLabel,
+            ':activity'     => $activity,
+            ':payload_hash' => $payloadHash,
+            ':status'       => $status,
         ]);
     }
 

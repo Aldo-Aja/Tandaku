@@ -1,6 +1,8 @@
 <?php
 $activeTab = $activeTab ?? (($_GET['tab'] ?? 'upload') === 'code' ? 'code' : 'upload');
-$submittedCode = $submittedCode ?? (is_string($_GET['code'] ?? null) ? $_GET['code'] : '');
+$submittedCode = (isset($lastCode) && is_string($lastCode) && $lastCode !== '')
+    ? $lastCode
+    : ($submittedCode ?? (is_string($_GET['code'] ?? null) ? $_GET['code'] : ''));
 
 $computeInitials = static function (string $name): string {
     $cleaned = trim(preg_replace('/\s+/', ' ', $name) ?? '');
@@ -14,6 +16,12 @@ $computeInitials = static function (string $name): string {
     return strtoupper(substr($cleaned, 0, 2));
 };
 ?>
+
+<?php if (!empty($activeMenu)): ?>
+    <div class="d-flex justify-content-end mb-3">
+        <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
+    </div>
+<?php endif; ?>
 
 <section class="verif-portal-section" aria-label="Portal Verifikasi Dokumen">
     <div class="verif-portal-card">
@@ -169,8 +177,8 @@ $computeInitials = static function (string $name): string {
                         <img src="/assets/images/verif_valid_badge.png" alt="Dokumen Sah" class="verif-banner-badge-img" width="76" height="76">
                     </div>
                     <div class="verif-banner-text">
-                        <div class="verif-status-pill">Status : Dokumen Sah</div>
-                        <h2 class="verif-banner-heading">DOKUMEN ASLI DAN SUDAH DI VERIFIKASI</h2>
+                        <div class="verif-status-pill">Status: Dokumen Sah</div>
+                        <h2 class="verif-banner-heading">DOKUMEN ASLI DAN SUDAH DIVERIFIKASI</h2>
                     </div>
                 </header>
 
@@ -248,7 +256,7 @@ $computeInitials = static function (string $name): string {
                         <img src="/assets/images/verif_invalid_badge.png" alt="Dokumen Tidak Sah" class="verif-banner-badge-img" width="76" height="76">
                     </div>
                     <div class="verif-banner-text">
-                        <div class="verif-status-pill">Status : Dokumen Tidak sah / Tidak ditemukan</div>
+                        <div class="verif-status-pill">Status: Dokumen Tidak Sah / Tidak Ditemukan</div>
                         <h2 class="verif-banner-heading">DOKUMEN MEMILIKI KEMUNGKINAN PALSU</h2>
                     </div>
                 </header>
@@ -308,6 +316,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var uploadForm = document.getElementById('verifUploadForm');
     var uploadSpinner = document.getElementById('uploadSpinner');
     var maxBytes = 2 * 1024 * 1024;
+    var lastFileClientError = '';
 
     function formatSize(bytes) {
         if (bytes < 1024) return bytes + ' B';
@@ -317,6 +326,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function showSelectedFile(file) {
         if (!uploadError || !selectedBox || !selectedName || !selectedSize) return;
+        lastFileClientError = '';
         uploadError.classList.add('d-none');
         uploadError.textContent = '';
 
@@ -326,14 +336,16 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         var lower = file.name.toLowerCase();
         if (!lower.endsWith('.pdf')) {
-            uploadError.textContent = 'Hanya berkas berformat PDF (.pdf) yang dapat diverifikasi.';
+            lastFileClientError = 'Hanya berkas berformat PDF (.pdf) yang dapat diverifikasi.';
+            uploadError.textContent = lastFileClientError;
             uploadError.classList.remove('d-none');
             selectedBox.classList.add('d-none');
             fileInput.value = '';
             return;
         }
         if (file.size > maxBytes) {
-            uploadError.textContent = 'Ukuran berkas melebihi batas maksimal 2 MB.';
+            lastFileClientError = 'Ukuran berkas melebihi batas maksimal 2 MB.';
+            uploadError.textContent = lastFileClientError;
             uploadError.classList.remove('d-none');
             selectedBox.classList.add('d-none');
             fileInput.value = '';
@@ -379,7 +391,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!fileInput.files || fileInput.files.length === 0) {
                 e.preventDefault();
                 if (uploadError) {
-                    uploadError.textContent = 'Silakan pilih atau seret berkas PDF terlebih dahulu.';
+                    uploadError.textContent = lastFileClientError || 'Silakan pilih atau seret berkas PDF terlebih dahulu.';
                     uploadError.classList.remove('d-none');
                 }
                 return;

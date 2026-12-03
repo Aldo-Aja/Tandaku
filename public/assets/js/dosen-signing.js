@@ -454,6 +454,32 @@
         const pinSignForm = document.getElementById('pinSignForm');
         const pinLockoutBanner = document.getElementById('pinLockoutBanner');
         const pinLockoutCountdown = document.getElementById('pinLockoutCountdown');
+        const detailVisualModeSelect = document.getElementById('detailVisualMode');
+        const hasActiveMasterTtd = detailVisualModeSelect
+            ? detailVisualModeSelect.getAttribute('data-has-active-signature') !== '0'
+            : true;
+
+        function isMissingRequiredMasterTtd() {
+            if (hasActiveMasterTtd) return false;
+            const mode = detailVisualModeSelect ? (detailVisualModeSelect.value || 'qr_and_signature') : 'qr_and_signature';
+            return mode !== 'qr_only';
+        }
+
+        function syncConfirmTtdButtonState() {
+            if (!btnConfirmTtd) return;
+            const shouldDisable = isPinLockedState || isMissingRequiredMasterTtd();
+            btnConfirmTtd.disabled = shouldDisable;
+            if (shouldDisable) {
+                btnConfirmTtd.setAttribute('aria-disabled', 'true');
+            } else {
+                btnConfirmTtd.removeAttribute('aria-disabled');
+            }
+        }
+
+        if (detailVisualModeSelect) {
+            detailVisualModeSelect.addEventListener('change', syncConfirmTtdButtonState);
+        }
+        syncConfirmTtdButtonState();
 
         const rejectRevisionForm = document.getElementById('rejectRevisionForm');
         const revisionReasonInput = document.getElementById('revisionReasonInput');
@@ -473,14 +499,7 @@
             if (pinController) {
                 pinController.setLocked(isPinLockedState);
             }
-            if (btnConfirmTtd) {
-                btnConfirmTtd.disabled = isPinLockedState;
-                if (isPinLockedState) {
-                    btnConfirmTtd.setAttribute('aria-disabled', 'true');
-                } else {
-                    btnConfirmTtd.removeAttribute('aria-disabled');
-                }
-            }
+            syncConfirmTtdButtonState();
             if (pinLockoutBanner) {
                 pinLockoutBanner.classList.toggle('d-none', !isPinLockedState);
             }

@@ -27,6 +27,7 @@ class Database
                     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                     PDO::ATTR_EMULATE_PREPARES   => false, // Sesuai AGENTS.md Security Baseline
                 ]);
+                self::$connection->exec("SET TIME ZONE 'Asia/Jakarta'");
             } catch (PDOException $e) {
                 self::$lastError = $e->getMessage();
                 error_log("Database connection error: " . $e->getMessage());

@@ -230,12 +230,16 @@ class Document
             return [];
         }
 
+        $verifiedGateSql = self::hasAdminVerifiedColumns($db)
+            ? ' AND d.admin_verified_at IS NOT NULL'
+            : '';
+
         $stmt = $db->prepare("
             SELECT DISTINCT d.*, u.name AS owner_name, u.email AS owner_email, u.role AS owner_role
             FROM documents d
             JOIN users u ON u.id = d.owner_user_id
             JOIN signing_steps ss ON ss.document_id = d.id AND ss.assigned_user_id = :assigned_uid
-            WHERE d.owner_user_id <> :owner_uid
+            WHERE d.owner_user_id <> :owner_uid{$verifiedGateSql}
             ORDER BY d.submitted_at DESC, d.id DESC
         ");
         $stmt->execute([
@@ -440,7 +444,21 @@ class Document
                 default                => 'Mahasiswa',
             };
             $isVerified = !empty($doc['admin_verified']);
-            if (!$isVerified) {
+            $workflowStatus = strtoupper((string) ($doc['status'] ?? 'MENUNGGU TTD'));
+            $canAccept = false;
+            if ($workflowStatus === 'PERLU REVISI') {
+                $incomingStatus = 'PERLU REVISI';
+                $slaAlert = false;
+                $waitLabel = 'Menunggu perbaikan pengaju';
+            } elseif ($workflowStatus === 'SELESAI') {
+                $incomingStatus = 'SELESAI';
+                $slaAlert = false;
+                $waitLabel = !empty($doc['admin_verified_at'])
+                    ? 'Selesai (diterima ' . $doc['admin_verified_at'] . ')'
+                    : 'Selesai disahkan';
+            } elseif (!$isVerified) {
+                $incomingStatus = 'MENUNGGU BERKAS';
+                $canAccept = true;
                 $pendingAcceptCount++;
                 $daysWait = self::daysElapsedFromIso((string) ($doc['submitted_iso'] ?? date('Y-m-d')));
                 $slaAlert = ($daysWait >= 3);
@@ -448,6 +466,7 @@ class Document
                     ? 'Baru diajukan hari ini'
                     : ($slaAlert ? "{$daysWait} hari tertahan (Melewati SLA)" : "{$daysWait} hari tertahan");
             } else {
+                $incomingStatus = 'DITERIMA';
                 $slaAlert = false;
                 $waitLabel = !empty($doc['admin_verified_at'])
                     ? 'Diterima ' . $doc['admin_verified_at']
@@ -457,7 +476,8 @@ class Document
             $doc['submitter'] = $doc['owner'] . " ({$roleLabel})";
             $doc['submitter_role_label'] = $roleLabel;
             $doc['file_size'] = trim(explode('|', (string) ($doc['version'] ?? '1.0 MB'))[1] ?? '1.0 MB');
-            $doc['incoming_status'] = $isVerified ? 'DITERIMA' : 'MENUNGGU BERKAS';
+            $doc['incoming_status'] = $incomingStatus;
+            $doc['can_accept'] = $canAccept;
             $doc['days_waiting'] = $waitLabel;
             $doc['sla_alert'] = $slaAlert;
             $enriched[] = $doc;
@@ -579,7 +599,7 @@ class Document
         $db->beginTransaction();
         try {
             $stmt = $db->prepare("
-                SELECT d.id, d.doc_code, d.title, d.admin_verified_at{$ownerProdiSelect}
+                SELECT d.id, d.doc_code, d.title, d.status, d.admin_verified_at{$ownerProdiSelect}
                 FROM documents d
                 JOIN users u ON u.id = d.owner_user_id
                 WHERE d.doc_code = :code
@@ -598,6 +618,14 @@ class Document
                 if (!$hasProfileCols || $prodiScope === '' || strcasecmp($ownerProdi, $prodiScope) !== 0) {
                     throw new RuntimeException('Akses ditolak: Admin Prodi hanya dapat menerima berkas dari program studi yang sama.');
                 }
+            }
+
+            $currentDocStatus = strtoupper(trim((string) ($docRow['status'] ?? '')));
+            if ($currentDocStatus === 'PERLU REVISI') {
+                throw new RuntimeException('Dokumen sedang berstatus Perlu Revisi dan menunggu perbaikan dari pengaju.');
+            }
+            if ($currentDocStatus === 'SELESAI') {
+                throw new RuntimeException('Dokumen sudah selesai disahkan.');
             }
 
             if (!empty($docRow['admin_verified_at'])) {
@@ -1222,96 +1250,54 @@ class Document
         $db->beginTransaction();
         try {
             $explicitId = isset($payload['id']) && is_string($payload['id']) ? trim($payload['id']) : '';
-            if ($explicitId !== '') {
-                $docCode = $explicitId;
-            } else {
-                $nextNum = (int) $db->query("SELECT COALESCE(MAX(id), 0) + 1 FROM documents")->fetchColumn();
-                $year = date('Y');
-                do {
-                    $docCode = sprintf('DOC-%s-%05d', $year, $nextNum);
-                    $chk = $db->prepare("SELECT 1 FROM documents WHERE doc_code = :code LIMIT 1");
-                    $chk->execute([':code' => $docCode]);
-                    $exists = (bool) $chk->fetchColumn();
-                    if ($exists) {
-                        $nextNum++;
-                    }
-                } while ($exists);
-            }
-
-            $hasFlowModeCol = self::hasFlowModeColumn($db);
-            $docSql = $hasFlowModeCol
-                ? "INSERT INTO documents (doc_code, title, category, owner_user_id, department, status, current_step_order, sla_label, flow_mode)
-                   VALUES (:doc_code, :title, :category, :owner_user_id, :department, 'MENUNGGU TTD', 1, '3 Hari', :flow_mode)
-                   RETURNING id"
-                : "INSERT INTO documents (doc_code, title, category, owner_user_id, department, status, current_step_order, sla_label)
-                   VALUES (:doc_code, :title, :category, :owner_user_id, :department, 'MENUNGGU TTD', 1, '3 Hari')
-                   RETURNING id";
-            $docParams = [
-                ':doc_code'      => $docCode,
-                ':title'         => $title,
-                ':category'      => $category,
-                ':owner_user_id' => $ownerId,
-                ':department'    => 'Jurusan Teknik Informatika & Komputer PNJ',
-            ];
-            if ($hasFlowModeCol) {
-                $docParams[':flow_mode'] = $flowMode;
-            }
-            $docStmt = $db->prepare($docSql);
-            $docStmt->execute($docParams);
-            $documentDbId = (int) $docStmt->fetchColumn();
-
-            $verStmt = $db->prepare("
-                INSERT INTO document_versions (document_id, version_no, file_name, stored_upload_file, size_label, is_final)
-                VALUES (:document_id, 1, :file_name, :stored_upload_file, :size_label, FALSE)
-            ");
-            $verStmt->execute([
-                ':document_id'        => $documentDbId,
-                ':file_name'          => $fileName,
-                ':stored_upload_file' => $storedFile !== '' ? $storedFile : null,
-                ':size_label'         => $sizeLabel,
-            ]);
-
-            $hasActivatedAtCol = self::hasStepActivatedAtColumn($db);
-            $stepSqlFirst = $hasActivatedAtCol
-                ? "INSERT INTO signing_steps (document_id, step_order, stage_name, required_role, required_position, assigned_user_id, status, activated_at, note)
-                   VALUES (:document_id, :step_order, :stage_name, :required_role, :required_position, :assigned_user_id, :status, CURRENT_TIMESTAMP, :note)"
-                : "INSERT INTO signing_steps (document_id, step_order, stage_name, required_role, required_position, assigned_user_id, status, note)
-                   VALUES (:document_id, :step_order, :stage_name, :required_role, :required_position, :assigned_user_id, :status, :note)";
-            $stepSqlPending = $hasActivatedAtCol
-                ? "INSERT INTO signing_steps (document_id, step_order, stage_name, required_role, required_position, assigned_user_id, status, activated_at, note)
-                   VALUES (:document_id, :step_order, :stage_name, :required_role, :required_position, :assigned_user_id, :status, NULL, :note)"
-                : $stepSqlFirst;
-
-            $stepStmtFirst = $db->prepare($stepSqlFirst);
-            $stepStmtPending = $db->prepare($stepSqlPending);
-
-            foreach ($resolvedSigners as $idx => $sUser) {
-                $stepOrder = $idx + 1;
-                $isActiveNow = ($idx === 0 || $isParallelFlow);
-                $targetStmt = $isActiveNow ? $stepStmtFirst : $stepStmtPending;
-                $targetStmt->execute([
-                    ':document_id'       => $documentDbId,
-                    ':step_order'        => $stepOrder,
-                    ':stage_name'        => $sUser['stage_name'],
-                    ':required_role'     => $sUser['required_role'],
-                    ':required_position' => $sUser['stage_name'],
-                    ':assigned_user_id'  => $sUser['user_id'],
-                    ':status'            => $isActiveNow ? 'active' : 'pending',
-                    ':note'              => $isActiveNow ? 'Menunggu TTD' : 'Belum dimulai',
-                ]);
+            $stepsPayload = [];
+            foreach ($resolvedSigners as $sUser) {
+                $stepsPayload[] = [
+                    'stage_name'        => $sUser['stage_name'],
+                    'required_role'     => $sUser['required_role'],
+                    'required_position' => $sUser['stage_name'],
+                    'assigned_user_id'  => (int) $sUser['user_id'],
+                ];
             }
 
             $roleDisplay = self::humanRoleLabel($role);
-            self::appendAuditLog(
-                $db,
-                $ownerId,
-                $name,
-                $roleDisplay,
-                $documentDbId,
-                "Pengajuan Dokumen Baru ({$docCode}: {$title})",
-                hash('sha256', $docCode . '|' . $title . '|' . $ownerId),
-                'VALID'
-            );
+            $stmt = $db->prepare("
+                CALL sp_submit_document(
+                    :owner_user_id,
+                    :title,
+                    :category,
+                    :department,
+                    :flow_mode,
+                    :sla_label,
+                    :file_name,
+                    :stored_upload_file,
+                    :size_label,
+                    CAST(:steps_json AS jsonb),
+                    :actor_name,
+                    :actor_role,
+                    :explicit_doc_code,
+                    NULL,
+                    NULL,
+                    NULL
+                )
+            ");
+            $stmt->execute([
+                ':owner_user_id'      => $ownerId,
+                ':title'              => $title,
+                ':category'           => $category,
+                ':department'         => 'Jurusan Teknik Informatika & Komputer PNJ',
+                ':flow_mode'          => $flowMode,
+                ':sla_label'          => '3 Hari',
+                ':file_name'          => $fileName,
+                ':stored_upload_file' => $storedFile,
+                ':size_label'         => $sizeLabel,
+                ':steps_json'         => json_encode($stepsPayload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                ':actor_name'         => $name,
+                ':actor_role'         => $roleDisplay,
+                ':explicit_doc_code'  => $explicitId,
+            ]);
+            $outRow = $stmt->fetch();
+            $docCode = (string) ($outRow['out_doc_code'] ?? $explicitId);
 
             $db->commit();
         } catch (Throwable $e) {
@@ -1348,85 +1334,32 @@ class Document
 
         $db->beginTransaction();
         try {
-            $revLockStmt = $db->prepare("
-                SELECT rn.id, rn.document_id, rn.status, d.owner_user_id
-                FROM revision_notes rn
-                JOIN documents d ON d.id = rn.document_id
-                WHERE rn.rev_code = :rev_code
-                FOR UPDATE OF rn, d
+            $stmt = $db->prepare("
+                CALL sp_submit_revision_version(
+                    :rev_code,
+                    :owner_user_id,
+                    :owner_name,
+                    :owner_role,
+                    :target_version_no,
+                    :file_name,
+                    :stored_upload_file,
+                    :size_label,
+                    :student_note,
+                    NULL,
+                    NULL
+                )
             ");
-            $revLockStmt->execute([':rev_code' => $revId]);
-            $revRow = $revLockStmt->fetch();
-            if (!$revRow || (int) $revRow['owner_user_id'] !== $ownerId || ($revRow['status'] ?? '') !== 'perlu_revisi') {
-                throw new RuntimeException('Catatan revisi tidak valid atau sudah diselesaikan.');
-            }
-            $docDbId = (int) $revRow['document_id'];
-
-            $verCheck = $db->prepare("SELECT COALESCE(MAX(version_no), 1) + 1 FROM document_versions WHERE document_id = :doc_id");
-            $verCheck->execute([':doc_id' => $docDbId]);
-            $nextVerNo = max($targetVersionNo, (int) $verCheck->fetchColumn());
-
-            $verStmt = $db->prepare("
-                INSERT INTO document_versions (document_id, version_no, file_name, stored_upload_file, size_label, is_final)
-                VALUES (:document_id, :version_no, :file_name, :stored_upload_file, :size_label, FALSE)
-                RETURNING id
-            ");
-            $verStmt->execute([
-                ':document_id'        => $docDbId,
-                ':version_no'         => $nextVerNo,
+            $stmt->execute([
+                ':rev_code'           => $revId,
+                ':owner_user_id'      => $ownerId,
+                ':owner_name'         => (string) ($user['name'] ?? 'Pengguna'),
+                ':owner_role'         => self::humanRoleLabel((string) ($user['role'] ?? 'mahasiswa')),
+                ':target_version_no'  => $targetVersionNo,
                 ':file_name'          => $fileName,
-                ':stored_upload_file' => $storedFile !== '' ? $storedFile : null,
+                ':stored_upload_file' => $storedFile,
                 ':size_label'         => $sizeLabel,
+                ':student_note'       => $studentNote,
             ]);
-            $newVerId = (int) $verStmt->fetchColumn();
-
-            $updRev = $db->prepare("
-                UPDATE revision_notes
-                SET status = 'selesai',
-                    student_note = :student_note,
-                    submitted_version_id = :ver_id,
-                    resolved_at = CURRENT_TIMESTAMP
-                WHERE id = :rn_id
-            ");
-            $updRev->execute([
-                ':student_note' => $studentNote,
-                ':ver_id'       => $newVerId,
-                ':rn_id'        => (int) $revRow['id'],
-            ]);
-
-            $revReactivateSql = self::hasStepActivatedAtColumn($db)
-                ? "UPDATE signing_steps
-                   SET status = 'active',
-                       activated_at = CURRENT_TIMESTAMP,
-                       note = 'Menunggu verifikasi ulang',
-                       updated_at = CURRENT_TIMESTAMP
-                   WHERE document_id = :doc_id AND status = 'revision'"
-                : "UPDATE signing_steps
-                   SET status = 'active',
-                       note = 'Menunggu verifikasi ulang',
-                       updated_at = CURRENT_TIMESTAMP
-                   WHERE document_id = :doc_id AND status = 'revision'";
-            $updSteps = $db->prepare($revReactivateSql);
-            $updSteps->execute([':doc_id' => $docDbId]);
-
-            $updDoc = $db->prepare("
-                UPDATE documents
-                SET status = 'MENUNGGU TTD',
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = :doc_id
-            ");
-            $updDoc->execute([':doc_id' => $docDbId]);
-
-            self::appendAuditLog(
-                $db,
-                $ownerId,
-                (string) ($user['name'] ?? 'Pengguna'),
-                self::humanRoleLabel((string) ($user['role'] ?? 'mahasiswa')),
-                $docDbId,
-                "Unggah Revisi Berkas ({$docCode} v{$nextVerNo})",
-                hash('sha256', $revId . '|' . $fileName . '|' . $nextVerNo),
-                'VALID'
-            );
 
             $db->commit();
         } catch (Throwable $e) {
@@ -1553,205 +1486,37 @@ class Document
 
         $db->beginTransaction();
         try {
-            $docStmt = $db->prepare("SELECT * FROM documents WHERE doc_code = :code FOR UPDATE");
-            $docStmt->execute([':code' => $docCode]);
-            $docRow = $docStmt->fetch();
-            if (!$docRow || (int) $docRow['owner_user_id'] === $signerId || ($docRow['status'] ?? '') !== 'MENUNGGU TTD') {
-                throw new RuntimeException('Dokumen tidak tersedia untuk disahkan.');
-            }
-            $docDbId = (int) $docRow['id'];
-
-            $stepStmt = $db->prepare("
-                SELECT * FROM signing_steps
-                WHERE document_id = :doc_id AND status <> 'completed'
-                ORDER BY step_order ASC
-                LIMIT 1
-                FOR UPDATE
-            ");
-            $stepStmt->execute([':doc_id' => $docDbId]);
-            $activeStep = $stepStmt->fetch();
-            if (!$activeStep || ($activeStep['status'] ?? '') !== 'active' || (int) ($activeStep['assigned_user_id'] ?? 0) !== $signerId) {
-                throw new RuntimeException('Belum giliran Anda. Penandatanganan wajib mengikuti urutan tahap yang ditentukan.');
-            }
-
-            $verStmt = $db->prepare("
-                SELECT id, version_no FROM document_versions
-                WHERE document_id = :doc_id
-                ORDER BY version_no DESC
-                LIMIT 1
-                FOR UPDATE
-            ");
-            $verStmt->execute([':doc_id' => $docDbId]);
-            $latestVer = $verStmt->fetch();
-            if (!$latestVer) {
-                throw new RuntimeException('Versi berkas PDF dokumen tidak ditemukan.');
-            }
-            $latestVerId = (int) $latestVer['id'];
-
-            $completeStepStmt = $db->prepare("
-                UPDATE signing_steps
-                SET status = 'completed',
-                    note = :note,
-                    acted_at = CURRENT_TIMESTAMP,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = :step_id
-            ");
-            $completeStepStmt->execute([
-                ':note'    => empty($cryptoMeta) ? 'Disahkan tahap ini' : 'Disahkan final',
-                ':step_id' => (int) $activeStep['id'],
-            ]);
-
-            $sigIns = $db->prepare("
-                INSERT INTO signatures (document_id, document_version_id, signing_step_id, signer_user_id, signature_image, place_page, place_x, place_y, place_w)
-                VALUES (:doc_id, :ver_id, :step_id, :signer_id, :sig_image, :place_page, :place_x, :place_y, :place_w)
-                ON CONFLICT (signing_step_id, document_version_id) DO NOTHING
-            ");
-            $sigIns->execute([
-                ':doc_id'     => $docDbId,
-                ':ver_id'     => $latestVerId,
-                ':step_id'    => (int) $activeStep['id'],
-                ':signer_id'  => $signerId,
-                ':sig_image'  => isset($placement['image']) && is_string($placement['image']) ? $placement['image'] : null,
-                ':place_page' => isset($placement['page']) ? (int) $placement['page'] : null,
-                ':place_x'    => isset($placement['x']) ? round((float) $placement['x'], 6) : null,
-                ':place_y'    => isset($placement['y']) ? round((float) $placement['y'], 6) : null,
-                ':place_w'    => isset($placement['w']) ? round((float) $placement['w'], 6) : null,
-            ]);
-
-            $nextStepStmt = $db->prepare("
-                SELECT id, step_order, status FROM signing_steps
-                WHERE document_id = :doc_id AND status <> 'completed'
-                ORDER BY step_order ASC
-                LIMIT 1
-                FOR UPDATE
-            ");
-            $nextStepStmt->execute([
-                ':doc_id' => $docDbId,
-            ]);
-            $nextStep = $nextStepStmt->fetch();
-
             $signerName = (string) ($user['name'] ?? 'Penandatangan');
-            $signerStage = (string) ($activeStep['stage_name'] ?? 'Penandatangan');
+            $cryptoJson = !empty($cryptoMeta)
+                ? json_encode($cryptoMeta, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
+                : '{}';
 
-            if ($nextStep) {
-                if (($nextStep['status'] ?? '') !== 'active') {
-                    $nextStepSql = self::hasStepActivatedAtColumn($db)
-                        ? "UPDATE signing_steps
-                           SET status = 'active',
-                               activated_at = CURRENT_TIMESTAMP,
-                               note = 'Menunggu TTD',
-                               updated_at = CURRENT_TIMESTAMP
-                           WHERE id = :next_id"
-                        : "UPDATE signing_steps
-                           SET status = 'active',
-                               note = 'Menunggu TTD',
-                               updated_at = CURRENT_TIMESTAMP
-                           WHERE id = :next_id";
-                    $db->prepare($nextStepSql)->execute([':next_id' => (int) $nextStep['id']]);
-                }
-
-                $db->prepare("
-                    UPDATE documents
-                    SET current_step_order = :step_order,
-                        status = 'MENUNGGU TTD',
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE id = :doc_id
-                ")->execute([
-                    ':step_order' => (int) $nextStep['step_order'],
-                    ':doc_id'     => $docDbId,
-                ]);
-
-                self::appendAuditLog(
-                    $db,
-                    $signerId,
-                    $signerName,
-                    $signerStage,
-                    $docDbId,
-                    "Pengesahan Tahap {$signerStage} ({$docCode})",
-                    hash('sha256', $docCode . '|step|' . $activeStep['step_order'] . '|' . $signerId),
-                    'VALID'
-                );
-            } else {
-                $docHash = (string) ($cryptoMeta['document_hash'] ?? '');
-                $encFile = (string) ($cryptoMeta['encrypted_file'] ?? '');
-                $encKey = (string) ($cryptoMeta['encrypted_key'] ?? '');
-                $iv = (string) ($cryptoMeta['iv'] ?? '');
-                $authTag = (string) ($cryptoMeta['auth_tag'] ?? '');
-                $pageCount = max(1, (int) ($cryptoMeta['page_count'] ?? 1));
-                $verCode = (string) ($cryptoMeta['verification_code'] ?? '');
-                $pages = is_array($cryptoMeta['pages'] ?? null) ? $cryptoMeta['pages'] : [];
-
-                if ($docHash === '' || $encFile === '' || $encKey === '' || $iv === '' || $authTag === '') {
-                    throw new RuntimeException('Metadata finalisasi kriptografis tidak lengkap.');
-                }
-
-                $updVer = $db->prepare("
-                    UPDATE document_versions
-                    SET document_hash = :doc_hash,
-                        page_count = :page_count,
-                        encrypted_file = :enc_file,
-                        encrypted_key = :enc_key,
-                        iv = :iv,
-                        auth_tag = :auth_tag,
-                        is_final = TRUE
-                    WHERE id = :ver_id
-                ");
-                $updVer->execute([
-                    ':doc_hash'   => $docHash,
-                    ':page_count' => $pageCount,
-                    ':enc_file'   => $encFile,
-                    ':enc_key'    => $encKey,
-                    ':iv'         => $iv,
-                    ':auth_tag'   => $authTag,
-                    ':ver_id'     => $latestVerId,
-                ]);
-
-                $pageStmt = $db->prepare("
-                    INSERT INTO document_page_hashes (document_version_id, page_no, page_hash, chain_hash, domain_prefix)
-                    VALUES (:ver_id, :page_no, :page_hash, :chain_hash, 'TANDAKU-PAGE-v1')
-                ");
-                foreach ($pages as $p) {
-                    $pageStmt->execute([
-                        ':ver_id'     => $latestVerId,
-                        ':page_no'    => (int) ($p['page_no'] ?? 1),
-                        ':page_hash'  => (string) ($p['page_hash'] ?? $docHash),
-                        ':chain_hash' => (string) ($p['chain_hash'] ?? $docHash),
-                    ]);
-                }
-
-                if ($verCode !== '') {
-                    $vcStmt = $db->prepare("
-                        INSERT INTO verification_codes (document_id, document_version_id, code)
-                        VALUES (:doc_id, :ver_id, :code)
-                        ON CONFLICT (code) DO NOTHING
-                    ");
-                    $vcStmt->execute([
-                        ':doc_id' => $docDbId,
-                        ':ver_id' => $latestVerId,
-                        ':code'   => $verCode,
-                    ]);
-                }
-
-                $db->prepare("
-                    UPDATE documents
-                    SET status = 'SELESAI',
-                        completed_at = CURRENT_TIMESTAMP,
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE id = :doc_id
-                ")->execute([':doc_id' => $docDbId]);
-
-                self::appendAuditLog(
-                    $db,
-                    $signerId,
-                    $signerName,
-                    $signerStage,
-                    $docDbId,
-                    "Finalisasi Kriptografi & TTD Dokumen ({$docCode})",
-                    $docHash,
-                    'VALID',
-                    (string) ($cryptoMeta['audit_log_id'] ?? '')
-                );
-            }
+            $stmt = $db->prepare("
+                CALL sp_process_signature(
+                    :doc_code,
+                    :signer_user_id,
+                    :signer_name,
+                    :signature_image,
+                    :place_page,
+                    :place_x,
+                    :place_y,
+                    :place_w,
+                    CAST(:crypto_meta AS jsonb),
+                    FALSE,
+                    NULL
+                )
+            ");
+            $stmt->execute([
+                ':doc_code'        => $docCode,
+                ':signer_user_id'  => $signerId,
+                ':signer_name'     => $signerName,
+                ':signature_image' => isset($placement['image']) && is_string($placement['image']) ? $placement['image'] : null,
+                ':place_page'      => isset($placement['page']) ? (int) $placement['page'] : null,
+                ':place_x'         => isset($placement['x']) ? round((float) $placement['x'], 6) : null,
+                ':place_y'         => isset($placement['y']) ? round((float) $placement['y'], 6) : null,
+                ':place_w'         => isset($placement['w']) ? round((float) $placement['w'], 6) : null,
+                ':crypto_meta'     => $cryptoJson,
+            ]);
 
             $db->commit();
         } catch (Throwable $e) {
@@ -1785,86 +1550,26 @@ class Document
 
         $db->beginTransaction();
         try {
-            $docStmt = $db->prepare("SELECT * FROM documents WHERE doc_code = :code FOR UPDATE");
-            $docStmt->execute([':code' => $docCode]);
-            $docRow = $docStmt->fetch();
-            if (!$docRow || (int) $docRow['owner_user_id'] === $reviewerId || ($docRow['status'] ?? '') !== 'MENUNGGU TTD') {
-                throw new RuntimeException('Dokumen tidak sedang berada dalam tahap aktif untuk diminta revisi.');
-            }
-            $docDbId = (int) $docRow['id'];
-
-            $stepStmt = $db->prepare("
-                SELECT * FROM signing_steps
-                WHERE document_id = :doc_id AND status <> 'completed'
-                ORDER BY step_order ASC
-                LIMIT 1
-                FOR UPDATE
-            ");
-            $stepStmt->execute([':doc_id' => $docDbId]);
-            $activeStep = $stepStmt->fetch();
-            if (!$activeStep || ($activeStep['status'] ?? '') !== 'active' || (int) ($activeStep['assigned_user_id'] ?? 0) !== $reviewerId) {
-                throw new RuntimeException('Belum giliran Anda. Hanya penandatangan tahap aktif sesuai urutan yang dapat meminta revisi.');
-            }
-
-            $maxVerStmt = $db->prepare("SELECT COALESCE(MAX(version_no), 1) FROM document_versions WHERE document_id = :doc_id");
-            $maxVerStmt->execute([':doc_id' => $docDbId]);
-            $targetVerNo = ((int) $maxVerStmt->fetchColumn()) + 1;
-
             $explicitRevId = isset($payload['rev_id']) && is_string($payload['rev_id']) ? trim($payload['rev_id']) : '';
-            if ($explicitRevId !== '') {
-                $revCode = $explicitRevId;
-            } else {
-                $nextRn = (int) $db->query("SELECT COALESCE(MAX(id), 0) + 1 FROM revision_notes")->fetchColumn();
-                do {
-                    $revCode = sprintf('REV-%04d', 8800 + $nextRn);
-                    $chk = $db->prepare("SELECT 1 FROM revision_notes WHERE rev_code = :code LIMIT 1");
-                    $chk->execute([':code' => $revCode]);
-                    $exists = (bool) $chk->fetchColumn();
-                    if ($exists) {
-                        $nextRn++;
-                    }
-                } while ($exists);
-            }
-
-            $insRn = $db->prepare("
-                INSERT INTO revision_notes (rev_code, document_id, reviewer_user_id, target_version_no, title, summary, status)
-                VALUES (:rev_code, :doc_id, :rev_uid, :target_ver, :title, :summary, 'perlu_revisi')
+            $stmt = $db->prepare("
+                CALL sp_request_revision(
+                    :doc_code,
+                    :reviewer_user_id,
+                    :reviewer_name,
+                    :rev_title,
+                    :rev_comment,
+                    :explicit_rev_code,
+                    NULL
+                )
             ");
-            $insRn->execute([
-                ':rev_code'   => $revCode,
-                ':doc_id'     => $docDbId,
-                ':rev_uid'    => $reviewerId,
-                ':target_ver' => $targetVerNo,
-                ':title'      => $revTitle,
-                ':summary'    => $revComment,
+            $stmt->execute([
+                ':doc_code'          => $docCode,
+                ':reviewer_user_id'  => $reviewerId,
+                ':reviewer_name'     => (string) ($user['name'] ?? 'Peninjau'),
+                ':rev_title'         => $revTitle,
+                ':rev_comment'       => $revComment,
+                ':explicit_rev_code' => $explicitRevId,
             ]);
-
-            $db->prepare("
-                UPDATE signing_steps
-                SET status = 'revision',
-                    note = 'Perlu revisi',
-                    acted_at = CURRENT_TIMESTAMP,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = :step_id
-            ")->execute([':step_id' => (int) $activeStep['id']]);
-
-            $db->prepare("
-                UPDATE documents
-                SET status = 'PERLU REVISI',
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = :doc_id
-            ")->execute([':doc_id' => $docDbId]);
-
-            self::appendAuditLog(
-                $db,
-                $reviewerId,
-                (string) ($user['name'] ?? 'Peninjau'),
-                (string) ($activeStep['stage_name'] ?? 'Peninjau'),
-                $docDbId,
-                "Catatan Perbaikan Dokumen ({$revCode} - {$docCode})",
-                hash('sha256', $revCode . '|' . $docCode . '|' . $revTitle),
-                'PERLU REVISI'
-            );
 
             $db->commit();
         } catch (Throwable $e) {
@@ -2221,6 +1926,7 @@ class Document
                 ],
             ];
             $signerEmails = [];
+            $activeParallelSigners = [];
             $currentStage = 'Pengesahan';
             $currentSigner = $ownerName;
             $isActiveSigner = false;
@@ -2295,11 +2001,26 @@ class Document
                 if ($isEarliestPendingStep && ($stStatus === 'active' || $stStatus === 'revision')) {
                     $currentStage = (string) $st['stage_name'];
                     $currentSigner = (string) $st['assigned_name'];
+                    if ($stStatus === 'active') {
+                        $activeParallelSigners[] = [
+                            'stage' => (string) $st['stage_name'],
+                            'actor' => (string) $st['assigned_name'],
+                        ];
+                    }
                     if ($stStatus === 'active' && $viewerUserId > 0 && $assignedUid === $viewerUserId && $ownerUserId !== $viewerUserId) {
                         $isActiveSigner = true;
                         $isFinalStep = ($idx === ($totalSigningSteps - 1));
                     }
                 }
+            }
+
+            $docFlowMode = strtolower(trim((string) ($row['flow_mode'] ?? 'berjenjang')));
+            if ($docFlowMode === 'paralel' && $status !== 'SELESAI' && $status !== 'PERLU REVISI' && count($activeParallelSigners) > 1) {
+                $currentStage = 'Paralel: ' . count($activeParallelSigners) . ' Menunggu';
+                $currentSigner = implode(', ', array_map(
+                    static fn(array $s): string => $s['actor'],
+                    $activeParallelSigners
+                ));
             }
 
             if ($status === 'SELESAI' && !empty($rawSteps)) {
@@ -2553,6 +2274,42 @@ class Document
         return $resolved;
     }
 
+    /**
+     * Validasi integritas rantai hash pada tabel audit_logs melalui fungsi PostgreSQL fn_validate_audit_hash_chain().
+     *
+     * @return array{valid: bool, total: int, broken_count: int, issues: list<array<string, mixed>>}
+     */
+    public static function validateAuditHashChain(): array
+    {
+        $db = Database::getConnection();
+        if (!$db) {
+            return ['valid' => false, 'total' => 0, 'broken_count' => 0, 'issues' => []];
+        }
+
+        $rows = $db->query("
+            SELECT log_id, log_code, is_valid, issue_detail
+            FROM fn_validate_audit_hash_chain()
+        ")->fetchAll();
+
+        $issues = [];
+        foreach ($rows as $row) {
+            if (empty($row['is_valid'])) {
+                $issues[] = [
+                    'log_id'       => (int) ($row['log_id'] ?? 0),
+                    'log_code'     => (string) ($row['log_code'] ?? ''),
+                    'issue_detail' => (string) ($row['issue_detail'] ?? 'Rantai hash tidak valid'),
+                ];
+            }
+        }
+
+        return [
+            'valid'        => empty($issues),
+            'total'        => count($rows),
+            'broken_count' => count($issues),
+            'issues'       => $issues,
+        ];
+    }
+
     private static function appendAuditLog(
         PDO $db,
         ?int $actorUserId,
@@ -2564,34 +2321,20 @@ class Document
         string $status,
         string $explicitLogCode = ''
     ): void {
-        $prevHash = $db->query("SELECT chain_hash FROM audit_logs ORDER BY id DESC LIMIT 1")->fetchColumn();
-        $prevHex = is_string($prevHash) && $prevHash !== '' ? $prevHash : str_repeat('0', 64);
-        $chainHash = hash('sha256', $prevHex . '|' . $activity . '|' . $payloadHash);
-
-        $logCode = $explicitLogCode !== '' ? $explicitLogCode : ('LOG-' . random_int(10000, 99999));
-        $chk = $db->prepare("SELECT 1 FROM audit_logs WHERE log_code = :code LIMIT 1");
-        while (true) {
-            $chk->execute([':code' => $logCode]);
-            if (!$chk->fetchColumn()) {
-                break;
-            }
-            $logCode = 'LOG-' . random_int(10000, 99999);
-        }
-
-        $ins = $db->prepare("
-            INSERT INTO audit_logs (log_code, actor_user_id, actor_name, actor_role, document_id, activity, prev_hash, chain_hash, status)
-            VALUES (:log_code, :actor_uid, :actor_name, :actor_role, :doc_id, :activity, :prev_hash, :chain_hash, :status)
+        $stmt = $db->prepare("
+            SELECT fn_append_audit_log(
+                :actor_uid, :actor_name, :actor_role, :doc_id, :activity, :payload_hash, :status, :explicit_code
+            )
         ");
-        $ins->execute([
-            ':log_code'   => $logCode,
-            ':actor_uid'  => $actorUserId,
-            ':actor_name' => $actorName,
-            ':actor_role' => $actorRole,
-            ':doc_id'     => $documentDbId,
-            ':activity'   => $activity,
-            ':prev_hash'  => $prevHex,
-            ':chain_hash' => $chainHash,
-            ':status'     => $status,
+        $stmt->execute([
+            ':actor_uid'     => $actorUserId,
+            ':actor_name'    => $actorName,
+            ':actor_role'    => $actorRole,
+            ':doc_id'        => $documentDbId,
+            ':activity'      => $activity,
+            ':payload_hash'  => $payloadHash,
+            ':status'        => $status,
+            ':explicit_code' => $explicitLogCode,
         ]);
     }
 

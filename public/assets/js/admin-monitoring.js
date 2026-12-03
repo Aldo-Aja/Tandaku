@@ -436,12 +436,21 @@
             }
 
             var isVerified = Boolean(item.admin_verified);
+            var canAccept = typeof item.can_accept === 'boolean' ? item.can_accept : !isVerified;
+            var incomingStatus = String(item.incoming_status || (isVerified ? 'DITERIMA' : 'MENUNGGU BERKAS'));
             if (adminStatusEl) {
-                adminStatusEl.textContent = isVerified
-                    ? 'BERKAS DITERIMA' +
-                      (item.admin_verified_at ? ' (' + item.admin_verified_at + ')' : '')
-                    : 'MENUNGGU BERKAS';
-                adminStatusEl.classList.toggle('is-verified', isVerified);
+                if (incomingStatus === 'PERLU REVISI') {
+                    adminStatusEl.textContent = 'PERLU REVISI';
+                } else if (incomingStatus === 'SELESAI') {
+                    adminStatusEl.textContent = 'SELESAI DISAHKAN';
+                } else if (isVerified) {
+                    adminStatusEl.textContent =
+                        'BERKAS DITERIMA' +
+                        (item.admin_verified_at ? ' (' + item.admin_verified_at + ')' : '');
+                } else {
+                    adminStatusEl.textContent = 'MENUNGGU BERKAS';
+                }
+                adminStatusEl.classList.toggle('is-verified', isVerified || incomingStatus === 'SELESAI');
             }
             if (workflowStatusEl) {
                 workflowStatusEl.textContent =
@@ -452,7 +461,7 @@
                 acceptDocInput.value = docCode;
             }
             if (acceptForm) {
-                acceptForm.classList.toggle('d-none', isVerified);
+                acceptForm.classList.toggle('d-none', !canAccept);
             }
             if (acceptedBadge) {
                 acceptedBadge.classList.toggle('d-none', !isVerified);
@@ -482,9 +491,57 @@
         });
     }
 
+    function initAcceptConfirmModal() {
+        var modalEl = document.getElementById('adminAcceptConfirmModal');
+        var confirmBtn = document.getElementById('btnConfirmAdminAccept');
+        var titleEl = document.getElementById('confirmAcceptDocTitle');
+        var codeEl = document.getElementById('confirmAcceptDocCode');
+        if (!modalEl || !confirmBtn || typeof bootstrap === 'undefined') {
+            return;
+        }
+
+        var pendingForm = null;
+        var bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+        document.addEventListener('submit', function (event) {
+            var form = event.target.closest('form[data-confirm-accept-form]');
+            if (!form || form.dataset.confirmed === '1') {
+                return;
+            }
+            event.preventDefault();
+            pendingForm = form;
+            if (titleEl) {
+                titleEl.textContent = form.getAttribute('data-doc-title') || 'Dokumen Pengajuan';
+            }
+            if (codeEl) {
+                codeEl.textContent = form.getAttribute('data-doc-code') || '';
+            }
+            bsModal.show();
+        });
+
+        confirmBtn.addEventListener('click', function () {
+            if (!pendingForm) {
+                bsModal.hide();
+                return;
+            }
+            var formToSubmit = pendingForm;
+            pendingForm = null;
+            formToSubmit.dataset.confirmed = '1';
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = 'Memproses...';
+            formToSubmit.submit();
+        });
+
+        modalEl.addEventListener('hidden.bs.modal', function () {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = 'Ya, Terima Berkas';
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         initAdminDatepickers();
         initAutoSubmitFilters();
         initIncomingPreviewModal();
+        initAcceptConfirmModal();
     });
 })();

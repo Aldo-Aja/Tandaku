@@ -74,7 +74,7 @@ class AuthController extends Controller
 
         // Autentikasi pengguna
         if (!Auth::attempt($email, $password)) {
-            Session::setFlash('danger', 'Alamat email atau kata sandi tidak sesuai.');
+            Session::setFlash('danger', Auth::lastAttemptError() ?? 'Alamat email atau kata sandi tidak sesuai.');
             $this->redirect('/login');
             return;
         }

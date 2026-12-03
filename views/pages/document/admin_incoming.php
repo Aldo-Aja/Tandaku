@@ -211,6 +211,8 @@ $previewPayloads = [];
                         <?php foreach ($docsList as $idx => $doc):
                             $docCode = (string) ($doc['id'] ?? '');
                             $isVerified = !empty($doc['admin_verified']);
+                            $incomingStatus = strtoupper((string) ($doc['incoming_status'] ?? ($isVerified ? 'DITERIMA' : 'MENUNGGU BERKAS')));
+                            $canAccept = !empty($doc['can_accept']);
                             $detailUrl = '/pelacakan/detail?id=' . rawurlencode($docCode);
 
                             $signerStages = [];
@@ -244,6 +246,8 @@ $previewPayloads = [];
                                 'department'        => (string) ($doc['department'] ?? 'Jurusan Teknik Informatika & Komputer PNJ'),
                                 'submitted_at'      => (string) ($doc['submitted_at'] ?? ''),
                                 'workflow_status'   => (string) ($doc['status'] ?? 'MENUNGGU TTD'),
+                                'incoming_status'   => $incomingStatus,
+                                'can_accept'        => $canAccept,
                                 'admin_verified'    => $isVerified,
                                 'admin_verified_at' => (string) ($doc['admin_verified_at'] ?? ''),
                                 'stage'             => (string) ($doc['stage'] ?? ''),
@@ -271,7 +275,23 @@ $previewPayloads = [];
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <?php if ($isVerified): ?>
+                                    <?php if ($incomingStatus === 'PERLU REVISI'): ?>
+                                        <span class="status-badge bg-status-danger text-status-danger">
+                                            <i class="fa-solid fa-circle-exclamation status-badge-icon" aria-hidden="true"></i>
+                                            <span class="status-badge-text">PERLU REVISI</span>
+                                        </span>
+                                        <div class="admin-sla-subtext">
+                                            <?= e($doc['days_waiting'] ?? 'Menunggu perbaikan pengaju') ?>
+                                        </div>
+                                    <?php elseif ($incomingStatus === 'SELESAI'): ?>
+                                        <span class="status-badge bg-status-success text-status-success">
+                                            <i class="fa-solid fa-circle-check status-badge-icon" aria-hidden="true"></i>
+                                            <span class="status-badge-text">SELESAI</span>
+                                        </span>
+                                        <div class="admin-sla-subtext">
+                                            <?= e($doc['days_waiting'] ?? 'Selesai disahkan') ?>
+                                        </div>
+                                    <?php elseif ($isVerified): ?>
                                         <span class="status-badge bg-status-success text-status-success">
                                             <i class="fa-solid fa-circle-check status-badge-icon" aria-hidden="true"></i>
                                             <span class="status-badge-text">DITERIMA</span>
@@ -293,14 +313,24 @@ $previewPayloads = [];
                                 </td>
                                 <td class="text-end">
                                     <div class="d-inline-flex align-items-center justify-content-end gap-2">
-                                        <?php if (!$isVerified): ?>
-                                            <form action="/dokumen/terima" method="POST" class="d-inline m-0">
+                                        <?php if ($canAccept): ?>
+                                            <form action="/dokumen/terima" method="POST" class="d-inline m-0" data-confirm-accept-form data-doc-code="<?= e($docCode) ?>" data-doc-title="<?= e($doc['title']) ?>">
                                                 <?= \App\Helpers\Csrf::field() ?>
                                                 <input type="hidden" name="doc_id" value="<?= e($docCode) ?>">
                                                 <button type="submit" class="btn-admin-row-action" title="Terima kelengkapan berkas <?= e($docCode) ?>">
                                                     Terima
                                                 </button>
                                             </form>
+                                        <?php elseif ($incomingStatus === 'PERLU REVISI'): ?>
+                                            <span class="admin-accepted-pill" style="background: #fef2f2; color: #b91c1c; border-color: #fecaca;" title="Menunggu perbaikan dari pengaju">
+                                                <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                                                <span>Revisi</span>
+                                            </span>
+                                        <?php elseif ($incomingStatus === 'SELESAI'): ?>
+                                            <span class="admin-accepted-pill" title="Dokumen selesai disahkan">
+                                                <i class="fa-solid fa-check-double" aria-hidden="true"></i>
+                                                <span>Selesai</span>
+                                            </span>
                                         <?php else: ?>
                                             <span class="admin-accepted-pill" title="Berkas sudah diterima admin">
                                                 <i class="fa-solid fa-check" aria-hidden="true"></i>
@@ -408,6 +438,30 @@ $previewPayloads = [];
                         Terima Dokumen
                     </button>
                 </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Konfirmasi Penerimaan Berkas -->
+<div class="modal fade" id="adminAcceptConfirmModal" tabindex="-1" aria-labelledby="adminAcceptConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5 fw-bold mb-0" id="adminAcceptConfirmModalLabel">Konfirmasi Penerimaan Berkas</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Apakah Anda yakin ingin menerima berkas pengajuan berikut?</p>
+                <div class="p-3 rounded-3 bg-light border">
+                    <div class="fw-semibold" id="confirmAcceptDocTitle">-</div>
+                    <div class="small text-muted font-mono" id="confirmAcceptDocCode">-</div>
+                </div>
+                <p class="small text-muted mt-2 mb-0">Setelah diterima, berkas akan langsung diteruskan ke antrean penandatangan berwenang dan dicatat di log audit.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="btnConfirmAdminAccept">Ya, Terima Berkas</button>
             </div>
         </div>
     </div>

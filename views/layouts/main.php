@@ -14,19 +14,31 @@
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
-    <!-- Custom CSS (Design Tokens & Layout) -->
-    <link rel="stylesheet" href="/assets/css/style.css">
-    <link rel="stylesheet" href="/assets/css/mahasiswa-prototype.css">
-    <link rel="stylesheet" href="/assets/css/admin-monitoring.css">
-    <link rel="stylesheet" href="/assets/css/admin-roles.css">
-    <link rel="stylesheet" href="/assets/css/public-verification.css">
-    <?php if (!empty($extraStyles) && is_array($extraStyles)): ?>
-        <?php foreach ($extraStyles as $stylePath): ?>
-            <?php if (is_string($stylePath) && $stylePath !== ''): ?>
-                <link rel="stylesheet" href="<?= e($stylePath) ?>">
-            <?php endif; ?>
-        <?php endforeach; ?>
-    <?php endif; ?>
+    <!-- Custom CSS (Design Tokens & Layout — dimuat sesuai role/halaman) -->
+    <?php
+    $loadedStyles = [
+        '/assets/css/style.css',
+        '/assets/css/mahasiswa-prototype.css',
+    ];
+    $currentLayoutRole = (string) ($userRole ?? \App\Helpers\Auth::role() ?? '');
+    if (in_array($currentLayoutRole, ['super_admin', 'admin_prodi', 'admin_jurusan'], true)) {
+        $loadedStyles[] = '/assets/css/admin-monitoring.css';
+        $loadedStyles[] = '/assets/css/admin-roles.css';
+    }
+    if (($activeMenu ?? '') === 'verifikasi') {
+        $loadedStyles[] = '/assets/css/public-verification.css';
+    }
+    if (!empty($extraStyles) && is_array($extraStyles)) {
+        foreach ($extraStyles as $stylePath) {
+            if (is_string($stylePath) && $stylePath !== '' && !in_array($stylePath, $loadedStyles, true)) {
+                $loadedStyles[] = $stylePath;
+            }
+        }
+    }
+    ?>
+    <?php foreach ($loadedStyles as $stylePath): ?>
+        <link rel="stylesheet" href="<?= e($stylePath) ?>">
+    <?php endforeach; ?>
 </head>
 <body class="bg-app">
 

@@ -115,6 +115,27 @@
 
         const titleInput = document.getElementById('docTitle');
         const titleError = document.getElementById('docTitleError');
+        const titleCounter = document.getElementById('docTitleCounter');
+
+        function syncTitleCounter() {
+            if (!titleInput) return;
+            const len = titleInput.value.trim().length;
+            if (titleCounter) {
+                titleCounter.textContent = `${len}/200 karakter`;
+                titleCounter.classList.toggle('text-danger', len > 200);
+                titleCounter.classList.toggle('text-muted', len <= 200);
+            }
+            if (len > 200) {
+                showFieldError(titleError, titleInput, `Judul dokumen maksimal 200 karakter (saat ini ${len} karakter).`);
+            } else if (len > 0) {
+                clearFieldError(titleError, titleInput);
+            }
+        }
+
+        if (titleInput) {
+            titleInput.addEventListener('input', syncTitleCounter);
+            syncTitleCounter();
+        }
         const fileInput = document.getElementById('documentFileInput');
         const emptyDropzone = document.getElementById('emptyDropzoneContainer');
         const reviewContainer = document.getElementById('reviewContainer');
@@ -450,7 +471,7 @@
                 firstInvalidFocus = firstInvalidFocus || titleInput;
                 hasError = true;
             } else if (titleVal.length > 200) {
-                showFieldError(titleError, titleInput, 'Judul dokumen maksimal 200 karakter.');
+                showFieldError(titleError, titleInput, `Judul dokumen maksimal 200 karakter (saat ini ${titleVal.length} karakter).`);
                 firstInvalidFocus = firstInvalidFocus || titleInput;
                 hasError = true;
             } else {
@@ -668,12 +689,51 @@
         }
 
         const cardAjukanForms = Array.from(document.querySelectorAll('.template-ajukan-form'));
+        const confirmModalEl = document.getElementById('templateAjukanConfirmModal');
+        const confirmTitleEl = document.getElementById('confirmAjukanTemplateTitle');
+        const confirmBtnEl = document.getElementById('btnConfirmAjukanTemplate');
+        let pendingAjukanForm = null;
+        const confirmModal = (confirmModalEl && typeof bootstrap !== 'undefined')
+            ? bootstrap.Modal.getOrCreateInstance(confirmModalEl)
+            : null;
+
         cardAjukanForms.forEach((cardForm) => {
-            cardForm.addEventListener('submit', () => {
+            cardForm.addEventListener('submit', (e) => {
+                if (confirmModal && cardForm.dataset.confirmed !== '1') {
+                    e.preventDefault();
+                    pendingAjukanForm = cardForm;
+                    const titleInput = cardForm.querySelector('input[name="template_title"]');
+                    if (confirmTitleEl) {
+                        confirmTitleEl.textContent = (titleInput && titleInput.value) ? titleInput.value : 'Dokumen Template';
+                    }
+                    confirmModal.show();
+                    return;
+                }
                 const submitBtn = cardForm.querySelector('.btn-card-ajukan');
                 setButtonLoading(submitBtn, 'Mengajukan...', 'Ajukan');
             });
         });
+
+        if (confirmBtnEl && confirmModal) {
+            confirmBtnEl.addEventListener('click', () => {
+                if (!pendingAjukanForm) {
+                    confirmModal.hide();
+                    return;
+                }
+                const formToSubmit = pendingAjukanForm;
+                pendingAjukanForm = null;
+                formToSubmit.dataset.confirmed = '1';
+                confirmBtnEl.disabled = true;
+                confirmBtnEl.textContent = 'Mengajukan...';
+                const submitBtn = formToSubmit.querySelector('.btn-card-ajukan');
+                setButtonLoading(submitBtn, 'Mengajukan...', 'Ajukan');
+                formToSubmit.submit();
+            });
+            confirmModalEl.addEventListener('hidden.bs.modal', () => {
+                confirmBtnEl.disabled = false;
+                confirmBtnEl.textContent = 'Ya, Ajukan Dokumen';
+            });
+        }
 
         window.addEventListener('pageshow', () => {
             setButtonLoading(btnSubmitInstant, '', 'Langsung Ajukan Dokumen');

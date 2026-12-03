@@ -506,29 +506,29 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   background: var(--color-surface);
   border-radius: 16px;
   box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
-  padding: 32px 28px;
+  padding: 24px 26px;
   display: flex;
   flex-direction: column;
 }
 
 .auth-login-card-head {
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .auth-title {
-  font-size: 28px;
+  font-size: 25px;
   font-weight: 700;
   color: var(--color-text);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   letter-spacing: -0.02em;
 }
 
 .auth-subtitle {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   color: var(--color-text-muted);
   margin: 0;
-  line-height: 1.45;
+  line-height: 1.4;
 }
 
 /* SSO Button (Figma 61:2231 Indigo CTA) & Inline Feedback */
@@ -609,7 +609,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
 
 /* Form Styles (Figma 61:8050, 61:8066, 61:8098) */
 .form-group-custom {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .form-label-custom {
@@ -736,8 +736,8 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
 
 /* Quick Login (Demo Lokal) */
 .auth-quick-login {
-  margin-top: 20px;
-  padding-top: 18px;
+  margin-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid var(--color-border);
 }
 
@@ -5416,15 +5416,37 @@ table .role-status-badge {
 
 @media (max-width: 1099.98px) {
   .signing-workspace-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .signing-viewer-col,
+  .signing-actions-col {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .signing-pdf-viewer-panel {
     min-height: 520px;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .signing-pdf-sheet-frame {
+    width: 100%;
+    max-width: 531px;
+  }
+
+  .signing-pdf-sheet-frame canvas {
+    max-width: 100% !important;
+    height: auto !important;
   }
 }
 
 @media (max-width: 767.98px) {
+  .signing-detail-page {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
 
   .btn-bulk-sign-header,
   .btn-header-tanda-tangani,
@@ -5441,18 +5463,19 @@ table .role-status-badge {
   }
 
   .pin-digit-box {
-    width: 46px;
-    height: 46px;
+    width: 42px;
+    height: 44px;
     font-size: 18px;
   }
 
   .signing-card {
     padding: 18px 16px;
+    max-width: 100%;
   }
 
   .signing-pdf-viewer-panel {
-    padding: 16px;
-    min-height: 420px;
+    padding: 12px;
+    min-height: 360px;
   }
 }
 

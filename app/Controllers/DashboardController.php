@@ -89,8 +89,14 @@ class DashboardController extends Controller
 
         $result = Document::filterAndPaginate($allDocuments, $_GET, false);
 
+        $dashboardPageTitle = match ($userRole) {
+            'dosen'                => 'Dasbor Dosen - Tandaku',
+            'mahasiswa_berpangkat' => 'Dasbor Mahasiswa Berpangkat - Tandaku',
+            default                => 'Dasbor Mahasiswa - Tandaku',
+        };
+
         $this->render('dashboard/index', [
-            'pageTitle'           => $isDosen ? 'Dasbor Dosen - Tandaku' : 'Dasbor Mahasiswa - Tandaku',
+            'pageTitle'           => $dashboardPageTitle,
             'activeMenu'          => 'dashboard',
             'userName'            => $userName,
             'userEmail'           => $userEmail,

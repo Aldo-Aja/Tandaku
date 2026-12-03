@@ -12,7 +12,7 @@
             </div>
 
             <div class="auth-hero-headline-wrap">
-                <h2 class="auth-hero-headline">Tanda Tangan Digital</h2>
+                <p class="auth-hero-headline mb-0">Tanda Tangan Digital</p>
                 <div class="auth-hero-lime-badge">
                     <span>Tanpa ribet</span>
                 </div>

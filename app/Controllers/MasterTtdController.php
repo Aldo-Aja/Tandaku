@@ -13,22 +13,17 @@ use App\Models\User;
 
 class MasterTtdController extends Controller
 {
-    private const ALLOWED_ROLES = ['dosen', 'mahasiswa_berpangkat', 'mahasiswa'];
+    private const ALLOWED_ROLES = ['dosen', 'mahasiswa_berpangkat'];
 
     // Halaman utama Master TTD & PIN (Figma Section 34:11024)
     public function index(): void
     {
         Auth::requireAuth();
+        Auth::requireRole(self::ALLOWED_ROLES);
 
         $user = Auth::user();
         $userName = $user['name'] ?? 'Pengguna';
-        $userRole = $user['role'] ?? 'mahasiswa';
-
-        if (!in_array($userRole, self::ALLOWED_ROLES, true)) {
-            Session::setFlash('danger', 'Akses ditolak: Admin Jurusan tidak memiliki fitur Tanda Tangan & PIN penandatangan.');
-            $this->redirect('/dashboard');
-            return;
-        }
+        $userRole = $user['role'] ?? 'dosen';
 
         $signatureState = User::getSignatureState($user);
         $historySource = Document::signedHistoryForUser($user);
@@ -83,15 +78,9 @@ class MasterTtdController extends Controller
     public function updateSignature(): void
     {
         Auth::requireAuth();
+        Auth::requireRole(self::ALLOWED_ROLES);
 
         $user = Auth::user();
-        $userRole = $user['role'] ?? 'mahasiswa';
-
-        if (!in_array($userRole, self::ALLOWED_ROLES, true)) {
-            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak diizinkan memperbarui tanda tangan digital.');
-            $this->redirect('/dashboard');
-            return;
-        }
 
         $csrfToken = $this->scalarInput($_POST, '_csrf_token');
         if (!Csrf::validate($csrfToken)) {
@@ -106,7 +95,6 @@ class MasterTtdController extends Controller
 
         $result = User::updateSignature($user, $signatureData, $validUntil, $pin);
         if (!$result['ok']) {
-            Session::setFlash('danger', $result['error']);
             Session::set('_master_ttd_open_modal', 'ttd');
             Session::set('_master_ttd_modal_error', $result['error']);
             if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $validUntil) === 1) {
@@ -128,15 +116,9 @@ class MasterTtdController extends Controller
     public function updatePin(): void
     {
         Auth::requireAuth();
+        Auth::requireRole(self::ALLOWED_ROLES);
 
         $user = Auth::user();
-        $userRole = $user['role'] ?? 'mahasiswa';
-
-        if (!in_array($userRole, self::ALLOWED_ROLES, true)) {
-            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak diizinkan memperbarui PIN penandatangan.');
-            $this->redirect('/dashboard');
-            return;
-        }
 
         $csrfToken = $this->scalarInput($_POST, '_csrf_token');
         if (!Csrf::validate($csrfToken)) {
@@ -151,7 +133,6 @@ class MasterTtdController extends Controller
 
         $result = User::updatePin($user, $oldPin, $newPin, $confirmPin);
         if (!$result['ok']) {
-            Session::setFlash('danger', $result['error']);
             Session::set('_master_ttd_open_modal', 'pin');
             Session::set('_master_ttd_modal_error', $result['error']);
             $this->redirect('/master-ttd');
@@ -166,15 +147,9 @@ class MasterTtdController extends Controller
     public function resetPin(): void
     {
         Auth::requireAuth();
+        Auth::requireRole(self::ALLOWED_ROLES);
 
         $user = Auth::user();
-        $userRole = $user['role'] ?? 'mahasiswa';
-
-        if (!in_array($userRole, self::ALLOWED_ROLES, true)) {
-            Session::setFlash('danger', 'Akses ditolak: peran Anda tidak diizinkan mengatur ulang PIN penandatangan.');
-            $this->redirect('/dashboard');
-            return;
-        }
 
         $csrfToken = $this->scalarInput($_POST, '_csrf_token');
         if (!Csrf::validate($csrfToken)) {
@@ -189,7 +164,6 @@ class MasterTtdController extends Controller
 
         $result = User::resetPin($user, $password, $newPin, $confirmPin);
         if (!$result['ok']) {
-            Session::setFlash('danger', $result['error']);
             Session::set('_master_ttd_open_modal', 'reset_pin');
             Session::set('_master_ttd_modal_error', $result['error']);
             $this->redirect('/master-ttd');

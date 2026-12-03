@@ -12,10 +12,13 @@ $categories = [
 $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !empty($t['is_published'])));
 ?>
 <div class="document-page admin-monitoring-page tpl-admin-page">
-    <div class="page-header-strip mb-4">
-        <span class="page-eyebrow">MANAJEMEN TEMPLATE PUBLIK</span>
-        <h1 class="page-title mb-1">Template Dokumen</h1>
-        <p class="page-subtitle mb-0">Unggah PDF template resmi, atur posisi token isian otomatis (<code>{{Nama}}</code>, <code>{{NIM}}</code>, dll.), tinjau hasil pratinjau, lalu terbitkan ke mahasiswa.</p>
+    <div class="page-header-strip page-header-with-search mb-4">
+        <div>
+            <span class="page-eyebrow">MANAJEMEN TEMPLATE PUBLIK</span>
+            <h1 class="page-title mb-1">Template Dokumen</h1>
+            <p class="page-subtitle mb-0">Unggah PDF template resmi, atur posisi token isian otomatis (<code>{{Nama}}</code>, <code>{{NIM}}</code>, dll.), tinjau hasil pratinjau, lalu terbitkan ke mahasiswa.</p>
+        </div>
+        <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
     </div>
 
     <?php partial('alert'); ?>

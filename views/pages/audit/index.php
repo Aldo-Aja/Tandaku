@@ -44,10 +44,13 @@ $auditPreservedParams = array_filter([
 ], static fn($v): bool => $v !== null && $v !== '');
 ?>
 <div class="audit-trail-page">
-    <div class="audit-header-section mb-4">
-        <span class="audit-category-label">ADMIN JURUSAN TIK</span>
-        <h1 class="page-title mb-1">Dasbor (Jejak Audit Hash)</h1>
-        <p class="page-subtitle mb-0">Pelacakan integritas rantai kriptografi berkas digital dan metrik waktu proses Jurusan TIK</p>
+    <div class="audit-header-section page-header-with-search mb-4">
+        <div>
+            <span class="audit-category-label">ADMIN JURUSAN TIK</span>
+            <h1 class="page-title mb-1">Dasbor (Jejak Audit Hash)</h1>
+            <p class="page-subtitle mb-0">Pelacakan integritas rantai kriptografi berkas digital dan metrik waktu proses Jurusan TIK</p>
+        </div>
+        <?php partial('header-search', ['searchAction' => $searchAction ?? '/dashboard']); ?>
     </div>
 
     <!-- Ringkasan metrik audit (Figma 54:3807) -->
@@ -68,7 +71,7 @@ $auditPreservedParams = array_filter([
 
         <div class="col-12 col-md-4">
             <div class="audit-summary-card audit-metric-clean">
-                <span class="summary-card-label">NYANGKUT</span>
+                <span class="summary-card-label">TERTAHAN SLA</span>
                 <div class="summary-card-val audit-metric-stuck"><?= e($summary['stuck_documents']) ?></div>
             </div>
         </div>
