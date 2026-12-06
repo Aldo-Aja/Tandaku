@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    Tandaku — Dedicated Mobile UI Redesign (Strictly <= 767.98px)
    Terinspirasi dari referensi dashboard mobile modern (elevated white cards,
    soft off-white canvas, sticky topbar dengan tombol ikon bulat, full-width
@@ -2211,4 +2211,66 @@
     z-index: 10;
   }
 
+  /* 10.7 Pengesahan & TTD Massal (Mobile): Cegah Halaman Terpotong & Pastikan Tombol TTD Massal Terlihat */
+  .signing-page,
+  .admin-monitoring-page,
+  .signing-page .dashboard-table-card,
+  .admin-monitoring-page .dashboard-table-card,
+  #bulkSignForm {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .signing-page .document-table-responsive,
+  .admin-monitoring-page .document-table-responsive,
+  .table-responsive {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .signing-page .page-header-with-search,
+  .signing-header-actions {
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+    max-width: 100% !important;
+  }
+
+  .bulk-action-bar,
+  .dosen-bulk-bar {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    padding: 12px 14px !important;
+    margin: 0 0 12px 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .bulk-action-bar.d-none,
+  .dosen-bulk-bar.d-none {
+    display: none !important;
+  }
+
+  .bulk-action-bar-info {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+    min-width: 0 !important;
+  }
+
+  .bulk-action-bar-controls,
+  .btn-open-bulk-pin-modal {
+    width: 100% !important;
+    min-height: 42px !important;
+    justify-content: center !important;
+  }
 }

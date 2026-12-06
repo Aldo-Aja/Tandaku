@@ -612,8 +612,13 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  function getCanvasPoint(e) {
-    var rect = canvas.getBoundingClientRect();
+  var cachedCanvasRect = null;
+  var lastPoint = null;
+  var lastMidPoint = null;
+  var activeCanvasPointerId = null;
+
+  function getCanvasPoint(e, rectOverride) {
+    var rect = rectOverride || cachedCanvasRect || canvas.getBoundingClientRect();
     var clientX = typeof e.clientX === 'number' ? e.clientX : 0;
     var clientY = typeof e.clientY === 'number' ? e.clientY : 0;
     return {
@@ -696,9 +701,30 @@ document.addEventListener('DOMContentLoaded', function () {
   if (canvas) {
     configureCanvasContext(true);
 
-    canvas.addEventListener('pointerdown', function (e) {
-      if (e.button !== undefined && e.button !== 0) {
+    function drawSmoothSegment(pt) {
+      if (!lastPoint || !lastMidPoint) {
+        lastPoint = pt;
+        lastMidPoint = pt;
         return;
+      }
+      var mid = {
+        x: (lastPoint.x + pt.x) * 0.5,
+        y: (lastPoint.y + pt.y) * 0.5
+      };
+      ctx.beginPath();
+      ctx.moveTo(lastMidPoint.x, lastMidPoint.y);
+      ctx.quadraticCurveTo(lastPoint.x, lastPoint.y, mid.x, mid.y);
+      ctx.stroke();
+      lastPoint = pt;
+      lastMidPoint = mid;
+    }
+
+    canvas.addEventListener('pointerdown', function (e) {
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') {
+        return;
+      }
+      if (typeof e.preventDefault === 'function') {
+        e.preventDefault();
       }
       configureCanvasContext(!hasDrawnSignature);
       if (!ctx) {
@@ -706,11 +732,15 @@ document.addEventListener('DOMContentLoaded', function () {
       }
       isDrawing = true;
       hasDrawnSignature = true;
+      activeCanvasPointerId = e.pointerId !== undefined ? e.pointerId : null;
+      cachedCanvasRect = canvas.getBoundingClientRect();
       hideTtdError();
       if (canvasPlaceholder) {
         canvasPlaceholder.classList.add('d-none');
       }
-      var pt = getCanvasPoint(e);
+      var pt = getCanvasPoint(e, cachedCanvasRect);
+      lastPoint = pt;
+      lastMidPoint = pt;
       ctx.beginPath();
       ctx.moveTo(pt.x, pt.y);
       ctx.lineTo(pt.x + 0.01, pt.y + 0.01);
@@ -722,23 +752,44 @@ document.addEventListener('DOMContentLoaded', function () {
           // Abaikan bila tidak didukung
         }
       }
-    });
+    }, { passive: false });
 
     canvas.addEventListener('pointermove', function (e) {
       if (!isDrawing || !ctx) {
         return;
       }
-      var pt = getCanvasPoint(e);
-      ctx.lineTo(pt.x, pt.y);
-      ctx.stroke();
-    });
-
-    function stopDrawing() {
-      if (isDrawing) {
-        isDrawing = false;
-        if (ctx) {
-          ctx.closePath();
+      if (activeCanvasPointerId !== null && e.pointerId !== undefined && e.pointerId !== activeCanvasPointerId) {
+        return;
+      }
+      if (typeof e.preventDefault === 'function') {
+        e.preventDefault();
+      }
+      var events = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
+      if (events && events.length > 0) {
+        for (var i = 0; i < events.length; i++) {
+          drawSmoothSegment(getCanvasPoint(events[i], cachedCanvasRect));
         }
+      } else {
+        drawSmoothSegment(getCanvasPoint(e, cachedCanvasRect));
+      }
+    }, { passive: false });
+
+    function stopDrawing(e) {
+      if (activeCanvasPointerId !== null && e && e.pointerId !== undefined && e.pointerId !== activeCanvasPointerId) {
+        return;
+      }
+      if (isDrawing) {
+        if (ctx && lastPoint && lastMidPoint) {
+          ctx.beginPath();
+          ctx.moveTo(lastMidPoint.x, lastMidPoint.y);
+          ctx.lineTo(lastPoint.x, lastPoint.y);
+          ctx.stroke();
+        }
+        isDrawing = false;
+        lastPoint = null;
+        lastMidPoint = null;
+        cachedCanvasRect = null;
+        activeCanvasPointerId = null;
       }
     }
 
