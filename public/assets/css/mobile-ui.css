@@ -1548,6 +1548,7 @@
   .account-form-footer a,
   .admin-preview-modal-footer button,
   .admin-preview-modal-footer a,
+  .admin-preview-modal-footer .admin-accepted-pill,
   .template-preview-modal-footer button,
   .template-preview-modal-footer a,
   .modal-footer:has(> :nth-child(2)) button,
@@ -1769,6 +1770,7 @@
     gap: 10px !important;
     margin-bottom: 14px !important;
   }
+
   /* ========================================================================
      10. Mobile-Only Upgrades: KPI Pill, Pagination, Preview Modal, Template Flow & Fit-Screen
      ======================================================================== */
@@ -1965,6 +1967,35 @@
     font-size: 12.5px;
     font-weight: 700;
     text-align: center;
+  }
+
+  /* 10.3 Admin Incoming Preview Modal (Mobile: Sheet Putih Full & Pill Rapi) */
+  .admin-preview-modal-body {
+    display: block !important;
+    padding: 14px !important;
+  }
+
+  .admin-preview-sheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    margin: 0 auto !important;
+    padding: 22px 18px !important;
+    border-radius: 8px !important;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+
+  .admin-accepted-pill {
+    height: auto !important;
+    min-height: 42px !important;
+    padding: 6px 12px !important;
+    border-radius: 10px !important;
+    white-space: normal !important;
+    text-align: center !important;
+    justify-content: center !important;
+    line-height: 1.25 !important;
+    max-width: 100% !important;
   }
 
 }

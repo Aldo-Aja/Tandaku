@@ -260,31 +260,81 @@ document.addEventListener('DOMContentLoaded', async () => {
             pin.style.fontFamily = 'var(--font-mono, monospace)';
             pin.style.fontSize = '12px';
             pin.style.fontWeight = '700';
-            pin.style.cursor = 'move';
+            pin.style.cursor = 'grab';
             pin.style.userSelect = 'none';
+            pin.style.webkitUserSelect = 'none';
+            pin.style.touchAction = 'none';
             pin.style.whiteSpace = 'nowrap';
+            pin.style.willChange = 'transform';
             pin.textContent = meta.sample;
 
             pin.addEventListener('pointerdown', (e) => {
+                if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
                 e.preventDefault();
+                e.stopPropagation();
+
                 const rect = frame.getBoundingClientRect();
+                const frameW = Math.max(1, rect.width);
+                const frameH = Math.max(1, rect.height);
                 const startX = e.clientX;
                 const startY = e.clientY;
                 const origX = f.x;
                 const origY = f.y;
-                const onMove = (me) => {
-                    f.x = Math.max(0, Math.min(0.92, origX + (me.clientX - startX) / Math.max(1, rect.width)));
-                    f.y = Math.max(0, Math.min(0.95, origY + (me.clientY - startY) / Math.max(1, rect.height)));
-                    pin.style.left = `${(f.x * 100).toFixed(4)}%`;
-                    pin.style.top = `${(f.y * 100).toFixed(4)}%`;
+                const activePointerId = e.pointerId;
+                let rafId = 0;
+                let pendingDx = 0;
+                let pendingDy = 0;
+
+                pin.style.cursor = 'grabbing';
+                pin.style.zIndex = '20';
+                if (typeof pin.setPointerCapture === 'function' && activePointerId !== undefined) {
+                    try { pin.setPointerCapture(activePointerId); } catch {}
+                }
+
+                const applyTransform = () => {
+                    rafId = 0;
+                    pin.style.transform = `translate3d(${pendingDx.toFixed(2)}px, ${pendingDy.toFixed(2)}px, 0)`;
                 };
-                const onUp = () => {
+
+                const onMove = (me) => {
+                    if (activePointerId !== undefined && me.pointerId !== undefined && me.pointerId !== activePointerId) return;
+                    me.preventDefault();
+                    const nextX = Math.max(0, Math.min(0.92, origX + (me.clientX - startX) / frameW));
+                    const nextY = Math.max(0, Math.min(0.95, origY + (me.clientY - startY) / frameH));
+                    f.x = nextX;
+                    f.y = nextY;
+                    pendingDx = (nextX - origX) * frameW;
+                    pendingDy = (nextY - origY) * frameH;
+                    if (!rafId) {
+                        rafId = window.requestAnimationFrame(applyTransform);
+                    }
+                };
+
+                const onUp = (ue) => {
+                    if (activePointerId !== undefined && ue && ue.pointerId !== undefined && ue.pointerId !== activePointerId) return;
+                    if (rafId) {
+                        window.cancelAnimationFrame(rafId);
+                        rafId = 0;
+                    }
+                    pin.style.transform = '';
+                    pin.style.cursor = 'grab';
+                    pin.style.zIndex = '';
                     window.removeEventListener('pointermove', onMove);
                     window.removeEventListener('pointerup', onUp);
+                    window.removeEventListener('pointercancel', onUp);
+                    if (typeof pin.releasePointerCapture === 'function' && activePointerId !== undefined) {
+                        try {
+                            if (pin.hasPointerCapture && pin.hasPointerCapture(activePointerId)) {
+                                pin.releasePointerCapture(activePointerId);
+                            }
+                        } catch {}
+                    }
                     syncJson();
                 };
-                window.addEventListener('pointermove', onMove);
+
+                window.addEventListener('pointermove', onMove, { passive: false });
                 window.addEventListener('pointerup', onUp);
+                window.addEventListener('pointercancel', onUp);
             });
             layer.appendChild(pin);
         });
