@@ -985,14 +985,74 @@
             }
         }
 
+        const detailCol = document.getElementById('revisionDetailCol');
+        const mobileBackdrop = document.getElementById('revisionMobileBackdrop');
+        const mobileCloseBtn = document.getElementById('revisionMobileCloseBtn');
+        let savedMobileScrollY = 0;
+        let isMobileDetailOpen = false;
+
+        function isMobileViewport() {
+            return window.innerWidth < 768;
+        }
+
+        function openMobileDetailModal() {
+            if (!isMobileViewport() || !detailCol || isMobileDetailOpen) {
+                return;
+            }
+            savedMobileScrollY = window.scrollY || window.pageYOffset || 0;
+            isMobileDetailOpen = true;
+            if (mobileBackdrop) {
+                mobileBackdrop.classList.add('is-open');
+            }
+            detailCol.classList.add('is-mobile-open');
+            if (detailPanel) {
+                detailPanel.scrollTop = 0;
+            }
+            document.documentElement.style.overflow = 'hidden';
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeMobileDetailModal() {
+            if (!detailCol || !isMobileDetailOpen) {
+                return;
+            }
+            isMobileDetailOpen = false;
+            detailCol.classList.remove('is-mobile-open');
+            if (mobileBackdrop) {
+                mobileBackdrop.classList.remove('is-open');
+            }
+            document.documentElement.style.overflow = '';
+            document.body.style.overflow = '';
+            window.scrollTo(0, savedMobileScrollY);
+        }
+
+        if (mobileCloseBtn) {
+            mobileCloseBtn.addEventListener('click', closeMobileDetailModal);
+        }
+        if (mobileBackdrop) {
+            mobileBackdrop.addEventListener('click', closeMobileDetailModal);
+        }
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && isMobileDetailOpen) {
+                closeMobileDetailModal();
+            }
+        });
+        window.addEventListener('resize', () => {
+            if (!isMobileViewport() && isMobileDetailOpen) {
+                closeMobileDetailModal();
+            }
+        });
+
         cards.forEach((card) => {
             card.addEventListener('click', () => {
                 selectRevision(parseInt(card.getAttribute('data-index') || '0', 10));
+                openMobileDetailModal();
             });
             card.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     selectRevision(parseInt(card.getAttribute('data-index') || '0', 10));
+                    openMobileDetailModal();
                 }
             });
         });

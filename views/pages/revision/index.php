@@ -152,9 +152,13 @@ $initialNoteValue = (string) ($activeRev['student_note'] ?? '');
                 </div>
             </div>
 
-            <!-- Kolom Kanan: Panel Detail Revisi & Unggah Ulang -->
-            <div class="revision-detail-col">
+            <!-- Backdrop & Kolom Kanan: Panel Detail Revisi & Unggah Ulang (Modal di Mobile) -->
+            <div class="revision-mobile-backdrop d-md-none" id="revisionMobileBackdrop" aria-hidden="true"></div>
+            <div class="revision-detail-col" id="revisionDetailCol">
                 <section class="revision-detail-panel <?= $isSelesai ? 'is-completed-panel' : '' ?> <?= !$hasVisibleInTab ? 'd-none' : '' ?>" id="revisionDetailPanel" aria-labelledby="detailPanelTitle">
+                    <button type="button" class="revision-mobile-close-btn d-md-none" id="revisionMobileCloseBtn" aria-label="Tutup detail revisi">
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
                     <form action="/revisi" method="POST" enctype="multipart/form-data" id="revisionForm" novalidate>
                         <?= \App\Helpers\Csrf::field() ?>
                         <input type="hidden" name="rev_id" id="revisionIdInput" value="<?= e($activeRev['id']) ?>">

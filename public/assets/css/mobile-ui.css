@@ -1998,4 +1998,217 @@
     max-width: 100% !important;
   }
 
+  /* 10.4 Template Dokumen: Panah Proses Pengiriman ke Bawah & Terpusat (Mobile) */
+  .template-flow-track {
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 4px !important;
+    width: 100% !important;
+    margin-top: 6px !important;
+  }
+
+  .template-flow-step {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 4px !important;
+    width: 100% !important;
+  }
+
+  .template-flow-dashed-arrow {
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    height: 18px !important;
+  }
+
+  .template-flow-dash-seg {
+    flex: none !important;
+    width: 0 !important;
+    height: 9px !important;
+    border-top: none !important;
+    border-left: 1.5px dashed var(--color-text-muted) !important;
+  }
+
+  .template-flow-chevron {
+    margin-left: 0 !important;
+    margin-top: -2px !important;
+    transform: rotate(90deg);
+    line-height: 1 !important;
+  }
+
+  /* 10.5 Fix Layar HP Kecil: Cegah Konten & PDF Terpotong Horizontal */
+  .submission-page,
+  .submission-grid,
+  .submission-card-box,
+  .submission-field-group,
+  .submission-upload-group,
+  .submission-review-box,
+  .submission-review-toolbar,
+  .submission-review-file-wrap {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .submission-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 14px !important;
+  }
+
+  .submission-meta-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+
+  .submission-card-box {
+    padding: 16px 14px !important;
+  }
+
+  .submission-review-box {
+    padding: 12px !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .submission-review-toolbar {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  .submission-review-file-wrap {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+  }
+
+  .submission-review-file-badge {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+  }
+
+  .submission-review-file-name {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  .submission-pdf-viewer-frame {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: 380px !important;
+    display: block !important;
+  }
+
+  /* 10.6 Catatan Revisi: Detail Revisi jadi Popup Modal Smooth di Mobile */
+  .revision-mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.55);
+    z-index: 1050;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.24s ease, visibility 0.24s ease;
+  }
+
+  .revision-mobile-backdrop.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .revision-detail-col {
+    display: flex !important;
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 1055 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 14px !important;
+    overflow: hidden !important;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.24s ease, visibility 0.24s ease;
+  }
+
+  .revision-detail-col.is-mobile-open {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .revision-detail-col .revision-detail-panel {
+    position: relative !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: calc(var(--app-full-vh, 100vh) - 28px) !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 16px !important;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25) !important;
+    pointer-events: none;
+    transform: translateY(18px) scale(0.97);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .revision-detail-col.is-mobile-open .revision-detail-panel {
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+  }
+
+  .revision-detail-col.is-mobile-open .revision-detail-header {
+    padding-right: 40px !important;
+  }
+
+  .revision-note-meta {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 4px !important;
+    margin-bottom: 6px !important;
+  }
+
+  .revision-note-label {
+    line-height: 1.35 !important;
+    margin-bottom: 0 !important;
+  }
+
+  .revision-note-counter {
+    align-self: flex-end !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+  }
+
+  .revision-mobile-close-btn {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border-strong);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    cursor: pointer;
+    z-index: 10;
+  }
+
 }
