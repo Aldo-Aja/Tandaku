@@ -167,7 +167,95 @@ $formatDisplayDate = static function (string $iso): string {
         <?php endif; ?>
 
         <!-- Tabel Data Pengguna -->
-        <div class="table-responsive role-users-table-wrap">
+        <!-- Kartu Pengguna Khusus Mobile (d-md-none) -->
+        <div class="d-md-none mob-doc-page-list">
+            <?php if (empty($users)): ?>
+                <div class="mob-empty-box">
+                    <?php
+                    partial('empty-state', [
+                        'title'      => 'Belum Ada Pengguna',
+                        'subtitle'   => !empty($hasFilters) ? 'Tidak ada data pengguna yang cocok dengan filter atau pencarian saat ini.' : 'Belum ada akun terdaftar pada kelompok peran ini.',
+                        'resetUrl'   => !empty($hasFilters) ? $resetUrl : '',
+                        'resetLabel' => 'Atur Ulang Filter',
+                    ]);
+                    ?>
+                </div>
+            <?php else: ?>
+                <div class="mob-doc-list">
+                    <?php foreach ($users as $u):
+                        $targetId = (int) ($u['id'] ?? 0);
+                        $isSelf = ($targetId === $currentAdminId);
+                        $isActive = (($u['status'] ?? 'active') === 'active');
+                        $hasPosition = (($u['position_name'] ?? '') !== '')
+                            && ($group === 'dosen' || ($u['role'] ?? '') === 'mahasiswa_berpangkat');
+                    ?>
+                        <article class="mob-doc-item">
+                            <div class="mob-doc-item-top">
+                                <span class="mob-doc-code font-mono"><?= e($cfg['idLabel']) ?>: <?= e(($u['nim_nip'] ?? '') !== '' ? $u['nim_nip'] : '—') ?></span>
+                                <?php if ($isActive): ?>
+                                    <span class="role-status-badge is-active"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> <span>Aktif</span></span>
+                                <?php else: ?>
+                                    <span class="role-status-badge is-inactive"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> <span>Nonaktif</span></span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="mob-doc-title"><?= e($u['name']) ?></div>
+                            <div class="mob-doc-meta-row">
+                                <span class="font-mono"><?= e($u['email']) ?></span>
+                            </div>
+                            <div class="mob-doc-meta-row">
+                                <span><?= e(($u['prodi'] ?? '') !== '' ? $u['prodi'] : '—') ?><?= (!empty($cfg['showKelasColumn']) && ($u['kelas'] ?? '') !== '') ? ' | ' . e($u['kelas']) : '' ?></span>
+                                <?php if (!empty($cfg['showRoleColumn'])): ?>
+                                    <span><?= e($u['role_label']) ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <?php if ($hasPosition): ?>
+                                <div>
+                                    <span class="role-position-pill <?= !empty($u['position_is_active']) ? 'is-active' : 'is-expired' ?>">
+                                        <?= e($u['position_name']) ?>
+                                    </span>
+                                </div>
+                            <?php endif; ?>
+                            <div class="mob-doc-item-foot">
+                                <?php if ($isSelf): ?>
+                                    <span class="role-protected-tag"><i class="fa-solid fa-user-shield" aria-hidden="true"></i> Akun Anda</span>
+                                <?php else: ?>
+                                    <span class="mob-doc-ver"><?= e($u['role_label'] ?? '') ?></span>
+                                <?php endif; ?>
+                                <div class="mob-doc-btn-group">
+                                    <?php if (!$isSelf && ($superAdminView || $group !== 'admin')): ?>
+                                        <?php if ($isActive): ?>
+                                            <button
+                                                type="button"
+                                                class="mob-doc-action-btn"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalDeactiveAccount"
+                                                data-deactive-user-id="<?= $targetId ?>"
+                                                data-deactive-user-name="<?= e((string) $u['name']) ?>"
+                                                data-deactive-user-group="<?= e((string) $group) ?>"
+                                            >Nonaktifkan</button>
+                                        <?php else: ?>
+                                            <form action="/peran/status" method="POST" class="d-inline m-0">
+                                                <?= Csrf::field() ?>
+                                                <input type="hidden" name="target_user_id" value="<?= $targetId ?>">
+                                                <input type="hidden" name="status" value="active">
+                                                <input type="hidden" name="group" value="<?= e((string) $group) ?>">
+                                                <button type="submit" class="mob-doc-action-btn is-primary">Aktifkan</button>
+                                            </form>
+                                        <?php endif; ?>
+                                    <?php endif; ?>
+                                    <?php if (!empty($cfg['canEdit'])): ?>
+                                        <a href="<?= e($cfg['editPath'] . '?id=' . $targetId) ?>" class="mob-doc-action-btn">Ubah</a>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <!-- Tabel Desktop (100% Asli, d-none d-md-block) -->
+        <div class="table-responsive role-users-table-wrap d-none d-md-block">
             <table class="table document-table role-users-table mb-0 align-middle">
                 <thead>
                     <tr>

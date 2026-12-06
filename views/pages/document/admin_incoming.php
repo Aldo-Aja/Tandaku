@@ -179,7 +179,81 @@ $previewPayloads = [];
             </div>
         </form>
 
-        <div class="table-responsive document-table-responsive">
+        <!-- Tampilan Kartu Khusus Mobile (d-md-none) -->
+        <div class="d-md-none mob-doc-page-list">
+            <?php if (empty($docsList)): ?>
+                <div class="mob-empty-box">
+                    <?php
+                    $emptySubtitleMob = !empty($hasFilters)
+                        ? 'Tidak ada dokumen masuk yang sesuai dengan filter atau pencarian saat ini.'
+                        : 'Belum ada dokumen masuk yang terdaftar di sistem.';
+                    partial('empty-state', [
+                        'title'      => 'Belum Ada Berkas',
+                        'subtitle'   => $emptySubtitleMob,
+                        'resetUrl'   => !empty($hasFilters) ? $resetUrl : '',
+                        'resetLabel' => 'Atur Ulang Filter',
+                    ]);
+                    ?>
+                </div>
+            <?php else: ?>
+                <div class="mob-doc-list">
+                    <?php foreach ($docsList as $doc):
+                        $docCode = (string) ($doc['id'] ?? '');
+                        $isVerified = !empty($doc['admin_verified']);
+                        $incomingStatus = strtoupper((string) ($doc['incoming_status'] ?? ($isVerified ? 'DITERIMA' : 'MENUNGGU BERKAS')));
+                        $canAccept = !empty($doc['can_accept']);
+                        $detailUrl = '/pelacakan/detail?id=' . rawurlencode($docCode);
+                    ?>
+                        <article class="mob-doc-item">
+                            <div class="mob-doc-item-top">
+                                <span class="mob-doc-code font-mono"><?= e($docCode) ?> | <?= e($doc['version']) ?></span>
+                                <?php if ($incomingStatus === 'PERLU REVISI'): ?>
+                                    <span class="status-badge bg-status-danger text-status-danger"><span class="status-badge-text">PERLU REVISI</span></span>
+                                <?php elseif ($incomingStatus === 'SELESAI'): ?>
+                                    <span class="status-badge bg-status-success text-status-success"><span class="status-badge-text">SELESAI</span></span>
+                                <?php elseif ($isVerified): ?>
+                                    <span class="status-badge bg-status-success text-status-success"><span class="status-badge-text">DITERIMA</span></span>
+                                <?php else: ?>
+                                    <span class="status-badge bg-status-warning text-status-warning"><span class="status-badge-text">MENUNGGU BERKAS</span></span>
+                                <?php endif; ?>
+                            </div>
+                            <a href="<?= e($detailUrl) ?>" class="mob-doc-title"><?= e($doc['title']) ?></a>
+                            <div class="mob-doc-meta-row">
+                                <span><i class="fa-regular fa-user" aria-hidden="true"></i> <?= e($doc['submitter']) ?></span>
+                                <span class="font-mono"><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= e($doc['submitted_at']) ?></span>
+                            </div>
+                            <div class="mob-doc-meta-row">
+                                <span><?= e($doc['stage']) ?><?= !empty($doc['signer']) ? ' | ' . e($doc['signer']) : '' ?></span>
+                            </div>
+                            <div class="mob-doc-item-foot">
+                                <span class="mob-doc-ver"><?= e($doc['days_waiting'] ?? '') ?></span>
+                                <div class="mob-doc-btn-group">
+                                    <?php if ($canAccept): ?>
+                                        <form action="/dokumen/terima" method="POST" class="d-inline m-0" data-confirm-accept-form data-doc-code="<?= e($docCode) ?>" data-doc-title="<?= e($doc['title']) ?>">
+                                            <?= \App\Helpers\Csrf::field() ?>
+                                            <input type="hidden" name="doc_id" value="<?= e($docCode) ?>">
+                                            <button type="submit" class="mob-doc-action-btn is-primary">Terima</button>
+                                        </form>
+                                    <?php endif; ?>
+                                    <button
+                                        type="button"
+                                        class="mob-doc-action-btn btn-admin-preview-doc"
+                                        data-doc-code="<?= e($docCode) ?>"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#adminIncomingPreviewModal"
+                                    >
+                                        <i class="fa-regular fa-eye" aria-hidden="true"></i> Detail
+                                    </button>
+                                </div>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <!-- Tabel Desktop (100% Asli, d-none d-md-block) -->
+        <div class="table-responsive document-table-responsive d-none d-md-block">
             <table class="table document-table admin-monitoring-table mb-0 align-middle">
                 <thead>
                     <tr>

@@ -28,16 +28,28 @@ $roleCountLabel = $superAdminView ? '3 Peran Sistem' : '2 Peran Sistem';
     <!-- Ringkasan Statistik Peran -->
     <div class="role-summary-strip" aria-label="Ringkasan statistik peran">
         <div class="role-summary-card">
-            <span class="role-summary-label">TOTAL PERAN</span>
+            <div class="metric-item-head">
+                <span class="role-summary-label">TOTAL PERAN</span>
+                <span class="metric-icon-badge is-purple"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></span>
+            </div>
             <div class="role-summary-val"><?= e($summary['total_roles']) ?></div>
+            <span class="summary-card-sub">Peran terdaftar di sistem</span>
         </div>
         <div class="role-summary-card">
-            <span class="role-summary-label">TOTAL PENGGUNA</span>
+            <div class="metric-item-head">
+                <span class="role-summary-label">TOTAL PENGGUNA</span>
+                <span class="metric-icon-badge is-amber"><i class="fa-regular fa-user" aria-hidden="true"></i></span>
+            </div>
             <div class="role-summary-val font-mono"><?= e($summary['total_users']) ?></div>
+            <span class="summary-card-sub">Akun civitas akademika</span>
         </div>
         <div class="role-summary-card">
-            <span class="role-summary-label">PERAN AKTIF</span>
+            <div class="metric-item-head">
+                <span class="role-summary-label">PERAN AKTIF</span>
+                <span class="metric-icon-badge is-emerald"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
+            </div>
             <div class="role-summary-val is-active-metric"><?= e($summary['active_roles']) ?></div>
+            <span class="summary-card-sub">Peran aktif beroperasi</span>
         </div>
     </div>
 
@@ -56,7 +68,35 @@ $roleCountLabel = $superAdminView ? '3 Peran Sistem' : '2 Peran Sistem';
         </div>
 
         <div class="card-body p-0">
-            <div class="table-responsive">
+            <!-- Kartu Peran Khusus Mobile (d-md-none) -->
+            <div class="d-md-none mob-doc-page-list">
+                <div class="mob-doc-list">
+                    <?php foreach ($roles as $role): ?>
+                        <article class="mob-doc-item">
+                            <div class="mob-doc-item-top">
+                                <span class="tier-badge <?= e($role['tier_class']) ?>"><?= e($role['tier']) ?></span>
+                                <span class="badge-status-active">
+                                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                                    <span><?= e($role['status']) ?></span>
+                                </span>
+                            </div>
+                            <a href="<?= e($role['url']) ?>" class="mob-doc-title"><?= e($role['name']) ?></a>
+                            <div class="mob-doc-meta-row">
+                                <span><?= e($role['description']) ?></span>
+                            </div>
+                            <div class="mob-doc-item-foot">
+                                <span class="mob-doc-ver font-mono"><?= e((string) $role['users_count']) ?> Pengguna</span>
+                                <a href="<?= e($role['url']) ?>" class="mob-doc-action-btn is-primary">
+                                    Buka <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                                </a>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+
+            <!-- Tabel Desktop (100% Asli, d-none d-md-block) -->
+            <div class="table-responsive d-none d-md-block">
                 <table class="table document-table role-list-table mb-0 align-middle">
                     <thead>
                         <tr>

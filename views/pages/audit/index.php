@@ -50,26 +50,38 @@ $auditPreservedParams = array_filter([
         <p class="page-subtitle mb-0">Pelacakan integritas rantai kriptografi berkas digital dan metrik waktu proses Jurusan TIK</p>
     </div>
 
-    <!-- Ringkasan metrik audit (Figma 54:3807) -->
+    <!-- Ringkasan metrik audit -->
     <div class="row g-2 g-md-4 mb-3 mb-md-4 audit-summary-strip">
         <div class="col-4">
             <div class="audit-summary-card audit-metric-clean">
-                <span class="summary-card-label">TOTAL DOKUMEN</span>
+                <div class="metric-item-head">
+                    <span class="summary-card-label">TOTAL DOKUMEN</span>
+                    <span class="metric-icon-badge is-purple"><i class="fa-regular fa-folder-open" aria-hidden="true"></i></span>
+                </div>
                 <div class="summary-card-val"><?= e($summary['total_documents']) ?></div>
+                <span class="summary-card-sub">Dokumen terdaftar di sistem</span>
             </div>
         </div>
 
         <div class="col-4">
             <div class="audit-summary-card audit-metric-clean">
-                <span class="summary-card-label">RATA-RATA DURASI</span>
+                <div class="metric-item-head">
+                    <span class="summary-card-label">RATA-RATA DURASI</span>
+                    <span class="metric-icon-badge is-amber"><i class="fa-regular fa-clock" aria-hidden="true"></i></span>
+                </div>
                 <div class="summary-card-val"><?= e($summary['average_duration']) ?></div>
+                <span class="summary-card-sub">Rata-rata waktu proses berkas</span>
             </div>
         </div>
 
         <div class="col-4">
             <div class="audit-summary-card audit-metric-clean">
-                <span class="summary-card-label">TERTAHAN SLA</span>
+                <div class="metric-item-head">
+                    <span class="summary-card-label">TERTAHAN SLA</span>
+                    <span class="metric-icon-badge is-rose"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span>
+                </div>
                 <div class="summary-card-val audit-metric-stuck"><?= e($summary['stuck_documents']) ?></div>
+                <span class="summary-card-sub">Melewati batas SLA prodi</span>
             </div>
         </div>
     </div>
