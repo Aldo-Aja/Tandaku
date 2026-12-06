@@ -223,4 +223,40 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   });
+
+  // Lompat halaman pagination: otomatis clamp ke [1..maxPage] tanpa notifikasi penolakan
+  document.querySelectorAll('[data-pagination-jump]').forEach((form) => {
+    const input = form.querySelector('.pagination-jump-input');
+    const maxPage = Math.max(1, parseInt(form.getAttribute('data-max-page') || '1', 10) || 1);
+    if (!input) return;
+
+    const initialValue = input.value;
+
+    const clampValue = () => {
+      const parsed = parseInt((input.value || '').replace(/[^\d]/g, ''), 10);
+      if (Number.isNaN(parsed) || parsed < 1) {
+        input.value = '1';
+      } else if (parsed > maxPage) {
+        input.value = String(maxPage);
+      } else {
+        input.value = String(parsed);
+      }
+      return input.value;
+    };
+
+    input.addEventListener('input', () => {
+      input.value = input.value.replace(/[^\d]/g, '');
+    });
+
+    form.addEventListener('submit', () => {
+      clampValue();
+    });
+
+    input.addEventListener('change', () => {
+      const clamped = clampValue();
+      if (clamped !== initialValue) {
+        form.submit();
+      }
+    });
+  });
 });

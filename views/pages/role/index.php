@@ -25,8 +25,35 @@ $roleCountLabel = $superAdminView ? '3 Peran Sistem' : '2 Peran Sistem';
         </div>
     </div>
 
-    <!-- Ringkasan Statistik Peran -->
-    <div class="role-summary-strip" aria-label="Ringkasan statistik peran">
+    <!-- Ringkasan Statistik Peran (Mobile: KPI Pill Baru, Desktop: Asli) -->
+    <div class="d-md-none d-grid gap-2 mb-3" aria-label="Ringkasan statistik peran">
+        <?php partial('metric-card', [
+            'label'   => 'TOTAL PERAN',
+            'value'   => (string) ($summary['total_roles'] ?? '0 Peran'),
+            'sub'     => 'Peran terdaftar di sistem',
+            'icon'    => 'fa-solid fa-layer-group',
+            'tone'    => 'purple',
+            'variant' => 'mobile',
+        ]); ?>
+        <?php partial('metric-card', [
+            'label'   => 'TOTAL PENGGUNA',
+            'value'   => (string) ($summary['total_users'] ?? '0 Akun'),
+            'sub'     => 'Akun civitas akademika',
+            'icon'    => 'fa-regular fa-user',
+            'tone'    => 'amber',
+            'variant' => 'mobile',
+        ]); ?>
+        <?php partial('metric-card', [
+            'label'   => 'PERAN AKTIF',
+            'value'   => (string) ($summary['active_roles'] ?? '0 Aktif'),
+            'sub'     => 'Peran aktif beroperasi',
+            'icon'    => 'fa-solid fa-shield-halved',
+            'tone'    => 'emerald',
+            'variant' => 'mobile',
+        ]); ?>
+    </div>
+
+    <div class="role-summary-strip d-none d-md-grid" aria-label="Ringkasan statistik peran">
         <div class="role-summary-card">
             <div class="metric-item-head">
                 <span class="role-summary-label">TOTAL PERAN</span>

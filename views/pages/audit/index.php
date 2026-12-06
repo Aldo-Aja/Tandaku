@@ -50,8 +50,35 @@ $auditPreservedParams = array_filter([
         <p class="page-subtitle mb-0">Pelacakan integritas rantai kriptografi berkas digital dan metrik waktu proses Jurusan TIK</p>
     </div>
 
-    <!-- Ringkasan metrik audit -->
-    <div class="row g-2 g-md-4 mb-3 mb-md-4 audit-summary-strip">
+    <!-- Ringkasan metrik audit (Mobile: KPI Pill Baru, Desktop: Asli) -->
+    <div class="d-md-none d-grid gap-2 mb-3">
+        <?php partial('metric-card', [
+            'label'   => 'TOTAL DOKUMEN',
+            'value'   => (string) ($summary['total_documents'] ?? '0'),
+            'sub'     => 'Dokumen terdaftar di sistem',
+            'icon'    => 'fa-regular fa-folder-open',
+            'tone'    => 'purple',
+            'variant' => 'mobile',
+        ]); ?>
+        <?php partial('metric-card', [
+            'label'   => 'RATA-RATA DURASI',
+            'value'   => (string) ($summary['average_duration'] ?? '-'),
+            'sub'     => 'Rata-rata waktu proses berkas',
+            'icon'    => 'fa-regular fa-clock',
+            'tone'    => 'amber',
+            'variant' => 'mobile',
+        ]); ?>
+        <?php partial('metric-card', [
+            'label'   => 'TERTAHAN SLA',
+            'value'   => (string) ($summary['stuck_documents'] ?? '0'),
+            'sub'     => 'Melewati batas SLA prodi',
+            'icon'    => 'fa-solid fa-triangle-exclamation',
+            'tone'    => 'rose',
+            'variant' => 'mobile',
+        ]); ?>
+    </div>
+
+    <div class="row g-2 g-md-4 mb-3 mb-md-4 audit-summary-strip d-none d-md-flex">
         <div class="col-4">
             <div class="audit-summary-card audit-metric-clean">
                 <div class="metric-item-head">

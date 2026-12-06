@@ -81,49 +81,38 @@ $emptySubtitle = $isDosenBranch
 
     <!-- 2. 2x2 KPI Stat Cards (4 metrik identik dengan Web) -->
     <section class="mob-kpi-grid" aria-label="Ringkasan status pengajuan">
-        <div class="mob-kpi-card">
-            <div class="mob-kpi-head">
-                <span class="mob-kpi-label"><?= e($metrics['total']['label'] ?? 'TOTAL PENGAJUAN') ?></span>
-                <span class="mob-kpi-icon is-purple"><i class="fa-regular fa-folder-open" aria-hidden="true"></i></span>
-            </div>
-            <div class="mob-kpi-val-row">
-                <span class="mob-kpi-num"><?= e($metrics['total']['count'] ?? '0 Berkas') ?></span>
-            </div>
-            <span class="mob-kpi-sub"><?= e($metrics['total']['sub'] ?? 'Dokumen terdaftar di sistem') ?></span>
-        </div>
-
-        <div class="mob-kpi-card">
-            <div class="mob-kpi-head">
-                <span class="mob-kpi-label"><?= e($metrics['waiting']['label'] ?? 'MENUNGGU TTD') ?></span>
-                <span class="mob-kpi-icon is-amber"><i class="fa-regular fa-clock" aria-hidden="true"></i></span>
-            </div>
-            <div class="mob-kpi-val-row">
-                <span class="mob-kpi-num"><?= e($metrics['waiting']['count'] ?? '0 Berkas') ?></span>
-            </div>
-            <span class="mob-kpi-sub"><?= e($metrics['waiting']['sub'] ?? 'Dalam antrean verifikasi penandatangan') ?></span>
-        </div>
-
-        <div class="mob-kpi-card">
-            <div class="mob-kpi-head">
-                <span class="mob-kpi-label"><?= e($metrics['revision']['label'] ?? 'PERLU REVISI') ?></span>
-                <span class="mob-kpi-icon is-rose"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></span>
-            </div>
-            <div class="mob-kpi-val-row">
-                <span class="mob-kpi-num"><?= e($metrics['revision']['count'] ?? '0 Berkas') ?></span>
-            </div>
-            <span class="mob-kpi-sub"><?= e($metrics['revision']['sub'] ?? 'Tidak ada catatan revisi tertunda') ?></span>
-        </div>
-
-        <div class="mob-kpi-card">
-            <div class="mob-kpi-head">
-                <span class="mob-kpi-label"><?= e($metrics['completed']['label'] ?? 'SELESAI DISAHKAN') ?></span>
-                <span class="mob-kpi-icon is-emerald"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
-            </div>
-            <div class="mob-kpi-val-row">
-                <span class="mob-kpi-num"><?= e($metrics['completed']['count'] ?? '0 Berkas') ?></span>
-            </div>
-            <span class="mob-kpi-sub"><?= e($metrics['completed']['sub'] ?? 'Dokumen sah & terenkripsi') ?></span>
-        </div>
+        <?php partial('metric-card', [
+            'label'   => $metrics['total']['label'] ?? 'TOTAL PENGAJUAN',
+            'value'   => $metrics['total']['count'] ?? '0 Berkas',
+            'sub'     => $metrics['total']['sub'] ?? 'Dokumen terdaftar di sistem',
+            'icon'    => 'fa-regular fa-folder-open',
+            'tone'    => 'purple',
+            'variant' => 'mobile',
+        ]); ?>
+        <?php partial('metric-card', [
+            'label'   => $metrics['waiting']['label'] ?? 'MENUNGGU TTD',
+            'value'   => $metrics['waiting']['count'] ?? '0 Berkas',
+            'sub'     => $metrics['waiting']['sub'] ?? 'Dalam antrean verifikasi penandatangan',
+            'icon'    => 'fa-regular fa-clock',
+            'tone'    => 'amber',
+            'variant' => 'mobile',
+        ]); ?>
+        <?php partial('metric-card', [
+            'label'   => $metrics['revision']['label'] ?? 'PERLU REVISI',
+            'value'   => $metrics['revision']['count'] ?? '0 Berkas',
+            'sub'     => $metrics['revision']['sub'] ?? 'Tidak ada catatan revisi tertunda',
+            'icon'    => 'fa-solid fa-rotate-left',
+            'tone'    => 'rose',
+            'variant' => 'mobile',
+        ]); ?>
+        <?php partial('metric-card', [
+            'label'   => $metrics['completed']['label'] ?? 'SELESAI DISAHKAN',
+            'value'   => $metrics['completed']['count'] ?? '0 Berkas',
+            'sub'     => $metrics['completed']['sub'] ?? 'Dokumen sah & terenkripsi',
+            'icon'    => 'fa-solid fa-shield-halved',
+            'tone'    => 'emerald',
+            'variant' => 'mobile',
+        ]); ?>
     </section>
 
     <!-- 3. Semua Pengajuan — Mobile Card Feed (isi identik dengan tabel Web) -->

@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    Tandaku — Dedicated Mobile UI Redesign (Strictly <= 767.98px)
    Terinspirasi dari referensi dashboard mobile modern (elevated white cards,
    soft off-white canvas, sticky topbar dengan tombol ikon bulat, full-width
@@ -1769,4 +1769,202 @@
     gap: 10px !important;
     margin-bottom: 14px !important;
   }
+  /* ========================================================================
+     10. Mobile-Only Upgrades: KPI Pill, Pagination, Preview Modal, Template Flow & Fit-Screen
+     ======================================================================== */
+
+  /* 10.1 Unified KPI Pill Card (Mobile) */
+  .kpi-pill-card {
+    background-color: var(--color-surface);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    height: 100%;
+  }
+
+  .kpi-pill-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .kpi-pill-left {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .kpi-pill-card .metric-icon-badge {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+
+  .kpi-pill-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #334155;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    line-height: 1.3;
+  }
+
+  .kpi-pill-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .kpi-pill-num {
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: var(--color-text);
+  }
+
+  .kpi-pill-num.is-purple  { color: #5E4AE3; }
+  .kpi-pill-num.is-amber   { color: #D97706; }
+  .kpi-pill-num.is-rose    { color: #E11D48; }
+  .kpi-pill-num.is-emerald { color: #14A35C; }
+
+  .kpi-pill-unit {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    margin-top: 2px;
+    line-height: 1.2;
+  }
+
+  .kpi-pill-sub {
+    font-size: 11.5px;
+    color: var(--color-text-muted);
+    line-height: 1.4;
+  }
+
+  /* 10.2 Pagination Mobile Baru (Tombol Besar Sebelumnya/Berikutnya + Lompat Halaman) */
+  .pagination-card-footer {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    padding: 12px 14px !important;
+    background-color: var(--color-surface);
+  }
+
+  .pagination-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .pagination-card-footer .pagination-summary {
+    font-size: 12px;
+    color: var(--color-text-muted);
+  }
+
+  .pagination-card-footer .pagination-summary strong {
+    color: var(--color-text);
+    font-weight: 700;
+  }
+
+  .pagination-card-footer .pagination-per-page {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--color-text-muted);
+  }
+
+  .pagination-card-footer .pagination-per-page-label {
+    font-size: 12px;
+    color: var(--color-text-muted);
+  }
+
+  .pagination-card-footer .pagination-select {
+    height: 32px;
+    min-width: 58px;
+    padding: 0 8px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .pagination-nav-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .pagination-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 42px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 12px;
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .pagination-nav-btn.disabled {
+    color: var(--color-text-faint);
+    border-color: var(--color-border);
+    opacity: 0.65;
+    pointer-events: none;
+  }
+
+  .pagination-jump-form {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .pagination-jump-text,
+  .pagination-jump-total {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-text-body);
+    white-space: nowrap;
+  }
+
+  .pagination-jump-input {
+    width: 40px;
+    height: 32px;
+    padding: 0 4px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 8px;
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-size: 12.5px;
+    font-weight: 700;
+    text-align: center;
+  }
+
 }
