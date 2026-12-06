@@ -1468,6 +1468,9 @@ class DocumentController extends Controller
 
         $dateFrom = $parseDate($this->scalarInput($query, 'date_from'));
         $dateTo = $parseDate($this->scalarInput($query, 'date_to'));
+        if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
         $searchQuery = $this->scalarInput($query, 'q');
         $searchLower = mb_strtolower($searchQuery, 'UTF-8');
 

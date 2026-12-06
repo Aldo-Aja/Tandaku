@@ -131,15 +131,15 @@ $hasAnyFilter = !empty($preservedParams);
             $rawFrom = (string) ($activeFilters['date_from'] ?? '');
             $displayFrom = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawFrom, $fMatch)
                 ? ($fMatch[3] . '-' . $fMatch[2] . '-' . $fMatch[1])
-                : 'DD-MM-YYYY';
+                : 'dd/mm/yyyy';
             $rawTo = (string) ($activeFilters['date_to'] ?? '');
             $displayTo = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawTo, $tMatch)
                 ? ($tMatch[3] . '-' . $tMatch[2] . '-' . $tMatch[1])
-                : 'DD-MM-YYYY';
+                : 'dd/mm/yyyy';
             ?>
             <div class="doc-filter-group">
                 <span id="auditLogDateFromLabel" class="doc-filter-label">Dari Tanggal</span>
-                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
                     <input type="hidden" name="date_from" id="auditLogDateFrom" value="<?= e($rawFrom) ?>" data-admin-dp-value>
                     <button
                         type="button"
@@ -158,7 +158,7 @@ $hasAnyFilter = !empty($preservedParams);
 
             <div class="doc-filter-group">
                 <span id="auditLogDateToLabel" class="doc-filter-label">Sampai Tanggal</span>
-                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
                     <input type="hidden" name="date_to" id="auditLogDateTo" value="<?= e($rawTo) ?>" data-admin-dp-value>
                     <button
                         type="button"

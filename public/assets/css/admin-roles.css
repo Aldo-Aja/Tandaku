@@ -1094,6 +1094,10 @@
   .role-users-card {
     min-height: 620px;
   }
+
+  .role-users-card:has(.document-empty-cell) {
+    min-height: 0;
+  }
 }
 
 @media (max-width: 767.98px) {

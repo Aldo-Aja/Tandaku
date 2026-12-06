@@ -161,7 +161,7 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                 aria-expanded="false"
             >
                 <span class="mhs-datepicker-value <?= $dateFromDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
-                    <?= $dateFromDisplay !== '' ? e($dateFromDisplay) : 'dd / mm / yyyy' ?>
+                    <?= $dateFromDisplay !== '' ? e($dateFromDisplay) : 'dd/mm/yyyy' ?>
                 </span>
                 <i class="fa-regular fa-calendar mhs-datepicker-icon" aria-hidden="true"></i>
             </button>
@@ -186,7 +186,7 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                 aria-expanded="false"
             >
                 <span class="mhs-datepicker-value <?= $dateToDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
-                    <?= $dateToDisplay !== '' ? e($dateToDisplay) : 'dd / mm / yyyy' ?>
+                    <?= $dateToDisplay !== '' ? e($dateToDisplay) : 'dd/mm/yyyy' ?>
                 </span>
                 <i class="fa-regular fa-calendar mhs-datepicker-icon" aria-hidden="true"></i>
             </button>

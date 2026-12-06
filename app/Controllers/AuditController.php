@@ -224,6 +224,9 @@ class AuditController extends Controller
         $dateFrom = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDateFrom) === 1 ? $rawDateFrom : '';
         $rawDateTo = is_string($_GET['date_to'] ?? null) ? trim($_GET['date_to']) : '';
         $dateTo = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDateTo) === 1 ? $rawDateTo : '';
+        if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
 
         $filters = [
             'q'         => $searchQuery,

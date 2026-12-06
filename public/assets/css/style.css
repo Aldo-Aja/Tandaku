@@ -2838,6 +2838,17 @@ table .role-status-badge {
 
 .document-table-responsive {
   flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.document-table-responsive > .document-table:has(.document-empty-cell) {
+  flex: 1 1 auto;
+  height: 100%;
+}
+
+.document-table-responsive > .document-table tbody tr:has(.document-empty-cell) {
+  height: 100%;
 }
 
 .document-list-card .dashboard-table-footer {
@@ -3010,6 +3021,10 @@ table .role-status-badge {
 @media (min-width: 992px) {
   .document-list-card {
     min-height: 620px;
+  }
+
+  .document-list-card:has(.document-empty-cell) {
+    min-height: 0;
   }
 }
 

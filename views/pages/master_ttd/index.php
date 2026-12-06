@@ -321,7 +321,7 @@ $formatCountdown = static function (int $secs): string {
                     aria-expanded="false"
                 >
                     <span class="dosen-datepicker-value <?= $dateFromDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
-                        <?= $dateFromDisplay !== '' ? e($dateFromDisplay) : 'dd / mm / yy' ?>
+                        <?= $dateFromDisplay !== '' ? e($dateFromDisplay) : 'dd/mm/yyyy' ?>
                     </span>
                     <i class="fa-regular fa-calendar dosen-datepicker-icon" aria-hidden="true"></i>
                 </button>
@@ -346,7 +346,7 @@ $formatCountdown = static function (int $secs): string {
                     aria-expanded="false"
                 >
                     <span class="dosen-datepicker-value <?= $dateToDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
-                        <?= $dateToDisplay !== '' ? e($dateToDisplay) : 'dd / mm / yy' ?>
+                        <?= $dateToDisplay !== '' ? e($dateToDisplay) : 'dd/mm/yyyy' ?>
                     </span>
                     <i class="fa-regular fa-calendar dosen-datepicker-icon" aria-hidden="true"></i>
                 </button>
@@ -480,7 +480,7 @@ $formatCountdown = static function (int $secs): string {
                                 aria-describedby="ttdModalError"
                             >
                                 <span class="dosen-datepicker-value <?= $defaultValidUntilDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
-                                    <?= $defaultValidUntilDisplay !== '' ? e($defaultValidUntilDisplay) : 'dd / mm / yy' ?>
+                                    <?= $defaultValidUntilDisplay !== '' ? e($defaultValidUntilDisplay) : 'dd/mm/yyyy' ?>
                                 </span>
                                 <i class="fa-regular fa-calendar dosen-datepicker-icon" aria-hidden="true"></i>
                             </button>

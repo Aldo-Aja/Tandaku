@@ -127,15 +127,15 @@ if ($isAdmin):
             $rawMonitorFrom = (string) ($activeFilters['date_from'] ?? '');
             $displayMonitorFrom = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawMonitorFrom, $mfMatch)
                 ? ($mfMatch[3] . '-' . $mfMatch[2] . '-' . $mfMatch[1])
-                : 'DD-MM-YYYY';
+                : 'dd/mm/yyyy';
             $rawMonitorTo = (string) ($activeFilters['date_to'] ?? '');
             $displayMonitorTo = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawMonitorTo, $mtMatch)
                 ? ($mtMatch[3] . '-' . $mtMatch[2] . '-' . $mtMatch[1])
-                : 'DD-MM-YYYY';
+                : 'dd/mm/yyyy';
             ?>
             <div class="doc-filter-group">
                 <span id="adminMonitorDateFromLabel" class="doc-filter-label">Dari Tanggal</span>
-                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
                     <input type="hidden" name="date_from" id="adminMonitorDateFrom" value="<?= e($rawMonitorFrom) ?>" data-admin-dp-value>
                     <button
                         type="button"
@@ -154,7 +154,7 @@ if ($isAdmin):
 
             <div class="doc-filter-group">
                 <span id="adminMonitorDateToLabel" class="doc-filter-label">Sampai Tanggal</span>
-                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
                     <input type="hidden" name="date_to" id="adminMonitorDateTo" value="<?= e($rawMonitorTo) ?>" data-admin-dp-value>
                     <button
                         type="button"
@@ -478,15 +478,15 @@ $statusOptions = [
             $rawQueueFrom = (string) ($activeFilters['date_from'] ?? '');
             $displayQueueFrom = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawQueueFrom, $qfMatch)
                 ? ($qfMatch[3] . '-' . $qfMatch[2] . '-' . $qfMatch[1])
-                : 'DD-MM-YYYY';
+                : 'dd/mm/yyyy';
             $rawQueueTo = (string) ($activeFilters['date_to'] ?? '');
             $displayQueueTo = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawQueueTo, $qtMatch)
                 ? ($qtMatch[3] . '-' . $qtMatch[2] . '-' . $qtMatch[1])
-                : 'DD-MM-YYYY';
+                : 'dd/mm/yyyy';
             ?>
             <div class="doc-filter-group">
                 <span id="queueFilterDateFromLabel" class="doc-filter-label">Dari Tanggal</span>
-                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
                     <input type="hidden" name="date_from" id="queueFilterDateFrom" value="<?= e($rawQueueFrom) ?>" data-admin-dp-value>
                     <button
                         type="button"
@@ -505,7 +505,7 @@ $statusOptions = [
 
             <div class="doc-filter-group">
                 <span id="queueFilterDateToLabel" class="doc-filter-label">Sampai Tanggal</span>
-                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
                     <input type="hidden" name="date_to" id="queueFilterDateTo" value="<?= e($rawQueueTo) ?>" data-admin-dp-value>
                     <button
                         type="button"

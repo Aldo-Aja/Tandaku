@@ -389,15 +389,15 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                         $rawValidFrom = $val('valid_from', date('Y-m-d'));
                         $displayValidFrom = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawValidFrom, $vfMatch)
                             ? ($vfMatch[3] . '-' . $vfMatch[2] . '-' . $vfMatch[1])
-                            : 'DD-MM-YYYY';
+                            : 'dd/mm/yyyy';
                         $rawValidUntil = $val('valid_until', date('Y-m-d', strtotime('+1 year')));
                         $displayValidUntil = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawValidUntil, $vuMatch)
                             ? ($vuMatch[3] . '-' . $vuMatch[2] . '-' . $vuMatch[1])
-                            : 'DD-MM-YYYY';
+                            : 'dd/mm/yyyy';
                         ?>
                         <div class="role-form-field">
                             <span id="validFromLabel" class="role-field-label">Berlaku Dari</span>
-                            <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                            <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
                                 <input
                                     type="hidden"
                                     name="valid_from"
@@ -426,7 +426,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
 
                         <div class="role-form-field">
                             <span id="validUntilLabel" class="role-field-label">Berlaku Sampai</span>
-                            <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
+                            <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
                                 <input
                                     type="hidden"
                                     name="valid_until"

@@ -85,7 +85,7 @@
             }
 
             var placeholderText =
-                container.getAttribute('data-placeholder') || 'DD-MM-YYYY';
+                container.getAttribute('data-placeholder') || 'dd/mm/yyyy';
             var selectedDate = parseIsoDate(hiddenInput.value);
             var today = new Date();
             var viewYear = selectedDate ? selectedDate.getFullYear() : today.getFullYear();
@@ -192,6 +192,28 @@
 
                 var todayIso = toIsoDate(new Date());
                 var selectedIso = selectedDate ? toIsoDate(selectedDate) : '';
+                var parentForm = container.closest('form');
+                var effectiveMinIso = '';
+                var effectiveMaxIso = '';
+                if (parentForm) {
+                    var pairFrom = null;
+                    var pairTo = null;
+                    if (hiddenInput.name === 'date_to') {
+                        pairFrom = parentForm.querySelector('input[name="date_from"]');
+                    } else if (hiddenInput.name === 'date_from') {
+                        pairTo = parentForm.querySelector('input[name="date_to"]');
+                    } else if (hiddenInput.name === 'valid_until') {
+                        pairFrom = parentForm.querySelector('input[name="valid_from"]');
+                    } else if (hiddenInput.name === 'valid_from') {
+                        pairTo = parentForm.querySelector('input[name="valid_until"]');
+                    }
+                    if (pairFrom && /^\d{4}-\d{2}-\d{2}$/.test(pairFrom.value)) {
+                        effectiveMinIso = pairFrom.value;
+                    }
+                    if (pairTo && /^\d{4}-\d{2}-\d{2}$/.test(pairTo.value)) {
+                        effectiveMaxIso = pairTo.value;
+                    }
+                }
 
                 // Leading days from previous month
                 for (var i = firstDayOfMonth - 1; i >= 0; i--) {
@@ -213,6 +235,13 @@
                         dayBtn.textContent = String(d);
                         dayBtn.setAttribute('aria-label', toDisplayDate(cellDate));
 
+                        var outOfRange =
+                            (effectiveMinIso !== '' && cellIso < effectiveMinIso) ||
+                            (effectiveMaxIso !== '' && cellIso > effectiveMaxIso);
+                        if (outOfRange) {
+                            dayBtn.disabled = true;
+                            dayBtn.classList.add('is-outside');
+                        }
                         if (cellIso === todayIso) {
                             dayBtn.classList.add('is-today');
                         }
@@ -223,7 +252,9 @@
 
                         dayBtn.addEventListener('click', function (e) {
                             e.stopPropagation();
-                            setDate(cellIso, true);
+                            if (!outOfRange) {
+                                setDate(cellIso, true);
+                            }
                         });
 
                         grid.appendChild(dayBtn);
@@ -261,8 +292,19 @@
                 todayBtn.type = 'button';
                 todayBtn.className = 'admin-dp-action-btn is-primary';
                 todayBtn.textContent = 'Hari Ini';
+                var todayOutOfRange =
+                    (effectiveMinIso !== '' && todayIso < effectiveMinIso) ||
+                    (effectiveMaxIso !== '' && todayIso > effectiveMaxIso);
+                if (todayOutOfRange) {
+                    todayBtn.disabled = true;
+                    todayBtn.style.opacity = '0.45';
+                    todayBtn.style.cursor = 'not-allowed';
+                }
                 todayBtn.addEventListener('click', function (e) {
                     e.stopPropagation();
+                    if (todayOutOfRange) {
+                        return;
+                    }
                     var now = new Date();
                     viewYear = now.getFullYear();
                     viewMonth = now.getMonth();

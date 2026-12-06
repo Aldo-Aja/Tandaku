@@ -133,6 +133,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const today = new Date();
       const todayIso = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
       const currentSelected = hiddenInput.value || '';
+      const pairedFromInput = form && hiddenInput.name === 'date_to' ? form.querySelector('input[name="date_from"]') : null;
+      const pairedToInput = form && hiddenInput.name === 'date_from' ? form.querySelector('input[name="date_to"]') : null;
+      const effectiveMinIso = pairedFromInput && /^\d{4}-\d{2}-\d{2}$/.test(pairedFromInput.value) ? pairedFromInput.value : '';
+      const effectiveMaxIso = pairedToInput && /^\d{4}-\d{2}-\d{2}$/.test(pairedToInput.value) ? pairedToInput.value : '';
 
       for (let i = 0; i < firstDayOfMonth; i++) {
         const dayNum = prevMonthDays - firstDayOfMonth + 1 + i;
@@ -150,6 +154,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'mhs-dp-day';
+        const outOfRange = (effectiveMinIso !== '' && iso < effectiveMinIso) || (effectiveMaxIso !== '' && iso > effectiveMaxIso);
+        if (outOfRange) {
+          btn.disabled = true;
+          btn.classList.add('is-outside');
+        }
         if (iso === todayIso) {
           btn.classList.add('is-today');
         }
@@ -161,7 +170,9 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.setAttribute('aria-label', `Pilih tanggal ${pad2(day)}-${pad2(viewMonth + 1)}-${viewYear}`);
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          applyDateValue(iso);
+          if (!outOfRange) {
+            applyDateValue(iso);
+          }
         });
         grid.appendChild(btn);
       }
@@ -185,9 +196,17 @@ document.addEventListener('DOMContentLoaded', () => {
       todayBtn.type = 'button';
       todayBtn.className = 'mhs-dp-footer-btn is-today-btn';
       todayBtn.textContent = 'Hari Ini';
+      const todayOutOfRange = (effectiveMinIso !== '' && todayIso < effectiveMinIso) || (effectiveMaxIso !== '' && todayIso > effectiveMaxIso);
+      if (todayOutOfRange) {
+        todayBtn.disabled = true;
+        todayBtn.style.opacity = '0.45';
+        todayBtn.style.cursor = 'not-allowed';
+      }
       todayBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        applyDateValue(todayIso);
+        if (!todayOutOfRange) {
+          applyDateValue(todayIso);
+        }
       });
 
       footer.appendChild(clearBtn);
@@ -202,7 +221,7 @@ document.addEventListener('DOMContentLoaded', () => {
           valueLabel.textContent = formatIsoToDisplay(iso);
           valueLabel.classList.remove('is-placeholder');
         } else {
-          valueLabel.textContent = 'dd / mm / yyyy';
+          valueLabel.textContent = 'dd/mm/yyyy';
           valueLabel.classList.add('is-placeholder');
         }
       }

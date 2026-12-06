@@ -985,13 +985,17 @@ class Document
         }
 
         $dateFrom = is_string($filters['date_from'] ?? null) ? trim((string) $filters['date_from']) : '';
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom) === 1) {
+        $dateFrom = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom) === 1 ? $dateFrom : '';
+        $dateTo = is_string($filters['date_to'] ?? null) ? trim((string) $filters['date_to']) : '';
+        $dateTo = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo) === 1 ? $dateTo : '';
+        if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
+        if ($dateFrom !== '') {
             $whereParts[] = "(al.created_at AT TIME ZONE 'Asia/Jakarta')::date >= :date_from";
             $params[':date_from'] = $dateFrom;
         }
-
-        $dateTo = is_string($filters['date_to'] ?? null) ? trim((string) $filters['date_to']) : '';
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo) === 1) {
+        if ($dateTo !== '') {
             $whereParts[] = "(al.created_at AT TIME ZONE 'Asia/Jakarta')::date <= :date_to";
             $params[':date_to'] = $dateTo;
         }
@@ -1628,6 +1632,9 @@ class Document
         $dateToObj = self::parseIsoDate($dateToRaw);
         $dateFrom = $dateFromObj ? $dateFromObj->format('Y-m-d') : '';
         $dateTo = $dateToObj ? $dateToObj->format('Y-m-d') : '';
+        if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
 
         $searchQuery = self::scalarString($query['q'] ?? '');
         $searchLower = mb_strtolower($searchQuery, 'UTF-8');

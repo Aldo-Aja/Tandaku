@@ -81,7 +81,7 @@ document.addEventListener('DOMContentLoaded', function () {
       hiddenInput.value = nextIso;
       var disp = formatIsoToDisplay(nextIso);
       if (valueLabel) {
-        valueLabel.textContent = disp !== '' ? disp : 'dd / mm / yy';
+        valueLabel.textContent = disp !== '' ? disp : 'dd/mm/yyyy';
         valueLabel.classList.toggle('is-placeholder', disp === '');
       }
       popover.classList.add('d-none');
@@ -155,6 +155,12 @@ document.addEventListener('DOMContentLoaded', function () {
       var today = new Date();
       var todayIso = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
       var currentSelected = hiddenInput.value || '';
+      var pairedFrom = form && hiddenInput.name === 'date_to' ? form.querySelector('input[name="date_from"]') : null;
+      var pairedTo = form && hiddenInput.name === 'date_from' ? form.querySelector('input[name="date_to"]') : null;
+      var pairedMinIso = pairedFrom && /^\d{4}-\d{2}-\d{2}$/.test(pairedFrom.value) ? pairedFrom.value : '';
+      var pairedMaxIso = pairedTo && /^\d{4}-\d{2}-\d{2}$/.test(pairedTo.value) ? pairedTo.value : '';
+      var effectiveMinIso = minIso !== '' && pairedMinIso !== '' ? (minIso > pairedMinIso ? minIso : pairedMinIso) : (minIso || pairedMinIso);
+      var effectiveMaxIso = maxIso !== '' && pairedMaxIso !== '' ? (maxIso < pairedMaxIso ? maxIso : pairedMaxIso) : (maxIso || pairedMaxIso);
 
       for (var i = 0; i < firstDayOfMonth; i++) {
         var prevDayBtn = document.createElement('button');
@@ -173,9 +179,10 @@ document.addEventListener('DOMContentLoaded', function () {
           btn.type = 'button';
           btn.className = 'dosen-dp-day';
           btn.textContent = String(dNum);
-          var outOfRange = (minIso !== '' && iso < minIso) || (maxIso !== '' && iso > maxIso);
+          var outOfRange = (effectiveMinIso !== '' && iso < effectiveMinIso) || (effectiveMaxIso !== '' && iso > effectiveMaxIso);
           if (outOfRange) {
             btn.disabled = true;
+            btn.classList.add('is-outside');
           }
           if (iso === todayIso) {
             btn.classList.add('is-today');
@@ -225,7 +232,7 @@ document.addEventListener('DOMContentLoaded', function () {
         footer.appendChild(spacer);
       }
 
-      var todayAllowed = (minIso === '' || todayIso >= minIso) && (maxIso === '' || todayIso <= maxIso);
+      var todayAllowed = (effectiveMinIso === '' || todayIso >= effectiveMinIso) && (effectiveMaxIso === '' || todayIso <= effectiveMaxIso);
       if (todayAllowed) {
         var todayBtn = document.createElement('button');
         todayBtn.type = 'button';
