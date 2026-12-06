@@ -35,6 +35,7 @@
             }
         }
     }
+    $loadedStyles[] = '/assets/css/mobile-ui.css';
     ?>
     <?php foreach ($loadedStyles as $stylePath): ?>
         <link rel="stylesheet" href="<?= e($stylePath) ?>">

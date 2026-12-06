@@ -1,0 +1,1626 @@
+/* ==========================================================================
+   Tandaku — Dedicated Mobile UI Redesign (Strictly <= 767.98px)
+   Terinspirasi dari referensi dashboard mobile modern (elevated white cards,
+   soft off-white canvas, sticky topbar dengan tombol ikon bulat, full-width
+   pill CTA, 2x2 KPI stat cards, dan tabel scrollable bersih).
+   100% dibungkus @media (max-width: 767.98px) agar tampilan web/desktop
+   TIDAK BERUBAH sedikit pun.
+   ========================================================================== */
+
+@media (max-width: 767.98px) {
+  /* ------------------------------------------------------------------------
+     1. Canvas & App Shell
+     ------------------------------------------------------------------------ */
+  body.bg-app {
+    background-color: #F3F5F9 !important;
+  }
+
+  .app-main {
+    background-color: #F3F5F9;
+    min-height: 100vh;
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: clip;
+  }
+
+  .app-content-container {
+    background-color: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 16px 14px 32px 14px !important;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  /* ------------------------------------------------------------------------
+     2. Sticky Mobile Topbar (Hamburger + Brand di kiri, Bell + Profil di kanan)
+     ------------------------------------------------------------------------ */
+  .app-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: 58px;
+    padding: 0 14px !important;
+    background-color: #FFFFFF !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.1);
+  }
+
+  .btn-sidebar-toggle {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: none;
+    background-color: transparent;
+    color: var(--color-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    padding: 0;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease;
+  }
+
+  .btn-sidebar-toggle:hover,
+  .btn-sidebar-toggle:active {
+    background-color: #F1F5F9;
+    color: var(--color-primary);
+  }
+
+  .mobile-topbar-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-right: auto;
+    text-decoration: none;
+  }
+
+  .mobile-topbar-logo {
+    width: 26px;
+    height: 26px;
+  }
+
+  .mobile-topbar-title {
+    font-size: 16.5px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--color-text);
+  }
+
+  .mobile-topbar-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .mobile-topbar-notif,
+  .mobile-topbar-profile {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background-color: #F4F6FA;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    color: var(--color-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .mobile-topbar-notif:hover,
+  .mobile-topbar-profile:hover {
+    background-color: var(--color-primary-soft);
+    border-color: var(--color-primary-border);
+    color: var(--color-primary);
+  }
+
+  .mobile-topbar-badge {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background-color: #EF4444;
+    color: #FFFFFF;
+    font-size: 9.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #FFFFFF;
+  }
+
+  /* Slide-over Sidebar Drawer */
+  .sidebar {
+    border-radius: 0 20px 20px 0;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.1);
+  }
+
+  .sidebar-backdrop {
+    backdrop-filter: blur(2px);
+  }
+
+  /* ------------------------------------------------------------------------
+     3. Hero Greeting & Page Headers (Seluruh header halaman dibungkus kartu putih)
+     ------------------------------------------------------------------------ */
+  .page-header-strip,
+  .mhs-dashboard-page .page-header-strip,
+  .document-page .page-header-strip,
+  .tracking-page .tracking-header-section,
+  .tracking-main-page .tracking-header-section,
+  .audit-header-section,
+  .submission-page-header {
+    background-color: #FFFFFF !important;
+    border: 1px solid rgba(15, 23, 42, 0.06) !important;
+    border-radius: 16px !important;
+    padding: 15px 16px !important;
+    margin-bottom: 14px !important;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.1) !important;
+  }
+
+  .page-eyebrow,
+  .mhs-dashboard-page .page-eyebrow,
+  .document-page .page-eyebrow,
+  .audit-category-label,
+  .revision-eyebrow {
+    font-size: 10px !important;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--color-primary);
+    margin-bottom: 4px !important;
+  }
+
+  .page-title,
+  .mhs-dashboard-page .page-title,
+  .document-page .page-title,
+  .revision-main-title,
+  .submission-main-title {
+    font-size: 19px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em;
+    line-height: 1.28 !important;
+    color: #0F172A;
+    margin-bottom: 4px !important;
+  }
+
+  .page-subtitle,
+  .mhs-dashboard-page .page-subtitle,
+  .document-page .page-subtitle {
+    font-size: 12.5px !important;
+    color: #475569 !important;
+    line-height: 1.45;
+  }
+
+  /* ------------------------------------------------------------------------
+     4. Full-Width Pill CTA Action Buttons (Dasbor: AJUKAN, MEMINTA, PENGESAHAN)
+     ------------------------------------------------------------------------ */
+  .mhs-dashboard-page .dashboard-action-tiles-row,
+  .dashboard-action-tiles-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    margin: 14px 0 18px 0 !important;
+  }
+
+  .mhs-dashboard-page .action-tile-btn,
+  .action-tile-btn {
+    width: 100% !important;
+    height: 48px !important;
+    padding: 0 14px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 9px !important;
+    border-radius: 12px !important;
+    border: 1.5px solid var(--color-primary) !important;
+    background-color: #FFFFFF !important;
+    color: var(--color-primary) !important;
+    box-shadow: 0 2px 8px rgba(94, 74, 227, 0.1) !important;
+  }
+
+  /* Tombol utama pertama (AJUKAN) solid pill seperti CTA referensi */
+  .mhs-dashboard-page .dashboard-action-tiles-row .action-tile-btn:first-child {
+    grid-column: 1 / -1;
+    background: linear-gradient(135deg, var(--color-primary) 0%, #4C38D6 100%) !important;
+    border-color: transparent !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 6px 16px rgba(94, 74, 227, 0.1) !important;
+  }
+
+  .mhs-dashboard-page .dashboard-action-tiles-row .action-tile-btn:first-child img {
+    filter: brightness(0) invert(1);
+  }
+
+  /* Jika hanya ada 2 tombol total, tombol kedua juga full-width yang rapi */
+  .mhs-dashboard-page .dashboard-action-tiles-row .action-tile-btn:nth-child(2):last-child {
+    grid-column: 1 / -1;
+  }
+
+  .mhs-dashboard-page .action-tile-svg-ajukan,
+  .mhs-dashboard-page .action-tile-svg-meminta {
+    width: 22px !important;
+    height: 22px !important;
+    object-fit: contain;
+  }
+
+  .mhs-dashboard-page .action-tile-icon-fa {
+    font-size: 16px !important;
+  }
+
+  .mhs-dashboard-page .action-tile-label,
+  .action-tile-label {
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.02em;
+  }
+
+  /* ------------------------------------------------------------------------
+     5. 2x2 Elevated KPI Metric Cards (Gaya kartu statistik referensi)
+     ------------------------------------------------------------------------ */
+  .dashboard-metrics-strip,
+  .mhs-dashboard-page .dashboard-metrics-strip {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    padding: 0 !important;
+    margin-bottom: 16px !important;
+    border: none !important;
+  }
+
+  /* Pelacakan Detail: 3 kartu metrik (wrapper .row di dalam .tracking-metrics-strip) */
+  .tracking-page .tracking-metrics-strip {
+    display: block !important;
+    padding: 0 !important;
+    margin-bottom: 16px !important;
+    border: none !important;
+  }
+
+  .tracking-page .tracking-metrics-strip > .row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    margin: 0 !important;
+  }
+
+  .tracking-page .tracking-metric-col {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: none !important;
+    min-width: 0 !important;
+    border-right: none !important;
+  }
+
+  .tracking-page .tracking-metric-col:nth-child(2) {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  .tracking-page .tracking-metric-col:nth-child(3) {
+    order: 2;
+  }
+
+  /* Linimasa Status Mobile: ikon bulat sejajar tepat di tengah garis vertikal penghubung */
+  .tracking-page .timeline-labels-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+  }
+
+  .tracking-page .timeline-labels-grid .timeline-label-col {
+    position: relative !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+    padding: 0 0 22px 0 !important;
+    border-left: none !important;
+  }
+
+  .tracking-page .timeline-labels-grid .timeline-label-col:last-child {
+    padding-bottom: 0 !important;
+  }
+
+  .tracking-page .timeline-labels-grid .timeline-label-col:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 32px;
+    bottom: 0;
+    width: 2px;
+    background-color: #CBD5E1;
+    z-index: 1;
+  }
+
+  .tracking-page .timeline-labels-grid .timeline-label-col:not(:last-child):has(.timeline-mobile-indicator.completed)::before {
+    background-color: var(--color-primary);
+  }
+
+  .tracking-page .timeline-mobile-indicator {
+    position: relative;
+    z-index: 2;
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin: 0 !important;
+    flex-shrink: 0;
+  }
+
+  .tracking-page .timeline-label-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-top: 2px;
+  }
+
+  .mhs-dashboard-page .metric-item,
+  .dashboard-metrics-strip .metric-item,
+  .tracking-page .tracking-metric-col,
+  .audit-metric-card,
+  .admin-monitor-metric-card,
+  .role-summary-card {
+    background-color: #FFFFFF !important;
+    border: 1px solid rgba(15, 23, 42, 0.06) !important;
+    border-radius: 14px !important;
+    padding: 13px 14px !important;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.1) !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: left !important;
+    align-items: flex-start !important;
+  }
+
+  .mhs-dashboard-page .metric-label,
+  .dashboard-metrics-strip .metric-label,
+  .tracking-page .tracking-metric-col .metric-label {
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    color: #64748B !important;
+    letter-spacing: 0.04em;
+    margin-bottom: 6px !important;
+  }
+
+  .mhs-dashboard-page .metric-value,
+  .dashboard-metrics-strip .metric-value {
+    font-size: 20px !important;
+    font-weight: 800 !important;
+    color: #0F172A !important;
+    line-height: 1.2 !important;
+    margin-bottom: 4px !important;
+  }
+
+  .mhs-dashboard-page .metric-sub,
+  .dashboard-metrics-strip .metric-sub {
+    font-size: 11px !important;
+    color: #64748B !important;
+    line-height: 1.35 !important;
+  }
+
+  /* ------------------------------------------------------------------------
+     6. Filter Bar Card — Compact 2-Column Grid di Seluruh Halaman
+     ------------------------------------------------------------------------ */
+  .document-filter-bar,
+  .document-filter-bar.mhs-doc-filter-bar,
+  .admin-filter-bar,
+  .master-ttd-filter-bar,
+  .template-filter-bar-row,
+  .role-filter-bar {
+    background-color: #FFFFFF !important;
+    border: 1px solid rgba(15, 23, 42, 0.06) !important;
+    border-radius: 14px !important;
+    padding: 10px 12px !important;
+    margin-bottom: 12px !important;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.1) !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px 10px !important;
+    align-items: end !important;
+  }
+
+  .document-filter-bar .doc-filter-group,
+  .admin-filter-bar .doc-filter-group,
+  .master-ttd-filter-bar .doc-filter-group,
+  .template-filter-bar-row .doc-filter-group,
+  .role-filter-bar .doc-filter-group,
+  .role-filter-bar .role-filter-group {
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 3px !important;
+    margin: 0 !important;
+  }
+
+  .document-filter-bar .doc-filter-label,
+  .master-ttd-filter-bar .doc-filter-label,
+  .template-filter-bar-row .doc-filter-label,
+  .role-filter-bar .doc-filter-label,
+  .role-filter-bar .role-filter-label {
+    font-size: 10.5px !important;
+    font-weight: 700 !important;
+    color: #475569 !important;
+    line-height: 1.2 !important;
+    margin-bottom: 0 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Tombol Reset & Search Chip full width rapi di baris bawah */
+  .document-filter-bar .doc-filter-actions,
+  .document-filter-bar .doc-filter-search-chip-wrap,
+  .admin-filter-bar .doc-filter-actions,
+  .master-ttd-filter-bar .doc-filter-actions,
+  .template-filter-bar-row .doc-filter-actions,
+  .role-filter-bar .doc-filter-actions,
+  .role-filter-bar .role-filter-actions {
+    grid-column: 1 / -1;
+    width: 100% !important;
+    margin-left: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  .document-page .doc-filter-select,
+  .document-page .doc-filter-select-wide,
+  .mhs-datepicker-trigger,
+  .dosen-datepicker-trigger,
+  .admin-dp-trigger,
+  .doc-filter-select,
+  .doc-filter-select-wide,
+  .role-filter-select {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 10px !important;
+    border-radius: 8px !important;
+    font-size: 12px !important;
+    border-color: #E2E8F0 !important;
+    background-color: #F8FAFC !important;
+  }
+
+  .document-page .btn-doc-filter-reset,
+  .btn-doc-filter-reset,
+  .master-ttd-filter-bar .btn-doc-filter-reset,
+  .role-filter-bar .btn-role-filter-reset {
+    width: 100% !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 12px !important;
+    border-radius: 8px !important;
+    font-size: 11.5px !important;
+    background-color: #F8FAFC !important;
+  }
+
+  /* ------------------------------------------------------------------------
+     7. Section Bar & Elevated Rounded Table / Content Cards
+     ------------------------------------------------------------------------ */
+  .mhs-section-top-bar {
+    margin-top: 4px;
+    margin-bottom: 10px;
+  }
+
+  .mhs-section-heading {
+    font-size: 15px !important;
+    font-weight: 800 !important;
+    color: #0F172A;
+  }
+
+  .mhs-dashboard-page .btn-dashboard-see-all,
+  .btn-dashboard-see-all {
+    min-width: auto !important;
+    height: 32px !important;
+    padding: 0 14px !important;
+    border-radius: 999px !important;
+    font-size: 12px !important;
+  }
+
+  .dashboard-table-card,
+  .mhs-dashboard-page .dashboard-table-card,
+  .document-page .dashboard-table-card,
+  .document-list-card,
+  .audit-table-card,
+  .role-users-card,
+  .role-matrix-card,
+  .admin-monitor-table-card,
+  .master-ttd-card,
+  .profile-card,
+  .notif-list-card,
+  .revision-detail-card,
+  .tracking-timeline-card,
+  .template-catalog-card {
+    background-color: #FFFFFF !important;
+    border: 1px solid rgba(15, 23, 42, 0.06) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.1) !important;
+    overflow: hidden;
+  }
+
+  /* Scrollbar horizontal tipis & rapi seperti tabel di referensi */
+  .table-responsive {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 #F1F5F9;
+  }
+
+  .table-responsive::-webkit-scrollbar {
+    height: 5px;
+  }
+
+  .table-responsive::-webkit-scrollbar-track {
+    background: #F1F5F9;
+    border-radius: 999px;
+  }
+
+  .table-responsive::-webkit-scrollbar-thumb {
+    background: #94A3B8;
+    border-radius: 999px;
+  }
+
+  .dashboard-table-card .document-table thead th {
+    background-color: #F8FAFC !important;
+    font-size: 10.5px !important;
+    padding: 11px 12px !important;
+    white-space: nowrap;
+  }
+
+  .dashboard-table-card .document-table tbody td {
+    padding: 12px !important;
+    font-size: 12.5px !important;
+  }
+
+  .dashboard-table-card .document-table thead th:first-child,
+  .dashboard-table-card .document-table tbody td:first-child {
+    padding-left: 14px !important;
+  }
+
+  .dashboard-table-card .document-table thead th:last-child,
+  .dashboard-table-card .document-table tbody td:last-child {
+    padding-right: 14px !important;
+  }
+
+  .dashboard-table-card .doc-title {
+    font-size: 13px !important;
+    font-weight: 700;
+  }
+
+  .dashboard-table-card .doc-meta {
+    font-size: 11px !important;
+  }
+
+  .btn-table-action,
+  .btn-table-action-preview {
+    border-radius: 8px !important;
+    font-size: 11.5px !important;
+    height: 30px !important;
+    padding: 0 11px !important;
+  }
+
+  /* Pagination Footer lebih lega dan rapi di mobile */
+  .dashboard-table-footer {
+    padding: 12px 14px !important;
+    background-color: #FFFFFF;
+    gap: 10px !important;
+    flex-wrap: wrap;
+    justify-content: space-between !important;
+  }
+
+  .dashboard-table-footer .table-pagination-info {
+    font-size: 11.5px !important;
+  }
+
+  /* Header Action Buttons (Dokumen Saya, Peran, dll.) */
+  .btn-doc-header-action,
+  .document-page .btn-doc-header-action {
+    border-radius: 10px !important;
+    height: 36px !important;
+    font-size: 12px !important;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+  }
+
+  /* Datepicker Popover aman tidak terpotong layar kecil (kolom kanan rata kanan) */
+  .mhs-datepicker-popover,
+  .dosen-datepicker-popover,
+  .admin-dp-popover {
+    width: min(280px, calc(100vw - 32px)) !important;
+    border-radius: 14px !important;
+    z-index: 1080 !important;
+  }
+
+  .mhs-datepicker-wrap:has(input[name="date_to"]) .mhs-datepicker-popover,
+  .dosen-datepicker-wrap:has(input[name="date_to"]) .dosen-datepicker-popover,
+  .admin-dp:has(input[name="date_to"]) .admin-dp-popover,
+  .admin-dp:has(input[name="valid_until"]) .admin-dp-popover {
+    left: auto !important;
+    right: 0 !important;
+  }
+
+  /* ========================================================================
+     8. BESPOKE MOBILE DASHBOARD & CARD FEED (Terinspirasi Referensi Testora)
+     ======================================================================== */
+  .mhs-mobile-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* 8.1 Hero Greeting Card + Pill CTA */
+  .mob-hero-card {
+    background-color: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.1);
+  }
+
+  .mob-hero-greeting {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #0F172A;
+    margin: 0 0 3px 0;
+    line-height: 1.25;
+  }
+
+  .mob-hero-date {
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748B;
+  }
+
+  .mob-hero-cta-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  /* Split Diagonal Unified Bar (AJUKAN / MEMINTA menyatu kanan-kiri) */
+  .mob-split-cta-bar {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    height: 46px;
+    border-radius: 12px;
+    overflow: hidden;
+    background-color: #F6F7FF;
+    border: 1.5px solid #DDD8FE;
+    box-shadow: 0 4px 12px rgba(94, 74, 227, 0.1);
+  }
+
+  .mob-split-left {
+    flex: 0 0 54%;
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding-right: 16px;
+    background: linear-gradient(135deg, #5E4AE3 0%, #4C38D6 100%);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-decoration: none;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%);
+    transition: flex-basis 0.2s ease, background 0.18s ease, filter 0.18s ease, opacity 0.18s ease;
+  }
+
+  .mob-split-left:hover,
+  .mob-split-left:focus-visible {
+    flex-basis: 57%;
+    background: linear-gradient(135deg, #4C38D6 0%, #3725B8 100%);
+    color: #FFFFFF;
+    outline: none;
+  }
+
+  .mob-split-left:active {
+    filter: brightness(0.9);
+    color: #FFFFFF;
+  }
+
+  .mob-split-right {
+    flex: 1 1 auto;
+    margin-left: -20px;
+    padding-left: 18px;
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    background-color: transparent;
+    color: #4A38C4;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-decoration: none;
+    transition: background-color 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+  }
+
+  .mob-split-right:hover,
+  .mob-split-right:focus-visible {
+    background-color: #E5E1FF;
+    color: #2F1FA6;
+    outline: none;
+  }
+
+  .mob-split-right:active {
+    background-color: #D7D1FF;
+    color: #25178C;
+  }
+
+  .mob-split-cta-bar:has(.mob-split-left:hover) .mob-split-right {
+    opacity: 0.65;
+  }
+
+  .mob-split-cta-bar:has(.mob-split-right:hover) .mob-split-left {
+    flex-basis: 50%;
+    opacity: 0.85;
+  }
+
+  .mob-btn-primary-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #5E4AE3 0%, #4330C7 100%);
+    color: #FFFFFF;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 6px 16px rgba(94, 74, 227, 0.1);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .mob-btn-primary-pill:active {
+    transform: scale(0.985);
+    color: #FFFFFF;
+  }
+
+  .mob-hero-secondary-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .mob-btn-soft-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    border-radius: 10px;
+    background-color: #F4F3FF;
+    border: 1px solid #DDD8FE;
+    color: #4A38C4;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .mob-btn-soft-pill.is-accent {
+    background-color: #EEF2FF;
+    border-color: #C7D2FE;
+    color: #3730A3;
+  }
+
+  /* 8.2 2x2 KPI Stat Cards dengan Tinted Icon Badges */
+  .mob-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .mob-kpi-card {
+    background-color: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    border-radius: 16px;
+    padding: 13px 14px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.1);
+    text-decoration: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: transform 0.15s ease;
+  }
+
+  .mob-kpi-card:active {
+    transform: scale(0.98);
+  }
+
+  .mob-kpi-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .mob-kpi-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748B;
+    line-height: 1.2;
+  }
+
+  .mob-kpi-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.5px;
+    flex-shrink: 0;
+  }
+
+  .mob-kpi-icon.is-purple  { background-color: #F3F0FF; color: #5E4AE3; }
+  .mob-kpi-icon.is-amber   { background-color: #FEF3C7; color: #D97706; }
+  .mob-kpi-icon.is-rose    { background-color: #FFE4E6; color: #E11D48; }
+  .mob-kpi-icon.is-emerald { background-color: #DCFCE7; color: #16A34A; }
+
+  .mob-kpi-val-row {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+
+  .mob-cta-svg-white {
+    filter: brightness(0) invert(1);
+    object-fit: contain;
+  }
+
+  .mob-kpi-num {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+
+  .mob-kpi-unit {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #64748B;
+  }
+
+  .mob-kpi-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748B;
+  }
+
+  .mob-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  .mob-dot.is-purple  { background-color: #5E4AE3; }
+  .mob-dot.is-amber   { background-color: #F59E0B; }
+  .mob-dot.is-rose    { background-color: #F43F5E; }
+  .mob-dot.is-emerald { background-color: #10B981; }
+
+  /* 8.3 Section Header + Dark Gradient Live Monitoring Carousel */
+  .mob-section-block {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mob-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+
+  .mob-section-title {
+    font-size: 15px;
+    font-weight: 800;
+    color: #0F172A;
+    margin: 0;
+  }
+
+  .mob-section-link {
+    font-size: 12px;
+    font-weight: 700;
+    color: #5E4AE3;
+    text-decoration: none;
+  }
+
+  .mob-live-carousel {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 6px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .mob-live-carousel::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mob-live-card {
+    flex: 0 0 84%;
+    scroll-snap-align: start;
+    border-radius: 18px;
+    padding: 15px 16px;
+    text-decoration: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background-color: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    color: #0F172A;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+  }
+
+  .mob-live-card.is-featured {
+    background: linear-gradient(135deg, #271E6B 0%, #4C38D6 60%, #6D5CE7 100%);
+    border-color: transparent;
+    color: #FFFFFF;
+    box-shadow: 0 10px 24px rgba(76, 56, 214, 0.1);
+  }
+
+  .mob-live-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .mob-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    background-color: #F3F0FF;
+    color: #5E4AE3;
+  }
+
+  .mob-live-pill.is-rev {
+    background-color: #FFE4E6;
+    color: #E11D48;
+  }
+
+  .mob-live-card.is-featured .mob-live-pill {
+    background-color: rgba(255, 255, 255, 0.16);
+    color: #FFFFFF;
+  }
+
+  .mob-live-pulse {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #22C55E;
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.1);
+  }
+
+  .mob-live-pill.is-rev .mob-live-pulse {
+    background-color: #FB7185;
+    box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.1);
+  }
+
+  .mob-live-arrow {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background-color: #F1F5F9;
+    color: #334155;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+  }
+
+  .mob-live-card.is-featured .mob-live-arrow {
+    background-color: rgba(255, 255, 255, 0.18);
+    color: #FFFFFF;
+  }
+
+  .mob-live-body {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .mob-live-info {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .mob-live-doc-title {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+    margin-bottom: 8px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .mob-live-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11px;
+    opacity: 0.85;
+  }
+
+  .mob-live-meta i {
+    width: 14px;
+    text-align: center;
+    margin-right: 3px;
+  }
+
+  .mob-live-ring {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mob-live-ring svg {
+    transform: rotate(-90deg);
+  }
+
+  .mob-ring-track {
+    fill: none;
+    stroke: rgba(15, 23, 42, 0.1);
+    stroke-width: 4;
+  }
+
+  .mob-ring-fill {
+    fill: none;
+    stroke: #5E4AE3;
+    stroke-width: 4;
+    stroke-linecap: round;
+  }
+
+  .mob-live-card.is-featured .mob-ring-track {
+    stroke: rgba(255, 255, 255, 0.22);
+  }
+
+  .mob-live-card.is-featured .mob-ring-fill {
+    stroke: #34D399;
+  }
+
+  .mob-ring-text {
+    position: absolute;
+    font-size: 8.5px;
+    font-weight: 700;
+    text-align: center;
+    max-width: 38px;
+    line-height: 1.1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Dark Promo Card fallback */
+  .mob-promo-card {
+    background: linear-gradient(135deg, #271E6B 0%, #4C38D6 65%, #6D5CE7 100%);
+    border-radius: 18px;
+    padding: 18px 16px;
+    color: #FFFFFF;
+    box-shadow: 0 10px 24px rgba(76, 56, 214, 0.1);
+  }
+
+  .mob-promo-eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    opacity: 0.82;
+    margin-bottom: 6px;
+  }
+
+  .mob-promo-title {
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.3;
+    margin-bottom: 14px;
+  }
+
+  .mob-promo-cta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background-color: #FFFFFF;
+    color: #271E6B;
+    border-radius: 999px;
+    padding: 6px 6px 6px 16px;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .mob-promo-cta-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background-color: #5E4AE3;
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+
+  /* 8.4 Analytics Segmented Bar Card */
+  .mob-analytics-card {
+    background-color: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.1);
+  }
+
+  .mob-analytics-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .mob-analytics-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: #0F172A;
+    margin: 0 0 2px 0;
+  }
+
+  .mob-analytics-sub {
+    font-size: 11.5px;
+    color: #64748B;
+  }
+
+  .mob-analytics-badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background-color: #DCFCE7;
+    color: #15803D;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .mob-seg-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .mob-seg-col {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .mob-seg-pct {
+    font-size: 16px;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.1;
+  }
+
+  .mob-seg-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748B;
+  }
+
+  .mob-seg-bar {
+    display: flex;
+    gap: 3px;
+    height: 12px;
+    border-radius: 999px;
+    overflow: hidden;
+    background-color: #F1F5F9;
+  }
+
+  .mob-seg-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.3s ease;
+  }
+
+  .mob-seg-fill.is-emerald { background-color: #10B981; }
+  .mob-seg-fill.is-amber   { background-color: #F59E0B; }
+  .mob-seg-fill.is-rose    { background-color: #F43F5E; }
+  .mob-seg-fill.is-empty   { background-color: #E2E8F0; }
+
+  /* 8.5 Mobile Document Feed Card + Quick Filter Chips */
+  .mob-feed-card {
+    background-color: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    border-radius: 18px;
+    padding: 16px 14px 4px 14px;
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.1);
+  }
+
+  .mob-feed-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .mob-pill-see-all {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background-color: #F3F0FF;
+    color: #5E4AE3;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .mob-filter-chips {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 12px;
+    scrollbar-width: none;
+  }
+
+  .mob-filter-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mob-chip {
+    flex: 0 0 auto;
+    border: 1px solid #E2E8F0;
+    background-color: #F8FAFC;
+    color: #475569;
+    border-radius: 999px;
+    padding: 5px 13px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .mob-chip.is-active {
+    background-color: #5E4AE3;
+    border-color: #5E4AE3;
+    color: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(94, 74, 227, 0.1);
+  }
+
+  .mob-doc-page-list {
+    padding: 12px;
+  }
+
+  .mob-doc-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mob-doc-item {
+    background-color: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+    padding: 12px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .mob-doc-item-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .mob-doc-code {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748B;
+  }
+
+  .mob-doc-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0F172A;
+    text-decoration: none;
+    line-height: 1.35;
+  }
+
+  .mob-doc-title:hover {
+    color: #5E4AE3;
+  }
+
+  .mob-doc-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 10px;
+    font-size: 11px;
+    color: #64748B;
+  }
+
+  .mob-doc-meta-row i {
+    margin-right: 3px;
+  }
+
+  .mob-doc-item-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    margin-top: 2px;
+    border-top: 1px solid #E2E8F0;
+  }
+
+  .mob-doc-ver {
+    font-size: 11px;
+    color: #64748B;
+    font-weight: 600;
+  }
+
+  .mob-doc-btn-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .mob-doc-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid #CBD5E1;
+    background-color: #FFFFFF;
+    color: #0F172A;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .mob-doc-action-btn.is-primary {
+    background-color: #5E4AE3;
+    border-color: #5E4AE3;
+    color: #FFFFFF;
+  }
+
+  .mob-empty-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+    padding: 36px 16px;
+  }
+
+  .mob-empty-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #475569;
+  }
+
+  .mob-empty-sub {
+    font-size: 12px;
+    color: #64748B;
+    max-width: 260px;
+  }
+
+  .mob-feed-pagination {
+    margin: 8px -14px 0 -14px;
+  }
+
+  /* 8.6 Master TTD Modal Footer Actions (Hierarki jelas: Bersihkan Kanvas terpisah dari Batal | Simpan) */
+  .master-ttd-modal-actions {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+    margin-top: 14px !important;
+  }
+
+  #btnClearTtdCanvas {
+    width: 100% !important;
+    height: 38px !important;
+    border-radius: 10px !important;
+    background-color: #FFF1F2 !important;
+    border: 1px dashed #FDA4AF !important;
+    color: #BE123C !important;
+    box-shadow: none !important;
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+  }
+
+  #btnClearTtdCanvas:active {
+    background-color: #FFE4E6 !important;
+  }
+
+  .master-ttd-modal-actions .master-modal-actions-right {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    width: 100% !important;
+    padding-top: 12px !important;
+    border-top: 1px solid #E2E8F0 !important;
+  }
+
+  .master-ttd-modal-actions .master-modal-actions-right .btn-master-secondary-sm {
+    width: 100% !important;
+    height: 42px !important;
+    border-radius: 10px !important;
+    background-color: #FFFFFF !important;
+    border: 1px solid #CBD5E1 !important;
+    color: #475569 !important;
+    box-shadow: none !important;
+    font-weight: 700 !important;
+  }
+
+  .master-ttd-modal-actions .master-modal-actions-right #btnSaveTtd {
+    width: 100% !important;
+    height: 42px !important;
+    border-radius: 10px !important;
+    font-weight: 700 !important;
+  }
+
+  /* 8.7 Semua Action Footer Modal & Form 2-Tombol (Batal | Simpan) sejajar kanan-kiri di Mobile */
+  .master-pin-modal-actions,
+  .role-perm-modal-actions,
+  .deactive-modal-actions,
+  .role-form-footer,
+  .account-form-footer,
+  .admin-preview-modal-footer,
+  .template-preview-modal-footer,
+  .modal-footer:has(> :nth-child(2)) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    width: 100% !important;
+    align-items: stretch !important;
+  }
+
+  .master-pin-modal-actions > *,
+  .role-perm-modal-actions > *,
+  .deactive-modal-actions > *,
+  .role-form-footer > *,
+  .account-form-footer > *,
+  .admin-preview-modal-footer > *,
+  .template-preview-modal-footer > *,
+  .modal-footer:has(> :nth-child(2)) > * {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+
+  .master-pin-modal-actions button,
+  .master-pin-modal-actions a,
+  .role-perm-modal-actions button,
+  .deactive-modal-actions button,
+  .role-form-footer button,
+  .role-form-footer a,
+  .account-form-footer button,
+  .account-form-footer a,
+  .admin-preview-modal-footer button,
+  .admin-preview-modal-footer a,
+  .template-preview-modal-footer button,
+  .template-preview-modal-footer a,
+  .modal-footer:has(> :nth-child(2)) button,
+  .modal-footer:has(> :nth-child(2)) a {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 42px !important;
+    border-radius: 10px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+  }
+
+  /* Bila form footer hanya punya 1 tombol (mis. hanya Simpan), buat penuh 1 baris */
+  .account-form-footer:not(:has(> :nth-child(2))),
+  .role-form-footer:not(:has(> :nth-child(2))) {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* 8.8 Halaman Revisi Mobile: anti-overflow untuk nama file panjang tanpa spasi */
+  .revision-page,
+  .revision-master-detail-grid,
+  .revision-split-container,
+  .revision-master-col,
+  .revision-detail-col,
+  .revision-list-group,
+  .revision-list-item-card,
+  .revision-detail-panel {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  .revision-master-detail-grid,
+  .revision-split-container,
+  .revision-version-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .revision-box-prev,
+  .revision-box-next {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow: hidden;
+  }
+
+  .revision-version-filename {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+
+  .revision-detail-panel *,
+  .revision-list-item-card * {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .revision-detail-panel {
+    padding: 14px !important;
+    border-radius: 16px !important;
+  }
+
+  .revision-list-item-card {
+    padding: 14px !important;
+    border-radius: 14px !important;
+  }
+}

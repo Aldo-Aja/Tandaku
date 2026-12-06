@@ -125,8 +125,6 @@ if ($allCompleted) {
             </div>
 
             <div class="page-header-actions d-flex align-items-center flex-wrap gap-2">
-                <?php partial('header-search', ['searchAction' => $searchAction ?? '/dokumen']); ?>
-
                 <?php if ($canResubmit): ?>
                     <a href="/revisi?id=<?= e(rawurlencode($doc['id'])) ?>" class="btn btn-action-topright">
                         <i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i>

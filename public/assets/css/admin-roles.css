@@ -84,7 +84,7 @@
 
 .role-summary-card:hover {
   border-color: var(--color-primary);
-  box-shadow: 0 4px 14px rgba(94, 74, 227, 0.08);
+  box-shadow: 0 4px 14px rgba(94, 74, 227, 0.1);
 }
 
 .role-summary-label {
@@ -415,7 +415,7 @@
 .role-filter-select:focus {
   outline: none;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1);
 }
 
 .role-filter-actions {
@@ -667,7 +667,7 @@
   border: 1px solid var(--color-primary-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.1);
 }
 
 .deactive-modal-body {
@@ -865,7 +865,7 @@
 
 .role-perm-checkbox:focus {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.16);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1);
 }
 
 .role-perm-checkbox:disabled {
@@ -999,7 +999,7 @@
 
 .role-field-control:focus {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1);
 }
 
 .role-field-control.is-invalid,
@@ -1009,7 +1009,7 @@
 
 .role-field-control.is-invalid:focus {
   border-color: #C21313;
-  box-shadow: 0 0 0 3px rgba(194, 19, 19, 0.14);
+  box-shadow: 0 0 0 3px rgba(194, 19, 19, 0.1);
 }
 
 .role-form-field .admin-dp {

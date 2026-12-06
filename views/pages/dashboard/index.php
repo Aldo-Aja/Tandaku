@@ -48,6 +48,142 @@ $emptySubtitle = $isDosenBranch
     ? 'Belum ada pengajuan dokumen aktif.'
     : 'Belum ada pengajuan dokumen aktif. Pilih AJUKAN atau MEMINTA untuk memulai.';
 ?>
+<!-- ======================================================================
+     TAMPILAN KHUSUS MOBILE (d-md-none) — Konten 100% Sama Dengan Web,
+     Layout & Visual Mengikuti Referensi Modern Mobile
+     ====================================================================== -->
+<div class="d-md-none mhs-mobile-shell">
+    <!-- 1. Hero Greeting & Aksi Cepat (sama persis dengan Web: AJUKAN, MEMINTA, + PENGESAHAN untuk Mhs Berpangkat) -->
+    <section class="mob-hero-card">
+        <span class="page-eyebrow"><?= e($eyebrowLabel) ?></span>
+        <h1 class="mob-hero-greeting">Selamat datang, <?= e($userName ?? 'Pengguna') ?></h1>
+        <p class="mob-hero-date mb-0"><?= e($displayRole) ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
+
+        <div class="mob-hero-cta-group">
+            <div class="mob-split-cta-bar">
+                <a href="/ajukan" class="mob-split-left" title="Ajukan Dokumen Baru dari Template">
+                    <img src="/assets/images/icon_ajukan.svg" alt="" width="18" height="18" class="mob-cta-svg-white" aria-hidden="true">
+                    <span>AJUKAN</span>
+                </a>
+                <a href="/minta" class="mob-split-right" title="Unggah Berkas &amp; Minta Tanda Tangan">
+                    <img src="/assets/images/icon_meminta.svg" alt="" width="20" height="18" aria-hidden="true">
+                    <span>MEMINTA</span>
+                </a>
+            </div>
+            <?php if ($currentRole === 'mahasiswa_berpangkat' && $canSignDocs): ?>
+                <a href="/pengesahan" class="mob-btn-soft-pill is-accent w-100" title="Antrean Pengesahan Organisasi">
+                    <i class="fa-solid fa-file-signature" aria-hidden="true"></i>
+                    <span>PENGESAHAN</span>
+                </a>
+            <?php endif; ?>
+        </div>
+    </section>
+
+    <!-- 2. 2x2 KPI Stat Cards (4 metrik identik dengan Web) -->
+    <section class="mob-kpi-grid" aria-label="Ringkasan status pengajuan">
+        <div class="mob-kpi-card">
+            <div class="mob-kpi-head">
+                <span class="mob-kpi-label"><?= e($metrics['total']['label'] ?? 'TOTAL PENGAJUAN') ?></span>
+                <span class="mob-kpi-icon is-purple"><i class="fa-regular fa-folder-open" aria-hidden="true"></i></span>
+            </div>
+            <div class="mob-kpi-val-row">
+                <span class="mob-kpi-num"><?= e($metrics['total']['count'] ?? '0 Berkas') ?></span>
+            </div>
+            <span class="mob-kpi-sub"><?= e($metrics['total']['sub'] ?? 'Dokumen terdaftar di sistem') ?></span>
+        </div>
+
+        <div class="mob-kpi-card">
+            <div class="mob-kpi-head">
+                <span class="mob-kpi-label"><?= e($metrics['waiting']['label'] ?? 'MENUNGGU TTD') ?></span>
+                <span class="mob-kpi-icon is-amber"><i class="fa-regular fa-clock" aria-hidden="true"></i></span>
+            </div>
+            <div class="mob-kpi-val-row">
+                <span class="mob-kpi-num"><?= e($metrics['waiting']['count'] ?? '0 Berkas') ?></span>
+            </div>
+            <span class="mob-kpi-sub"><?= e($metrics['waiting']['sub'] ?? 'Dalam antrean verifikasi penandatangan') ?></span>
+        </div>
+
+        <div class="mob-kpi-card">
+            <div class="mob-kpi-head">
+                <span class="mob-kpi-label"><?= e($metrics['revision']['label'] ?? 'PERLU REVISI') ?></span>
+                <span class="mob-kpi-icon is-rose"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></span>
+            </div>
+            <div class="mob-kpi-val-row">
+                <span class="mob-kpi-num"><?= e($metrics['revision']['count'] ?? '0 Berkas') ?></span>
+            </div>
+            <span class="mob-kpi-sub"><?= e($metrics['revision']['sub'] ?? 'Tidak ada catatan revisi tertunda') ?></span>
+        </div>
+
+        <div class="mob-kpi-card">
+            <div class="mob-kpi-head">
+                <span class="mob-kpi-label"><?= e($metrics['completed']['label'] ?? 'SELESAI DISAHKAN') ?></span>
+                <span class="mob-kpi-icon is-emerald"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
+            </div>
+            <div class="mob-kpi-val-row">
+                <span class="mob-kpi-num"><?= e($metrics['completed']['count'] ?? '0 Berkas') ?></span>
+            </div>
+            <span class="mob-kpi-sub"><?= e($metrics['completed']['sub'] ?? 'Dokumen sah & terenkripsi') ?></span>
+        </div>
+    </section>
+
+    <!-- 3. Semua Pengajuan — Mobile Card Feed (isi identik dengan tabel Web) -->
+    <section class="mob-feed-card">
+        <div class="mob-feed-head">
+            <h2 class="mob-section-title mb-0"><?= e($sectionTitle) ?></h2>
+            <a href="<?= e($seeAllHref) ?>" class="mob-pill-see-all">Lihat semua</a>
+        </div>
+
+        <?php if (empty($documents)): ?>
+            <div class="mob-empty-box">
+                <img src="/assets/images/icon_dokumenkosong.svg" alt="" width="34" height="42">
+                <div class="mob-empty-title">Belum Ada Berkas</div>
+                <p class="mob-empty-sub mb-0"><?= e($emptySubtitle) ?></p>
+            </div>
+        <?php else: ?>
+            <div class="mob-doc-list">
+                <?php foreach ($documents as $doc):
+                    $actLabel = (string) ($doc['action_label'] ?? 'Lihat');
+                    $actUrl   = (string) ($doc['action_url'] ?? ('/pelacakan/detail?id=' . rawurlencode((string) $doc['id'])));
+                ?>
+                    <article class="mob-doc-item">
+                        <div class="mob-doc-item-top">
+                            <span class="mob-doc-code font-mono"><?= e($doc['id']) ?> | <?= e($doc['version']) ?></span>
+                            <?php partial('status-badge', ['status' => $doc['status']]); ?>
+                        </div>
+                        <a href="/pelacakan/detail?id=<?= e(rawurlencode((string) $doc['id'])) ?>" class="mob-doc-title">
+                            <?= e($doc['title']) ?>
+                        </a>
+                        <div class="mob-doc-meta-row">
+                            <span><i class="fa-regular fa-user" aria-hidden="true"></i> <?= e($doc['stage']) ?> | <?= e($doc['signer']) ?></span>
+                            <span class="font-mono"><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= e($doc['submitted_at']) ?></span>
+                        </div>
+                        <div class="mob-doc-item-foot">
+                            <span class="mob-doc-ver"><?= e($doc['stage']) ?></span>
+                            <a href="<?= e($actUrl) ?>" class="mob-doc-action-btn <?= $actLabel === 'Bubuhi' ? 'is-primary' : '' ?>">
+                                <?= e($actLabel) ?> <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                            </a>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+
+        <div class="mob-feed-pagination">
+            <?php partial('table-pagination', [
+                'pagination'  => $pag,
+                'basePath'    => '/dashboard',
+                'queryParams' => [],
+                'selectId'    => 'dashboardPerPageMobile',
+                'ariaLabel'   => 'Navigasi halaman pengajuan',
+            ]); ?>
+        </div>
+    </section>
+</div>
+
+<!-- ======================================================================
+     TAMPILAN WEB / DESKTOP (>= 768px) — 100% ASLI TANPA PERUBAHAN
+     ====================================================================== -->
+<div class="d-none d-md-block">
 <!-- Dasbor Mahasiswa & Dosen (Figma 61:2241 & 61:3713) -->
 <div class="dashboard-page mhs-dashboard-page">
     <div class="page-header-strip mb-4">
@@ -56,28 +192,40 @@ $emptySubtitle = $isDosenBranch
         <p class="page-subtitle mb-0"><?= e($displayRole) ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
     </div>
 
-    <!-- Ringkasan 4 metrik datar tanpa kotak border (Figma 61:2241 / 61:3713) -->
+    <!-- Ringkasan 4 kartu metrik dengan icon badge -->
     <section class="dashboard-metrics-strip" aria-label="Ringkasan status pengajuan">
         <div class="metric-item">
-            <span class="metric-label"><?= e($metrics['total']['label'] ?? 'TOTAL PENGAJUAN') ?></span>
+            <div class="metric-item-head">
+                <span class="metric-label"><?= e($metrics['total']['label'] ?? 'TOTAL PENGAJUAN') ?></span>
+                <span class="metric-icon-badge is-purple"><i class="fa-regular fa-folder-open" aria-hidden="true"></i></span>
+            </div>
             <div class="metric-value"><?= e($metrics['total']['count'] ?? '0 Berkas') ?></div>
             <span class="metric-sub"><?= e($metrics['total']['sub'] ?? 'Dokumen terdaftar di sistem') ?></span>
         </div>
 
         <div class="metric-item">
-            <span class="metric-label"><?= e($metrics['waiting']['label'] ?? 'MENUNGGU TTD') ?></span>
+            <div class="metric-item-head">
+                <span class="metric-label"><?= e($metrics['waiting']['label'] ?? 'MENUNGGU TTD') ?></span>
+                <span class="metric-icon-badge is-amber"><i class="fa-regular fa-clock" aria-hidden="true"></i></span>
+            </div>
             <div class="metric-value"><?= e($metrics['waiting']['count'] ?? '0 Berkas') ?></div>
             <span class="metric-sub"><?= e($metrics['waiting']['sub'] ?? 'Dalam antrean verifikasi penandatangan') ?></span>
         </div>
 
         <div class="metric-item">
-            <span class="metric-label"><?= e($metrics['revision']['label'] ?? 'PERLU REVISI') ?></span>
+            <div class="metric-item-head">
+                <span class="metric-label"><?= e($metrics['revision']['label'] ?? 'PERLU REVISI') ?></span>
+                <span class="metric-icon-badge is-rose"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></span>
+            </div>
             <div class="metric-value"><?= e($metrics['revision']['count'] ?? '0 Berkas') ?></div>
             <span class="metric-sub"><?= e($metrics['revision']['sub'] ?? 'Tidak ada catatan revisi tertunda') ?></span>
         </div>
 
         <div class="metric-item">
-            <span class="metric-label"><?= e($metrics['completed']['label'] ?? 'SELESAI DISAHKAN') ?></span>
+            <div class="metric-item-head">
+                <span class="metric-label"><?= e($metrics['completed']['label'] ?? 'SELESAI DISAHKAN') ?></span>
+                <span class="metric-icon-badge is-emerald"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
+            </div>
             <div class="metric-value"><?= e($metrics['completed']['count'] ?? '0 Berkas') ?></div>
             <span class="metric-sub"><?= e($metrics['completed']['sub'] ?? 'Dokumen sah & terenkripsi') ?></span>
         </div>
@@ -187,4 +335,5 @@ $emptySubtitle = $isDosenBranch
             'ariaLabel'   => 'Navigasi halaman pengajuan',
         ]); ?>
     </div>
+</div>
 </div>

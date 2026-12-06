@@ -64,7 +64,7 @@
   background-color: var(--color-primary-hover);
   color: #FFFFFF;
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(94, 74, 227, 0.28);
+  box-shadow: 0 6px 16px rgba(94, 74, 227, 0.1);
 }
 
 .proto-btn-secondary {
@@ -136,7 +136,7 @@
 .proto-form-control:focus {
   outline: none;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1);
 }
 
 /* Sidebar Unread Notification Badge & Mahasiswa Nav Grouping (Figma 61:2241) */
@@ -238,7 +238,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
 }
 
 .sidebar-profile-popover[hidden] {

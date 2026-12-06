@@ -209,7 +209,80 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
 
     <!-- Card Tabel & Paginasi Dokumen (Figma 61:2476) -->
     <div class="dashboard-table-card document-list-card">
-        <div class="table-responsive document-table-responsive">
+        <!-- Tampilan Kartu Khusus Mobile (d-md-none) -->
+        <div class="d-md-none mob-doc-page-list">
+            <?php if (empty($documents)): ?>
+                <div class="mob-empty-box">
+                    <?php
+                    $emptySubtitleMob = !empty($hasFilters)
+                        ? 'Tidak ada dokumen yang sesuai dengan filter atau pencarian saat ini.'
+                        : '';
+                    partial('empty-state', [
+                        'title'      => 'Belum Ada Berkas',
+                        'subtitle'   => $emptySubtitleMob,
+                        'resetUrl'   => !empty($hasFilters) ? $resetUrl : '',
+                        'resetLabel' => 'Atur Ulang Filter',
+                    ]);
+                    ?>
+                </div>
+            <?php else: ?>
+                <div class="mob-doc-list">
+                    <?php foreach ($documents as $doc):
+                        $docId = (string) ($doc['id'] ?? '');
+                        $docStatusUpper = strtoupper((string) ($doc['status'] ?? ''));
+                        $isCompletedRow = ($docStatusUpper === 'SELESAI' && $currentDocRole !== 'admin_jurusan');
+                        $trackingHref = '/pelacakan/detail?id=' . rawurlencode($docId);
+                        $previewHref = '/dokumen/pratinjau?id=' . rawurlencode($docId);
+                        $downloadHref = '/dokumen/unduh?id=' . rawurlencode($docId);
+                        $actionLabel = (string) ($doc['action_label'] ?? 'Lihat');
+                        $actionUrl = (string) ($doc['action_url'] ?? $trackingHref);
+                    ?>
+                        <article class="mob-doc-item">
+                            <div class="mob-doc-item-top">
+                                <span class="mob-doc-code font-mono"><?= e($docId) ?></span>
+                                <?php partial('status-badge', ['status' => $doc['status']]); ?>
+                            </div>
+                            <a href="<?= e($trackingHref) ?>" class="mob-doc-title">
+                                <?= e($doc['title']) ?>
+                            </a>
+                            <div class="mob-doc-meta-row">
+                                <span><i class="fa-regular fa-user" aria-hidden="true"></i> <?= e($doc['stage']) ?> | <?= e($doc['signer']) ?></span>
+                                <span class="font-mono"><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= e($doc['submitted_at']) ?></span>
+                            </div>
+                            <div class="mob-doc-item-foot">
+                                <span class="mob-doc-ver font-mono"><?= e($doc['version']) ?></span>
+                                <?php if ($isCompletedRow): ?>
+                                    <div class="mob-doc-btn-group">
+                                        <button
+                                            type="button"
+                                            class="mob-doc-action-btn is-primary btn-doc-preview-completed"
+                                            data-doc-id="<?= e($docId) ?>"
+                                            data-doc-title="<?= e($doc['title']) ?>"
+                                            data-doc-version="<?= e($doc['version']) ?>"
+                                            data-preview-url="<?= e($previewHref) ?>"
+                                            data-download-url="<?= e($downloadHref) ?>"
+                                            data-tracking-url="<?= e($trackingHref) ?>"
+                                        >
+                                            <i class="fa-regular fa-eye" aria-hidden="true"></i> Pratinjau
+                                        </button>
+                                        <a href="<?= e($downloadHref) ?>" class="mob-doc-action-btn">
+                                            <i class="fa-solid fa-download" aria-hidden="true"></i> Unduh
+                                        </a>
+                                    </div>
+                                <?php else: ?>
+                                    <a href="<?= e($actionUrl) ?>" class="mob-doc-action-btn">
+                                        <?= e($actionLabel) ?> <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                                    </a>
+                                <?php endif; ?>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <!-- Tabel Desktop (100% Asli, d-none d-md-block) -->
+        <div class="table-responsive document-table-responsive d-none d-md-block">
             <table class="table document-table <?= $isTableFilled ? 'is-table-filled' : '' ?> mb-0 align-middle">
                 <caption class="visually-hidden">Semua Dokumen Terdaftar</caption>
                 <thead>

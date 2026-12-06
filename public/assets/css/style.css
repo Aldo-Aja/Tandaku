@@ -56,9 +56,9 @@
   --radius-xl: 24px;
 
   /* Shadows */
-  --shadow-card: 0 10px 30px rgba(15, 23, 42, 0.05);
-  --shadow-button: 0 4px 14px rgba(94, 74, 227, 0.25);
-  --shadow-chip: 0 1px 4px rgba(15, 23, 42, 0.16);
+  --shadow-card: 0 10px 30px rgba(15, 23, 42, 0.1);
+  --shadow-button: 0 4px 14px rgba(94, 74, 227, 0.1);
+  --shadow-chip: 0 1px 4px rgba(15, 23, 42, 0.1);
 
   /* Bootstrap 5 Token Overrides */
   --bs-primary: #5E4AE3;
@@ -278,7 +278,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   font-weight: 800;
   line-height: 1.12;
   transform: rotate(-2.2deg);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
 }
 
 .auth-hero-subcopy {
@@ -303,7 +303,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   width: 100%;
   max-width: 410px;
   transform: rotate(-7.5deg);
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.24);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.1);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -457,7 +457,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   align-items: center;
   gap: 10px;
   border-radius: 18px;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.20);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.1);
 }
 
 .auth-float-verified {
@@ -515,7 +515,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   max-width: 448px;
   background: var(--color-surface);
   border-radius: 16px;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.1);
   padding: 24px 26px;
   display: flex;
   flex-direction: column;
@@ -643,7 +643,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
 
 .input-field-wrapper:focus-within {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.16);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1);
 }
 
 .input-icon-box {
@@ -736,7 +736,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   background-color: var(--color-primary-hover);
   color: #FFFFFF;
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(94, 74, 227, 0.34);
+  box-shadow: 0 6px 18px rgba(94, 74, 227, 0.1);
 }
 
 .btn-submit-custom:active {
@@ -883,7 +883,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   background-color: var(--color-warning-bg);
   color: var(--color-warning);
   border-color: var(--color-warning);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 .bg-success-soft {
@@ -1222,7 +1222,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
 
 .topbar-search-wrapper:focus-within {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px rgba(94, 74, 227, 0.12);
+  box-shadow: 0 0 0 2px rgba(94, 74, 227, 0.1);
 }
 
 .topbar-search-icon {
@@ -1254,7 +1254,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   border-radius: var(--radius-sm);
   background-color: var(--color-surface);
   padding: 0 14px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
 }
 
 .topbar-search-wrapper.header-search-box .topbar-search-icon {
@@ -1425,7 +1425,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   color: var(--color-primary);
   text-decoration: none;
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
-  box-shadow: 0 2px 6px rgba(94, 74, 227, 0.04);
+  box-shadow: 0 2px 6px rgba(94, 74, 227, 0.1);
 }
 
 .action-tile-btn:hover,
@@ -1434,7 +1434,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   border-color: var(--color-primary);
   color: var(--color-surface);
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(94, 74, 227, 0.24);
+  box-shadow: 0 6px 16px rgba(94, 74, 227, 0.1);
 }
 
 .action-tile-btn:focus-visible {
@@ -1447,7 +1447,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   border-color: var(--color-primary-strong);
   color: var(--color-surface);
   transform: translateY(0);
-  box-shadow: 0 3px 10px rgba(94, 74, 227, 0.24);
+  box-shadow: 0 3px 10px rgba(94, 74, 227, 0.1);
 }
 
 .action-tile-svg-ajukan {
@@ -1528,7 +1528,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   background-color: var(--color-primary-strong);
   color: var(--color-surface);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(94, 74, 227, 0.22);
+  box-shadow: 0 4px 12px rgba(94, 74, 227, 0.1);
 }
 
 .btn-dashboard-see-all:focus-visible {
@@ -1866,7 +1866,7 @@ table .role-status-badge {
     height: 100%;
     padding: 16px 12px;
     z-index: 1045;
-    box-shadow: 4px 0 24px rgba(15, 23, 42, 0.16);
+    box-shadow: 4px 0 24px rgba(15, 23, 42, 0.1);
     transition: left 0.3s ease;
   }
 
@@ -1927,7 +1927,7 @@ table .role-status-badge {
     margin-bottom: 0;
     background-color: var(--color-surface);
     border-bottom: 1px solid var(--color-primary-border);
-    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
   }
 
   .btn-sidebar-toggle,
@@ -2044,7 +2044,7 @@ table .role-status-badge {
     background-color: var(--color-surface);
     color: var(--color-text);
     font-size: 13px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
     cursor: pointer;
     transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
   }
@@ -2367,14 +2367,14 @@ table .role-status-badge {
   align-items: center;
   gap: 8px;
   border: none;
-  box-shadow: 0 1px 3px rgba(94, 74, 227, 0.2);
+  box-shadow: 0 1px 3px rgba(94, 74, 227, 0.1);
   transition: all 0.15s ease;
 }
 
 .btn-action-topright:hover {
   background-color: var(--color-primary-hover);
   transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(94, 74, 227, 0.3);
+  box-shadow: 0 4px 10px rgba(94, 74, 227, 0.1);
 }
 
 /* Metrik Strip Pelacakan (3 Kolom Sesuai Figma 1:521) */
@@ -2591,7 +2591,7 @@ table .role-status-badge {
   border-radius: var(--radius-md);
   overflow: hidden;
   height: 100%;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
 }
 
 .panel-card-header {
@@ -3116,7 +3116,7 @@ table .role-status-badge {
   border: 1px solid var(--color-primary-border);
   border-radius: var(--radius-md);
   padding: 20px 24px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
   height: 100%;
 }
 
@@ -3157,7 +3157,7 @@ table .role-status-badge {
   background-color: #FFFFFF;
   border: 1px solid var(--color-primary-border);
   border-radius: var(--radius-md);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
 }
 
 .stage-duration-list {
@@ -3369,7 +3369,7 @@ table .role-status-badge {
 .revision-list-item-card.active-card {
   border: 2px solid var(--color-primary);
   background-color: var(--color-surface-alt);
-  box-shadow: 0 6px 18px rgba(94, 74, 227, 0.14);
+  box-shadow: 0 6px 18px rgba(94, 74, 227, 0.1);
 }
 
 .revision-list-item-card.active-card::before {
@@ -3773,7 +3773,7 @@ table .role-status-badge {
   background-color: var(--color-primary-strong);
   color: var(--color-surface);
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(94, 74, 227, 0.30);
+  box-shadow: 0 6px 16px rgba(94, 74, 227, 0.1);
 }
 
 .btn-revision-kirim:disabled,
@@ -3900,7 +3900,7 @@ table .role-status-badge {
 
 .submission-text-input:focus {
   border-color: var(--color-primary) !important;
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14) !important;
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1) !important;
 }
 
 .submission-field-error {
@@ -3912,7 +3912,7 @@ table .role-status-badge {
 
 .is-invalid-field {
   border-color: var(--color-danger) !important;
-  box-shadow: 0 0 0 2px rgba(222, 51, 80, 0.14) !important;
+  box-shadow: 0 0 0 2px rgba(222, 51, 80, 0.1) !important;
 }
 
 .submission-empty-dropzone {
@@ -4121,7 +4121,7 @@ table .role-status-badge {
 
 .signer-dropdown-select:focus {
   border-color: var(--color-primary) !important;
-  box-shadow: 0 0 0 2px rgba(94, 74, 227, 0.15) !important;
+  box-shadow: 0 0 0 2px rgba(94, 74, 227, 0.1) !important;
 }
 
 .signer-select-chevron {
@@ -4294,7 +4294,7 @@ table .role-status-badge {
   flex-direction: column;
   justify-content: space-between;
   gap: 16px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
   height: 100%;
 }
@@ -4504,7 +4504,7 @@ table .role-status-badge {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.1);
   overflow: hidden;
 }
 
@@ -4610,7 +4610,7 @@ table .role-status-badge {
 .btn-instant-submit:hover:not(:disabled) {
   background-color: var(--color-primary-strong);
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(94, 74, 227, 0.30);
+  box-shadow: 0 6px 18px rgba(94, 74, 227, 0.1);
 }
 
 .btn-instant-submit:disabled {
@@ -4624,7 +4624,7 @@ table .role-status-badge {
 .document-sheet-a4 {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  box-shadow: 0 2px 12px 6px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 2px 12px 6px rgba(15, 23, 42, 0.1);
   border-radius: 2px;
   padding: 28px 38px;
   margin: 0 auto;
@@ -4840,7 +4840,7 @@ table .role-status-badge {
 
 .role-summary-card:hover {
   border-color: var(--color-primary);
-  box-shadow: 0 4px 14px rgba(94, 74, 227, 0.08);
+  box-shadow: 0 4px 14px rgba(94, 74, 227, 0.1);
 }
 
 .role-summary-label {
@@ -5169,7 +5169,7 @@ table .role-status-badge {
 
 .bulk-pin-input:focus {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.15);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1);
 }
 
 .btn-confirm-bulk-sign {
@@ -5400,7 +5400,7 @@ table .role-status-badge {
 .signing-pdf-sheet-frame {
   background-color: var(--color-surface);
   border-radius: 2px;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
   width: 531px;
   max-width: 100%;
   margin: 0 auto;
@@ -5689,7 +5689,7 @@ table .role-status-badge {
   border-radius: 4px;
   padding: 1px;
   touch-action: none;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
 }
 
 .signing-sig-draggable.is-dragging {
@@ -5699,7 +5699,7 @@ table .role-status-badge {
 
 .signing-sig-draggable.is-auto-snapped {
   border-style: solid;
-  box-shadow: 0 0 0 4px rgba(94, 74, 227, 0.24), 0 4px 12px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 0 0 4px rgba(94, 74, 227, 0.1), 0 4px 12px rgba(15, 23, 42, 0.1);
   transition: left 0.18s ease, top 0.18s ease, width 0.18s ease, box-shadow 0.22s ease;
 }
 
@@ -5761,7 +5761,7 @@ table .role-status-badge {
   border-radius: 3px;
   background-color: var(--color-primary);
   cursor: nwse-resize;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
 }
 
 /* Kolom Kanan: Kartu PIN & Kartu Tolak/Revisi */
@@ -5853,7 +5853,7 @@ table .role-status-badge {
   background-color: var(--color-surface);
   color: var(--color-primary-strong);
   outline: none;
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1);
 }
 
 .pin-digit-box.is-pin-complete {
@@ -5957,7 +5957,7 @@ table .role-status-badge {
 .signing-reject-textarea:focus {
   border-color: var(--color-primary) !important;
   background-color: var(--color-surface) !important;
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14) !important;
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1) !important;
 }
 
 .btn-send-revision-note {
@@ -6280,7 +6280,7 @@ table .role-status-badge {
   background-color: var(--color-surface);
   border: 1px solid var(--color-primary-border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.1);
 }
 
 .master-modal-body {

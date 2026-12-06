@@ -184,7 +184,7 @@
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
   padding: 24px;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.20);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.1);
 }
 
 .dosen-pin-modal-header {
@@ -259,7 +259,7 @@
 .dosen-pin-modal-content .pin-digit-box:focus,
 .dosen-pin-modal-content .pin-digit-box.is-active-box {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1);
   outline: none;
 }
 
@@ -304,7 +304,7 @@
 
 .dosen-visual-select:focus {
   border-color: var(--color-primary) !important;
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14) !important;
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1) !important;
 }
 
 .dosen-visual-chevron {
