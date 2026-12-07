@@ -90,6 +90,81 @@ $signerLookupById = [];
 foreach ($signersList as $signerEntry) {
     $signerLookupById[(string) ($signerEntry['id'] ?? '')] = $signerEntry;
 }
+
+$renderSignerStep = static function (
+    ?int $idx,
+    string $selectedIdStr = '',
+    bool $isSingle = false
+) use ($stepLabels, $signerLookupById, $formatSignerBadge, $renderSignerOptions): void {
+    $isTemplate = ($idx === null);
+    $stepNum = $isTemplate ? '' : (string) ($idx + 1);
+    $stepLabel = $isTemplate ? '' : ($stepLabels[$idx] ?? ('Urutan Ke-' . ($idx + 1)));
+    $selectId = $isTemplate ? '' : ('signerSelect' . ($idx + 1));
+    $selectedBadgeText = (!$isTemplate && $selectedIdStr !== '' && isset($signerLookupById[$selectedIdStr]))
+        ? $formatSignerBadge($signerLookupById[$selectedIdStr])
+        : '';
+    $hideRemove = !$isTemplate && $idx === 0;
+    ?>
+    <div class="signer-step-item<?= (!$isTemplate && $isSingle) ? ' is-single-step' : '' ?>" data-step="<?= e($stepNum) ?>">
+        <div class="signer-step-badge-wrapper">
+            <div class="signer-step-header-left">
+                <button
+                    type="button"
+                    class="signer-drag-handle"
+                    aria-label="<?= $isTemplate ? 'Seret untuk mengubah urutan' : e('Seret untuk mengubah urutan ' . $stepLabel) ?>"
+                    aria-disabled="<?= (!$isTemplate && $isSingle) ? 'true' : 'false' ?>"
+                    title="Seret untuk mengubah urutan (atau gunakan Panah Atas/Bawah)"
+                >
+                    <svg class="signer-drag-handle-icon" width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true">
+                        <circle cx="3.5" cy="3" r="1.35"/>
+                        <circle cx="8.5" cy="3" r="1.35"/>
+                        <circle cx="3.5" cy="8" r="1.35"/>
+                        <circle cx="8.5" cy="8" r="1.35"/>
+                        <circle cx="3.5" cy="13" r="1.35"/>
+                        <circle cx="8.5" cy="13" r="1.35"/>
+                    </svg>
+                </button>
+                <span class="signer-order-pill"><?= e($stepLabel) ?></span>
+            </div>
+            <button
+                type="button"
+                class="btn-remove-step<?= $hideRemove ? ' d-none' : '' ?>"
+                aria-label="<?= $isTemplate ? 'Hapus urutan ini' : e('Hapus ' . $stepLabel) ?>"
+                title="Hapus urutan ini"
+            >
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="signer-select-wrapper">
+            <label<?= $selectId !== '' ? ' for="' . e($selectId) . '"' : '' ?> class="visually-hidden">
+                <?= $isTemplate ? '' : e('Pilih penandatangan ' . $stepLabel) ?>
+            </label>
+            <select
+                name="signers[]"
+                <?= $selectId !== '' ? 'id="' . e($selectId) . '"' : '' ?>
+                class="form-select signer-dropdown-select <?= $selectedIdStr === '' ? 'is-placeholder' : '' ?>"
+                aria-describedby="signerError"
+                required
+            >
+                <option value="" disabled <?= $selectedIdStr === '' ? 'selected' : '' ?>>Pilih dosen untuk ditanda tangani</option>
+                <?php $renderSignerOptions($selectedIdStr); ?>
+            </select>
+            <img
+                src="/assets/images/icon_chevron_down.svg"
+                alt=""
+                width="18.6382"
+                height="9.93172"
+                class="signer-select-chevron"
+                aria-hidden="true"
+            >
+        </div>
+        <div class="signer-estimate-badge <?= $selectedBadgeText === '' ? 'd-none' : '' ?>" aria-live="polite">
+            <i class="fa-regular fa-clock signer-estimate-icon" aria-hidden="true"></i>
+            <span class="signer-estimate-badge-text"><?= e($selectedBadgeText) ?></span>
+        </div>
+    </div>
+    <?php
+};
 ?>
 <div class="submission-page">
     <!-- Header Halaman (Figma 61:2791) -->
@@ -274,60 +349,13 @@ foreach ($signersList as $signerEntry) {
 
                 <!-- Frame Wrapper Langkah Penandatangan -->
                 <div class="signer-steps-frame" id="signerStepsContainer">
-                    <?php foreach ($initialSigners as $idx => $selectedSignerId):
-                        $stepNum = $idx + 1;
-                        $stepLabel = $stepLabels[$idx] ?? ('Urutan Ke-' . $stepNum);
-                        $selectId = 'signerSelect' . $stepNum;
+                    <?php
+                    $isSingleInitial = count($initialSigners) <= 1;
+                    foreach ($initialSigners as $idx => $selectedSignerId) {
                         $selectedIdStr = is_scalar($selectedSignerId) ? (string) $selectedSignerId : '';
+                        $renderSignerStep($idx, $selectedIdStr, $isSingleInitial);
+                    }
                     ?>
-                        <div class="signer-step-item" data-step="<?= $stepNum ?>">
-                            <div class="signer-step-badge-wrapper">
-                                <span class="signer-order-pill"><?= e($stepLabel) ?></span>
-                                <?php if ($idx > 0): ?>
-                                    <button
-                                        type="button"
-                                        class="btn-remove-step"
-                                        aria-label="Hapus <?= e($stepLabel) ?>"
-                                        title="Hapus urutan ini"
-                                    >
-                                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                                    </button>
-                                <?php endif; ?>
-                            </div>
-                            <div class="signer-select-wrapper">
-                                <label for="<?= e($selectId) ?>" class="visually-hidden">
-                                    Pilih penandatangan <?= e($stepLabel) ?>
-                                </label>
-                                <select
-                                    name="signers[]"
-                                    id="<?= e($selectId) ?>"
-                                    class="form-select signer-dropdown-select <?= $selectedIdStr === '' ? 'is-placeholder' : '' ?>"
-                                    aria-describedby="signerError"
-                                    required
-                                >
-                                    <option value="" disabled <?= $selectedIdStr === '' ? 'selected' : '' ?>>Pilih dosen untuk ditanda tangani</option>
-                                    <?php $renderSignerOptions($selectedIdStr); ?>
-                                </select>
-                                <img
-                                    src="/assets/images/icon_chevron_down.svg"
-                                    alt=""
-                                    width="18.6382"
-                                    height="9.93172"
-                                    class="signer-select-chevron"
-                                    aria-hidden="true"
-                                >
-                            </div>
-                            <?php
-                            $selectedBadgeText = ($selectedIdStr !== '' && isset($signerLookupById[$selectedIdStr]))
-                                ? $formatSignerBadge($signerLookupById[$selectedIdStr])
-                                : '';
-                            ?>
-                            <div class="signer-estimate-badge <?= $selectedBadgeText === '' ? 'd-none' : '' ?>" aria-live="polite">
-                                <i class="fa-regular fa-clock signer-estimate-icon" aria-hidden="true"></i>
-                                <span class="signer-estimate-badge-text"><?= e($selectedBadgeText) ?></span>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
                 </div>
 
                 <div id="signerError" class="submission-field-error mb-3 d-none" role="alert"></div>
@@ -401,36 +429,5 @@ foreach ($signersList as $signerEntry) {
 
 <!-- Template Step Penandatangan Dinamis (XSS-Safe, Tanpa Duplikasi Markup) -->
 <template id="signerStepTemplate">
-    <div class="signer-step-item" data-step="">
-        <div class="signer-step-badge-wrapper">
-            <span class="signer-order-pill"></span>
-            <button
-                type="button"
-                class="btn-remove-step"
-                aria-label="Hapus urutan ini"
-                title="Hapus urutan ini"
-            >
-                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-            </button>
-        </div>
-        <div class="signer-select-wrapper">
-            <label class="visually-hidden"></label>
-            <select name="signers[]" class="form-select signer-dropdown-select is-placeholder" aria-describedby="signerError" required>
-                <option value="" disabled selected>Pilih dosen untuk ditanda tangani</option>
-                <?php $renderSignerOptions(''); ?>
-            </select>
-            <img
-                src="/assets/images/icon_chevron_down.svg"
-                alt=""
-                width="18.6382"
-                height="9.93172"
-                class="signer-select-chevron"
-                aria-hidden="true"
-            >
-        </div>
-        <div class="signer-estimate-badge d-none" aria-live="polite">
-            <i class="fa-regular fa-clock signer-estimate-icon" aria-hidden="true"></i>
-            <span class="signer-estimate-badge-text"></span>
-        </div>
-    </div>
+    <?php $renderSignerStep(null); ?>
 </template>

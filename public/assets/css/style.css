@@ -4092,22 +4092,40 @@ table .role-status-badge {
   color: var(--color-text-muted);
 }
 
-/* Frame Wrapper Daftar Langkah Penandatangan (Figma Frame 856) */
+/* Frame Wrapper Daftar Langkah Penandatangan (Kotak terpisah per urutan + Drag Handle) */
 .signer-steps-frame {
-  background-color: var(--color-bg-app);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 11px 9px 10px;
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-bottom: 24px;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
 .signer-step-item {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  padding: 13px 14px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 9px;
+  position: relative;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, opacity 0.16s ease;
+}
+
+.signer-step-item:hover {
+  border-color: rgba(94, 74, 227, 0.45);
+}
+
+.signer-step-item.is-dragging {
+  border-color: var(--color-primary);
+  background-color: #FAF9FF;
+  box-shadow: 0 10px 24px rgba(94, 74, 227, 0.16);
+  opacity: 0.96;
+  z-index: 5;
 }
 
 .signer-step-badge-wrapper {
@@ -4115,6 +4133,62 @@ table .role-status-badge {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.signer-step-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.signer-drag-handle {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.signer-drag-handle:hover,
+.signer-drag-handle:focus-visible {
+  color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+  border-color: var(--color-primary-border);
+  outline: none;
+}
+
+.signer-step-item.is-dragging .signer-drag-handle {
+  cursor: grabbing;
+  color: var(--color-primary-strong);
+  background-color: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+.signer-step-item.is-single-step .signer-drag-handle {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.signer-step-item.is-single-step .signer-drag-handle:hover {
+  color: var(--color-text-muted);
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.signer-drag-handle-icon {
+  display: block;
+  pointer-events: none;
 }
 
 .signer-order-pill {
@@ -4161,6 +4235,9 @@ table .role-status-badge {
 }
 
 .signer-dropdown-select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
   height: 38px !important;
   width: 100%;
   border: 1px solid var(--color-primary-border) !important;
@@ -4298,9 +4375,10 @@ table .role-status-badge {
     min-height: 44px;
   }
 
-  .btn-remove-step {
-    min-width: 36px;
-    min-height: 36px;
+  .btn-remove-step,
+  .signer-drag-handle {
+    min-width: 34px;
+    min-height: 34px;
   }
 }
 

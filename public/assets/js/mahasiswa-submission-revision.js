@@ -321,6 +321,13 @@
                 const stepNumber = idx + 1;
                 const stepLabel = stepLabels[idx] || `Urutan Ke-${stepNumber}`;
                 stepEl.dataset.step = String(stepNumber);
+                stepEl.classList.toggle('is-single-step', steps.length <= 1);
+
+                const dragHandle = stepEl.querySelector('.signer-drag-handle');
+                if (dragHandle) {
+                    dragHandle.setAttribute('aria-label', `Seret untuk mengubah urutan ${stepLabel}`);
+                    dragHandle.setAttribute('aria-disabled', steps.length <= 1 ? 'true' : 'false');
+                }
 
                 const pill = stepEl.querySelector('.signer-order-pill');
                 if (pill) {
@@ -349,6 +356,7 @@
 
                 const removeBtn = stepEl.querySelector('.btn-remove-step');
                 if (removeBtn) {
+                    removeBtn.classList.toggle('d-none', idx === 0);
                     removeBtn.setAttribute('aria-label', `Hapus ${stepLabel}`);
                 }
 
@@ -409,6 +417,95 @@
             }
         }
 
+        function moveStepByOffset(stepEl, offset) {
+            if (!signerStepsContainer || offset === 0) {
+                return false;
+            }
+            const steps = Array.from(signerStepsContainer.querySelectorAll('.signer-step-item'));
+            const currentIdx = steps.indexOf(stepEl);
+            const targetIdx = currentIdx + offset;
+            if (currentIdx === -1 || targetIdx < 0 || targetIdx >= steps.length) {
+                return false;
+            }
+            const refNode = offset < 0 ? steps[targetIdx] : steps[targetIdx].nextElementSibling;
+            signerStepsContainer.insertBefore(stepEl, refNode);
+            clearFieldError(signerError, null);
+            syncSignerControls();
+            return true;
+        }
+
+        function bindStepDragHandle(stepEl, handleEl) {
+            if (!handleEl || !signerStepsContainer) {
+                return;
+            }
+
+            handleEl.addEventListener('pointerdown', (e) => {
+                if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') {
+                    return;
+                }
+                const initialSteps = signerStepsContainer.querySelectorAll('.signer-step-item');
+                if (initialSteps.length <= 1) {
+                    return;
+                }
+
+                e.preventDefault();
+                stepEl.classList.add('is-dragging');
+                document.body.style.userSelect = 'none';
+
+                const onPointerMove = (moveEvent) => {
+                    const y = moveEvent.clientY;
+                    const siblings = Array.from(signerStepsContainer.querySelectorAll('.signer-step-item'));
+                    for (const sibling of siblings) {
+                        if (sibling === stepEl) {
+                            continue;
+                        }
+                        const rect = sibling.getBoundingClientRect();
+                        const midpoint = rect.top + rect.height / 2;
+                        const stepIdx = siblings.indexOf(stepEl);
+                        const sibIdx = siblings.indexOf(sibling);
+                        if (sibIdx < stepIdx && y < midpoint) {
+                            signerStepsContainer.insertBefore(stepEl, sibling);
+                            syncSignerControls();
+                            break;
+                        }
+                        if (sibIdx > stepIdx && y > midpoint) {
+                            signerStepsContainer.insertBefore(stepEl, sibling.nextElementSibling);
+                            syncSignerControls();
+                            break;
+                        }
+                    }
+                };
+
+                const stopDragging = () => {
+                    stepEl.classList.remove('is-dragging');
+                    document.body.style.userSelect = '';
+                    document.removeEventListener('pointermove', onPointerMove);
+                    document.removeEventListener('pointerup', stopDragging);
+                    document.removeEventListener('pointercancel', stopDragging);
+                    clearFieldError(signerError, null);
+                    syncSignerControls();
+                };
+
+                document.addEventListener('pointermove', onPointerMove);
+                document.addEventListener('pointerup', stopDragging);
+                document.addEventListener('pointercancel', stopDragging);
+            });
+
+            handleEl.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (moveStepByOffset(stepEl, -1)) {
+                        handleEl.focus();
+                    }
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (moveStepByOffset(stepEl, 1)) {
+                        handleEl.focus();
+                    }
+                }
+            });
+        }
+
         function bindStepEvents(stepEl) {
             const selectEl = stepEl.querySelector('.signer-dropdown-select');
             if (selectEl) {
@@ -421,11 +518,17 @@
             const removeBtn = stepEl.querySelector('.btn-remove-step');
             if (removeBtn) {
                 removeBtn.addEventListener('click', () => {
+                    if (signerStepsContainer && signerStepsContainer.querySelectorAll('.signer-step-item').length <= 1) {
+                        return;
+                    }
                     stepEl.remove();
                     clearFieldError(signerError, null);
                     syncSignerControls();
                 });
             }
+
+            const dragHandle = stepEl.querySelector('.signer-drag-handle');
+            bindStepDragHandle(stepEl, dragHandle);
         }
 
         if (signerStepsContainer) {
