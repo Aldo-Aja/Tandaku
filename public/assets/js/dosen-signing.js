@@ -685,19 +685,26 @@
             return initialSigAspect > 0 ? initialSigAspect : 0.50;
         }
 
-        function getNaturalSignatureWidthFrac(pageRatioOpt) {
-            const aspect = Math.max(0.15, getImageAspectRatio());
-            const pageRatio =
-                typeof pageRatioOpt === 'number' && pageRatioOpt > 0
-                    ? pageRatioOpt
-                    : pdfPageStage && pdfPageStage.clientWidth > 0 && pdfPageStage.clientHeight > 0
-                    ? pdfPageStage.clientWidth / pdfPageStage.clientHeight
-                    : 595 / 842;
-            const naturalW = 0.050 / (pageRatio * aspect);
-            return Math.max(0.06, Math.min(0.24, naturalW));
+        const STANDARD_SIG_WIDTH = 0.20;
+        const lockedExistingWidth = (function () {
+            for (let i = 0; i < existingStamps.length; i++) {
+                const w = Number(existingStamps[i] && existingStamps[i].w);
+                if (Number.isFinite(w) && w >= 0.06 && w <= 0.65) {
+                    return w;
+                }
+            }
+            return 0;
+        })();
+
+        if (lockedExistingWidth > 0 && sigResizeHandle) {
+            sigResizeHandle.classList.add('d-none');
         }
 
-        sigPlacement.w = getNaturalSignatureWidthFrac(595 / 842);
+        function getNaturalSignatureWidthFrac() {
+            return lockedExistingWidth > 0 ? lockedExistingWidth : STANDARD_SIG_WIDTH;
+        }
+
+        sigPlacement.w = getNaturalSignatureWidthFrac();
 
         function getSignatureHeightFraction() {
             if (!pdfPageStage || pdfPageStage.clientWidth <= 0 || pdfPageStage.clientHeight <= 0) {
@@ -1556,7 +1563,11 @@
 
         function clampPlacement() {
             sigPlacement.page = Math.max(1, Math.min(totalPages, sigPlacement.page));
-            sigPlacement.w = Math.max(0.06, Math.min(0.65, sigPlacement.w));
+            if (lockedExistingWidth > 0) {
+                sigPlacement.w = lockedExistingWidth;
+            } else {
+                sigPlacement.w = Math.max(0.06, Math.min(0.65, sigPlacement.w));
+            }
             const hFrac = getSignatureHeightFraction();
             sigPlacement.x = Math.max(0, Math.min(Math.max(0, 1 - sigPlacement.w), sigPlacement.x));
             sigPlacement.y = Math.max(0, Math.min(Math.max(0, 1 - hFrac), sigPlacement.y));
@@ -1785,7 +1796,7 @@
                 e.preventDefault();
                 e.stopPropagation();
 
-                const isResize = sigResizeHandle && (e.target === sigResizeHandle || sigResizeHandle.contains(e.target));
+                const isResize = lockedExistingWidth <= 0 && sigResizeHandle && (e.target === sigResizeHandle || sigResizeHandle.contains(e.target));
                 activeAction = isResize ? 'resize' : 'drag';
                 startPointerX = e.clientX;
                 startPointerY = e.clientY;
@@ -1838,8 +1849,8 @@
                 else if (e.key === 'ArrowRight') { e.preventDefault(); sigPlacement.x += step; markManualAdjustment(); syncPlacementInputsAndOverlay(); }
                 else if (e.key === 'ArrowUp') { e.preventDefault(); sigPlacement.y -= step; markManualAdjustment(); syncPlacementInputsAndOverlay(); }
                 else if (e.key === 'ArrowDown') { e.preventDefault(); sigPlacement.y += step; markManualAdjustment(); syncPlacementInputsAndOverlay(); }
-                else if (e.key === ']' || e.key === '+') { e.preventDefault(); sigPlacement.w += 0.03; markManualAdjustment(); syncPlacementInputsAndOverlay(); }
-                else if (e.key === '[' || e.key === '-') { e.preventDefault(); sigPlacement.w -= 0.03; markManualAdjustment(); syncPlacementInputsAndOverlay(); }
+                else if (lockedExistingWidth <= 0 && (e.key === ']' || e.key === '+')) { e.preventDefault(); sigPlacement.w += 0.03; markManualAdjustment(); syncPlacementInputsAndOverlay(); }
+                else if (lockedExistingWidth <= 0 && (e.key === '[' || e.key === '-')) { e.preventDefault(); sigPlacement.w -= 0.03; markManualAdjustment(); syncPlacementInputsAndOverlay(); }
             });
         }
 
