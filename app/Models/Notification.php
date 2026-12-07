@@ -56,6 +56,7 @@ class Notification
                 FROM notifications n
                 LEFT JOIN documents d ON d.id = n.document_id
                 WHERE n.user_id = :user_id
+                  AND NOT (n.type = 'signing' AND n.document_id IS NOT NULL AND d.admin_verified_at IS NULL)
                 ORDER BY n.is_read ASC, n.created_at DESC, n.id DESC
                 LIMIT :limit
             ");
@@ -91,9 +92,11 @@ class Notification
         try {
             $stmt = $db->prepare("
                 SELECT COUNT(*)
-                FROM notifications
-                WHERE user_id = :user_id
-                  AND is_read = FALSE
+                FROM notifications n
+                LEFT JOIN documents d ON d.id = n.document_id
+                WHERE n.user_id = :user_id
+                  AND n.is_read = FALSE
+                  AND NOT (n.type = 'signing' AND n.document_id IS NOT NULL AND d.admin_verified_at IS NULL)
             ");
             $stmt->execute([':user_id' => $userId]);
             return max(0, (int) $stmt->fetchColumn());

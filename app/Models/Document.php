@@ -599,7 +599,7 @@ class Document
         $db->beginTransaction();
         try {
             $stmt = $db->prepare("
-                SELECT d.id, d.doc_code, d.title, d.status, d.admin_verified_at{$ownerProdiSelect}
+                SELECT d.id, d.doc_code, d.title, d.status, d.admin_verified_at, u.name AS owner_name{$ownerProdiSelect}
                 FROM documents d
                 JOIN users u ON u.id = d.owner_user_id
                 WHERE d.doc_code = :code
@@ -649,6 +649,34 @@ class Document
                 ':admin_uid' => $adminId,
                 ':doc_id'    => (int) $docRow['id'],
             ]);
+
+            // Kirim notifikasi permintaan tanda tangan ke penandatangan tahap aktif setelah berkas diterima Admin
+            $ownerName = trim((string) ($docRow['owner_name'] ?? 'Pengaju'));
+            $activeStepsStmt = $db->prepare("
+                SELECT DISTINCT assigned_user_id
+                FROM signing_steps
+                WHERE document_id = :doc_id
+                  AND status = 'active'
+                  AND assigned_user_id IS NOT NULL
+            ");
+            $activeStepsStmt->execute([':doc_id' => (int) $docRow['id']]);
+            $notifInsert = $db->prepare("
+                INSERT INTO notifications (user_id, document_id, rev_code, type, title, message, target_url)
+                VALUES (:uid, :doc_id, NULL, 'signing', :title, :msg, :url)
+            ");
+            foreach ($activeStepsStmt->fetchAll(PDO::FETCH_COLUMN) as $assignedUid) {
+                $signerUid = (int) $assignedUid;
+                if ($signerUid <= 0) {
+                    continue;
+                }
+                $notifInsert->execute([
+                    ':uid'    => $signerUid,
+                    ':doc_id' => (int) $docRow['id'],
+                    ':title'  => 'Permintaan Tanda Tangan Baru',
+                    ':msg'    => "{$ownerName} mengajukan dokumen '{$docRow['title']}' ({$docRow['doc_code']}) untuk ditandatangani.",
+                    ':url'    => '/pengesahan?id=' . $docRow['doc_code'],
+                ]);
+            }
 
             self::appendAuditLog(
                 $db,
@@ -1491,8 +1519,11 @@ class Document
         $db->beginTransaction();
         try {
             $signerName = (string) ($user['name'] ?? 'Penandatangan');
-            $cryptoJson = !empty($cryptoMeta)
-                ? json_encode($cryptoMeta, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
+            // Buang payload biner PDF mentah sebelum json_encode ke JSONB PostgreSQL
+            $serializableCrypto = $cryptoMeta;
+            unset($serializableCrypto['finalized_pdf_bytes']);
+            $cryptoJson = !empty($serializableCrypto)
+                ? json_encode($serializableCrypto, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
                 : '{}';
 
             $stmt = $db->prepare("

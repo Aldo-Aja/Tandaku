@@ -70,12 +70,6 @@ $emptySubtitle = $isDosenBranch
                     <span>MEMINTA</span>
                 </a>
             </div>
-            <?php if ($currentRole === 'mahasiswa_berpangkat' && $canSignDocs): ?>
-                <a href="/pengesahan" class="mob-btn-soft-pill is-accent w-100" title="Antrean Pengesahan Organisasi">
-                    <i class="fa-solid fa-file-signature" aria-hidden="true"></i>
-                    <span>PENGESAHAN</span>
-                </a>
-            <?php endif; ?>
         </div>
     </section>
 
@@ -220,7 +214,7 @@ $emptySubtitle = $isDosenBranch
         </div>
     </section>
 
-    <!-- Action Tiles Interaktif (AJUKAN & MEMINTA, plus PENGESAHAN untuk Mahasiswa Berpangkat aktif) -->
+    <!-- Action Tiles Interaktif (AJUKAN & MEMINTA, sama seperti dasbor Dosen) -->
     <nav class="dashboard-action-tiles-row" aria-label="Aksi cepat pengajuan">
         <a href="/ajukan" class="action-tile-btn" title="Ajukan Dokumen Baru dari Template">
             <img src="/assets/images/icon_ajukan.svg" alt="" width="56" height="63" class="action-tile-svg-ajukan" aria-hidden="true">
@@ -231,13 +225,6 @@ $emptySubtitle = $isDosenBranch
             <img src="/assets/images/icon_meminta.svg" alt="" width="94" height="63" class="action-tile-svg-meminta" aria-hidden="true">
             <span class="action-tile-label">MEMINTA</span>
         </a>
-
-        <?php if ($currentRole === 'mahasiswa_berpangkat' && $canSignDocs): ?>
-            <a href="/pengesahan" class="action-tile-btn" title="Antrean Pengesahan Organisasi">
-                <i class="fa-solid fa-file-signature action-tile-icon-fa" aria-hidden="true"></i>
-                <span class="action-tile-label">PENGESAHAN</span>
-            </a>
-        <?php endif; ?>
     </nav>
 
     <!-- Header Bagian Tabel + CTA Lihat Semua -->

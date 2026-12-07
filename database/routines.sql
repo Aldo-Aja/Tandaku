@@ -606,21 +606,8 @@ BEGIN
             CASE WHEN v_is_active_now THEN CURRENT_TIMESTAMP ELSE NULL END,
             CASE WHEN v_is_active_now THEN 'Menunggu TTD' ELSE 'Belum dimulai' END
         );
-
-        IF v_is_active_now THEN
-            INSERT INTO notifications (
-                user_id, document_id, rev_code, type, title, message, target_url
-            )
-            VALUES (
-                v_assigned_uid,
-                out_document_id,
-                NULL,
-                'signing',
-                'Permintaan Tanda Tangan Baru',
-                p_actor_name || ' mengajukan dokumen ''' || p_title || ''' (' || out_doc_code || ') untuk ditandatangani.',
-                '/pengesahan?id=' || out_doc_code
-            );
-        END IF;
+        -- Catatan: Notifikasi 'Permintaan Tanda Tangan Baru' ke penandatangan
+        -- baru dikirim setelah Admin menerima/memverifikasi berkas (acceptIncomingByAdmin).
     END LOOP;
 
     -- Notifikasi konfirmasi ke pengaju
@@ -633,7 +620,7 @@ BEGIN
         NULL,
         'info',
         'Dokumen Berhasil Diajukan',
-        'Pengajuan ''' || p_title || ''' (' || out_doc_code || ') telah terkirim ke antrean tanda tangan.',
+        'Pengajuan ''' || p_title || ''' (' || out_doc_code || ') telah terkirim dan menunggu penerimaan berkas oleh Admin.',
         '/pelacakan/detail?id=' || out_doc_code
     );
 
