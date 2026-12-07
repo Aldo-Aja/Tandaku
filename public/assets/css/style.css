@@ -3109,10 +3109,10 @@ table .role-status-badge {
   flex-shrink: 0;
 }
 
-.metric-icon-badge.is-purple  { background-color: #F3F0FF; color: #5E4AE3; }
-.metric-icon-badge.is-amber   { background-color: #FEF3C7; color: #D97706; }
-.metric-icon-badge.is-rose    { background-color: #FFE4E6; color: #E11D48; }
-.metric-icon-badge.is-emerald { background-color: #DCFCE7; color: #16A34A; }
+.metric-icon-badge.is-purple  { background-color: var(--color-primary-soft); color: #5E4AE3; }
+.metric-icon-badge.is-amber   { background-color: var(--color-warning-bg); color: var(--color-warning); }
+.metric-icon-badge.is-rose    { background-color: var(--color-danger-bg); color: var(--color-danger); }
+.metric-icon-badge.is-emerald { background-color: var(--color-success-bg); color: var(--color-success); }
 
 .summary-card-sub {
   font-size: 12px;
@@ -4122,7 +4122,7 @@ table .role-status-badge {
 
 .signer-step-item.is-dragging {
   border-color: var(--color-primary);
-  background-color: #FAF9FF;
+  background-color: var(--color-bg-app);
   box-shadow: 0 10px 24px rgba(94, 74, 227, 0.16);
   opacity: 0.96;
   z-index: 5;

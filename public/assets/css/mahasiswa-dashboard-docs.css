@@ -74,10 +74,10 @@
   flex-shrink: 0;
 }
 
-.mhs-dashboard-page .metric-icon-badge.is-purple  { background-color: #F3F0FF; color: #5E4AE3; }
-.mhs-dashboard-page .metric-icon-badge.is-amber   { background-color: #FEF3C7; color: #D97706; }
-.mhs-dashboard-page .metric-icon-badge.is-rose    { background-color: #FFE4E6; color: #E11D48; }
-.mhs-dashboard-page .metric-icon-badge.is-emerald { background-color: #DCFCE7; color: #16A34A; }
+.mhs-dashboard-page .metric-icon-badge.is-purple  { background-color: var(--color-primary-soft); color: #5E4AE3; }
+.mhs-dashboard-page .metric-icon-badge.is-amber   { background-color: var(--color-warning-bg); color: var(--color-warning); }
+.mhs-dashboard-page .metric-icon-badge.is-rose    { background-color: var(--color-danger-bg); color: var(--color-danger); }
+.mhs-dashboard-page .metric-icon-badge.is-emerald { background-color: var(--color-success-bg); color: var(--color-success); }
 
 .mhs-dashboard-page .metric-label {
   font-size: 11px;
