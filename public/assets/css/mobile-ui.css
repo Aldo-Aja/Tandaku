@@ -251,7 +251,8 @@
   }
 
   .mhs-dashboard-page .action-tile-svg-ajukan,
-  .mhs-dashboard-page .action-tile-svg-meminta {
+  .mhs-dashboard-page .action-tile-svg-meminta,
+  .mhs-dashboard-page .action-tile-svg-pengesahan {
     width: 22px !important;
     height: 22px !important;
     object-fit: contain;

@@ -1464,6 +1464,13 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   margin-bottom: 10px;
 }
 
+.action-tile-svg-pengesahan {
+  width: 60px;
+  height: 63px;
+  object-fit: contain;
+  margin-bottom: 10px;
+}
+
 .action-tile-icon-fa {
   font-size: 46px;
   line-height: 1;
@@ -2217,6 +2224,11 @@ table .role-status-badge {
 
   .action-tile-svg-meminta {
     width: 60px;
+    height: 40px;
+  }
+
+  .action-tile-svg-pengesahan {
+    width: 38px;
     height: 40px;
   }
 
@@ -4974,7 +4986,8 @@ table .role-status-badge {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  height: 99px;
+  min-height: 99px;
+  height: 100%;
   transition: all 0.2s ease;
 }
 
