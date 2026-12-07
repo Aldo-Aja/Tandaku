@@ -14,6 +14,15 @@ class Captcha
     public const GOOGLE_TEST_SECRET_KEY = '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe';
 
     /**
+     * Ambil provider captcha aktif ('recaptcha' atau 'mtcaptcha'). Default 'recaptcha'.
+     */
+    public static function getProvider(): string
+    {
+        $provider = strtolower(trim((string) Env::get('CAPTCHA_PROVIDER', 'recaptcha')));
+        return $provider === 'mtcaptcha' ? 'mtcaptcha' : 'recaptcha';
+    }
+
+    /**
      * Ambil versi reCAPTCHA ('v2' atau 'v3'). Default 'v2'.
      */
     public static function getVersion(): string
@@ -36,25 +45,40 @@ class Captcha
      */
     public static function getSiteKey(): string
     {
+        if (self::getProvider() === 'mtcaptcha') {
+            $mtKey = trim((string) Env::get('MTCAPTCHA_SITE_KEY', ''));
+            if ($mtKey !== '') {
+                return $mtKey;
+            }
+        }
         return (string) Env::get('RECAPTCHA_SITE_KEY', self::GOOGLE_TEST_SITE_KEY);
     }
 
     /**
-     * Ambil Secret Key privat untuk verifikasi sisi server.
+     * Ambil Secret/Private Key untuk verifikasi sisi server.
      */
     public static function getSecretKey(): string
     {
+        if (self::getProvider() === 'mtcaptcha') {
+            $mtSecret = trim((string) Env::get('MTCAPTCHA_PRIVATE_KEY', ''));
+            if ($mtSecret !== '') {
+                return $mtSecret;
+            }
+        }
         return (string) Env::get('RECAPTCHA_SECRET_KEY', self::GOOGLE_TEST_SECRET_KEY);
     }
 
     /**
-     * Verifikasi token respons reCAPTCHA dari pengiriman formulir ke server Google.
-     * Mendukung reCAPTCHA v2 (checkbox) dan v3 (score + action).
+     * Verifikasi token respons CAPTCHA (Google reCAPTCHA v2/v3 atau MTCaptcha) ke server penyedia.
      */
     public static function verify(?string $response, ?string $expectedAction = null): bool
     {
         if (empty($response)) {
             return false;
+        }
+
+        if (self::getProvider() === 'mtcaptcha') {
+            return self::verifyMtCaptcha($response);
         }
 
         $secret = self::getSecretKey();
@@ -123,5 +147,63 @@ class Captcha
         }
 
         return true;
+    }
+
+    /**
+     * Verifikasi verifiedToken MTCaptcha melalui CheckToken API.
+     */
+    private static function verifyMtCaptcha(string $token): bool
+    {
+        $privateKey = self::getSecretKey();
+        if ($privateKey === '') {
+            return false;
+        }
+
+        $isLocal = Env::get('APP_ENV', 'local') === 'local';
+        $query = http_build_query([
+            'privatekey' => $privateKey,
+            'token'      => $token,
+        ]);
+
+        $endpoints = [
+            'https://service.mtcaptcha.com/mtcv1/api/checktoken?' . $query,
+            'https://service2.mtcaptcha.com/mtcv1/api/checktoken?' . $query,
+        ];
+
+        foreach ($endpoints as $url) {
+            $result = self::httpGet($url, !$isLocal);
+            if (!is_string($result) || $result === '') {
+                continue;
+            }
+            $data = json_decode($result, true);
+            if (is_array($data)) {
+                return !empty($data['success']);
+            }
+        }
+
+        return false;
+    }
+
+    private static function httpGet(string $url, bool $verifySsl): ?string
+    {
+        if (function_exists('curl_init')) {
+            $ch = curl_init();
+            curl_setopt_array($ch, [
+                CURLOPT_URL            => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT        => 8,
+                CURLOPT_SSL_VERIFYPEER => $verifySsl,
+            ]);
+            $result = curl_exec($ch);
+            curl_close($ch);
+            return is_string($result) ? $result : null;
+        }
+
+        $context = stream_context_create([
+            'http' => ['method' => 'GET', 'timeout' => 8],
+            'ssl'  => ['verify_peer' => $verifySsl],
+        ]);
+        $result = @file_get_contents($url, false, $context);
+        return is_string($result) ? $result : null;
     }
 }
