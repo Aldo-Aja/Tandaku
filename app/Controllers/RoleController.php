@@ -328,8 +328,10 @@ class RoleController extends Controller
         $isSuperAdmin = User::isSuperAdminRole((string) ($admin['role'] ?? ''));
         $group = strtolower(trim((string) ($_POST['group'] ?? '')));
 
-        if (!$isSuperAdmin && in_array($group, ['admin', 'admin_prodi', 'super_admin', 'admin_jurusan'], true)) {
-            Session::setFlash('danger', 'Akses ditolak: hanya Super Admin yang dapat mengubah hak akses Administrator.');
+        // Keamanan (HIGH-01): Matriks role_permissions bersifat global lintas prodi,
+        // sehingga hanya Super Admin yang boleh mengubahnya.
+        if (!$isSuperAdmin) {
+            Session::setFlash('danger', 'Akses ditolak: hanya Super Admin yang dapat mengubah matriks hak akses global.');
             $this->redirect('/peran');
             return;
         }

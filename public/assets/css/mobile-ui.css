@@ -1457,7 +1457,28 @@
     margin: 8px -14px 0 -14px;
   }
 
-  /* 8.6 Master TTD Modal Footer Actions (Hierarki jelas: Bersihkan Kanvas terpisah dari Batal | Simpan) */
+  /* 8.6 Master TTD Modal & Modal Bootstrap Mobile (Pastikan opaque putih solid & di atas backdrop) */
+  .modal-backdrop {
+    z-index: 1050 !important;
+  }
+
+  .modal {
+    z-index: 1055 !important;
+  }
+
+  .modal .modal-content,
+  .modal .master-modal-content {
+    background-color: #FFFFFF !important;
+    color: var(--color-text) !important;
+    opacity: 1 !important;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25) !important;
+  }
+
+  .modal .master-modal-body {
+    background-color: #FFFFFF !important;
+    padding: 18px 16px !important;
+  }
+
   .master-ttd-modal-actions {
     display: flex !important;
     flex-direction: column !important;

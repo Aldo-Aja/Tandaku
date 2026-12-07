@@ -326,7 +326,10 @@ class SigningController extends Controller
             return;
         }
 
-        $stampAsset = $this->resolveStampAssetForMode($visualMode, (string) $doc['id'], $sigPngBin, $sigDataUri);
+        $isFinalStep = Document::isFinalSigningStep($doc, $user);
+        $finalVerificationCode = $isFinalStep ? ProsesKriptografi::generateVerificationCode() : '';
+
+        $stampAsset = $this->resolveStampAssetForMode($visualMode, (string) $doc['id'], $sigPngBin, $sigDataUri, $finalVerificationCode);
         $stampBin = $stampAsset['bin'];
         $stampDataUri = $stampAsset['data_uri'];
 
@@ -335,7 +338,6 @@ class SigningController extends Controller
         $placement = $this->extractPlacementFromPost($_POST, $totalPages, $stampDataUri);
 
         $cryptoResult = [];
-        $isFinalStep = Document::isFinalSigningStep($doc, $user);
         try {
             if ($isFinalStep) {
                 $allStamps = Document::signatureStampsForDocument((int) ($doc['db_id'] ?? 0));
@@ -346,7 +348,7 @@ class SigningController extends Controller
                     'y'     => $placement['y'],
                     'w'     => $placement['w'],
                 ];
-                $cryptoResult = ProsesKriptografi::finalize($doc, $user, null, null, $allStamps);
+                $cryptoResult = ProsesKriptografi::finalize($doc, $user, null, null, $allStamps, $finalVerificationCode);
             }
             Document::recordSignature($user, $doc, $cryptoResult, $placement);
         } catch (Throwable) {
@@ -495,7 +497,10 @@ class SigningController extends Controller
         $finalizedCount = 0;
         try {
             foreach ($validDocs as $docItem) {
-                $docStampAsset = $this->resolveStampAssetForMode($visualMode, (string) $docItem['id'], $sigPngBin, $sigDataUri);
+                $isFinal = Document::isFinalSigningStep($docItem, $user);
+                $finalVerificationCode = $isFinal ? ProsesKriptografi::generateVerificationCode() : '';
+
+                $docStampAsset = $this->resolveStampAssetForMode($visualMode, (string) $docItem['id'], $sigPngBin, $sigDataUri, $finalVerificationCode);
                 $docStampBin = $docStampAsset['bin'];
                 $docPlacement = [
                     'image' => $docStampAsset['data_uri'],
@@ -505,7 +510,6 @@ class SigningController extends Controller
                     'w'     => $this->computeNaturalSignatureWidth($docStampBin),
                 ];
 
-                $isFinal = Document::isFinalSigningStep($docItem, $user);
                 $crypto = [];
                 if ($isFinal) {
                     $allStamps = Document::signatureStampsForDocument((int) ($docItem['db_id'] ?? 0));
@@ -516,7 +520,7 @@ class SigningController extends Controller
                         'y'     => $docPlacement['y'],
                         'w'     => $docPlacement['w'],
                     ];
-                    $crypto = ProsesKriptografi::finalize($docItem, $user, null, null, $allStamps);
+                    $crypto = ProsesKriptografi::finalize($docItem, $user, null, null, $allStamps, $finalVerificationCode);
                     $finalizedCount++;
                 }
                 $finalizedBatch[] = [
@@ -525,8 +529,24 @@ class SigningController extends Controller
                     'placement' => $docPlacement,
                 ];
             }
-            foreach ($finalizedBatch as $batchEntry) {
-                Document::recordSignature($user, $batchEntry['doc'], $batchEntry['crypto'], $batchEntry['placement']);
+
+            // Atomisitas Bulk Sign (HIGH-03): seluruh batch dicatat dalam satu transaksi PostgreSQL tunggal.
+            // Bila satu dokumen gagal, seluruh batch di-rollBack sebelum seluruh .enc baru dibersihkan.
+            $db = \App\Core\Database::getConnection();
+            if (!$db) {
+                throw new \RuntimeException('Koneksi basis data PostgreSQL tidak tersedia.');
+            }
+            $db->beginTransaction();
+            try {
+                foreach ($finalizedBatch as $batchEntry) {
+                    Document::recordSignature($user, $batchEntry['doc'], $batchEntry['crypto'], $batchEntry['placement'], false);
+                }
+                $db->commit();
+            } catch (Throwable $dbErr) {
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+                throw $dbErr;
             }
         } catch (Throwable) {
             // Bersihkan berkas .enc yang sudah telanjur dibuat pada batch ini bila terjadi kegagalan di tengah
@@ -584,6 +604,17 @@ class SigningController extends Controller
         $docId = $this->scalarInput($_POST, 'doc_id');
         if ($docId === '') {
             Session::setFlash('danger', 'Identitas dokumen tidak valid.');
+            $this->redirect('/pengesahan');
+            return;
+        }
+
+        // Keamanan (HIGH-07): konsisten mencegah pengaju meminta revisi/menolak dokumen miliknya sendiri
+        $ownCheck = Document::findForUser($docId, $user);
+        if (
+            $ownCheck !== null
+            && strtolower(trim((string) ($ownCheck['owner_email'] ?? ''))) === strtolower(trim((string) ($user['email'] ?? '')))
+        ) {
+            Session::setFlash('danger', 'Anda tidak diperbolehkan meminta revisi atas dokumen yang Anda ajukan sendiri.');
             $this->redirect('/pengesahan');
             return;
         }
@@ -932,7 +963,7 @@ class SigningController extends Controller
 
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
-        if (!in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true)) {
+        if (!in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true) || !User::hasActiveSigningAuthority($user)) {
             http_response_code(403);
             exit;
         }
@@ -973,7 +1004,8 @@ class SigningController extends Controller
         string $visualMode,
         string $docCode,
         ?string $sigPngBin,
-        string $sigDataUri
+        string $sigDataUri,
+        string $verificationCode = ''
     ): array {
         if ($visualMode === 'signature_only' && $sigPngBin !== null) {
             return [
@@ -983,7 +1015,7 @@ class SigningController extends Controller
         }
 
         $qrSize = $visualMode === 'qr_only' ? 320 : 260;
-        $qrPng = QrCodeService::generateVerificationQrPng($docCode, '', $qrSize);
+        $qrPng = QrCodeService::generateVerificationQrPng($docCode, $verificationCode, $qrSize);
 
         if ($visualMode === 'qr_and_signature' && $sigPngBin !== null) {
             $comboPng = QrCodeService::composeQrAndSignaturePng($qrPng, $sigPngBin);

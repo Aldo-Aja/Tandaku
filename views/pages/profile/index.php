@@ -146,31 +146,53 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                     <?php endif; ?>
                 </div>
 
+                <?php $isProdiLocked = ($roleKey === 'admin_prodi'); ?>
                 <div class="account-form-group">
                     <div class="account-label-row">
                         <label for="profileProdi" class="account-form-label">
-                            Program Studi <span class="text-danger" aria-hidden="true">*</span>
+                            Program Studi<?php if (!$isProdiLocked): ?> <span class="text-danger" aria-hidden="true">*</span><?php endif; ?>
                         </label>
+                        <?php if ($isProdiLocked): ?>
+                            <span class="account-readonly-tag">
+                                <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                                Terkunci
+                            </span>
+                        <?php endif; ?>
                     </div>
-                    <input
-                        type="text"
-                        id="profileProdi"
-                        name="prodi"
-                        list="prodiSuggestions"
-                        class="account-form-control <?= !empty($profErrors['prodi']) ? 'is-invalid' : '' ?>"
-                        value="<?= e($prodiValue) ?>"
-                        placeholder="Contoh: Teknik Informatika"
-                        maxlength="120"
-                        required
-                        <?= !empty($profErrors['prodi']) ? 'aria-invalid="true" aria-describedby="errProfileProdi"' : '' ?>
-                    >
-                    <datalist id="prodiSuggestions">
-                        <option value="Teknik Informatika"></option>
-                        <option value="Teknik Multimedia dan Jaringan"></option>
-                        <option value="Teknik Multimedia Digital"></option>
-                        <option value="Teknik Komputer dan Jaringan"></option>
-                        <option value="Jurusan TIK"></option>
-                    </datalist>
+                    <?php if ($isProdiLocked): ?>
+                        <input
+                            type="text"
+                            id="profileProdi"
+                            class="account-form-control"
+                            value="<?= e((string) ($userRecord['prodi'] ?? $prodiValue)) ?>"
+                            readonly
+                            disabled
+                            aria-readonly="true"
+                        >
+                        <div class="form-text text-muted small mt-1">
+                            Cakupan Program Studi Admin Prodi hanya dapat diubah oleh Super Admin.
+                        </div>
+                    <?php else: ?>
+                        <input
+                            type="text"
+                            id="profileProdi"
+                            name="prodi"
+                            list="prodiSuggestions"
+                            class="account-form-control <?= !empty($profErrors['prodi']) ? 'is-invalid' : '' ?>"
+                            value="<?= e($prodiValue) ?>"
+                            placeholder="Contoh: Teknik Informatika"
+                            maxlength="120"
+                            required
+                            <?= !empty($profErrors['prodi']) ? 'aria-invalid="true" aria-describedby="errProfileProdi"' : '' ?>
+                        >
+                        <datalist id="prodiSuggestions">
+                            <option value="Teknik Informatika"></option>
+                            <option value="Teknik Multimedia dan Jaringan"></option>
+                            <option value="Teknik Multimedia Digital"></option>
+                            <option value="Teknik Komputer dan Jaringan"></option>
+                            <option value="Jurusan TIK"></option>
+                        </datalist>
+                    <?php endif; ?>
                     <?php if (!empty($profErrors['prodi'])): ?>
                         <div id="errProfileProdi" class="account-field-error" role="alert">
                             <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>

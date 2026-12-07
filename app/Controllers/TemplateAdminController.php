@@ -20,7 +20,7 @@ class TemplateAdminController extends Controller
     public function index(): void
     {
         Auth::requireAuth();
-        Auth::requireRole(['super_admin', 'admin_prodi', 'admin_jurusan']);
+        Auth::requireRole(['super_admin', 'admin_jurusan']);
 
         $user = Auth::user();
         $templates = DocumentTemplate::all(false);
@@ -41,7 +41,7 @@ class TemplateAdminController extends Controller
     public function store(): void
     {
         Auth::requireAuth();
-        Auth::requireRole(['super_admin', 'admin_prodi', 'admin_jurusan']);
+        Auth::requireRole(['super_admin', 'admin_jurusan']);
 
         $user = Auth::user();
         $csrf = (string) ($_POST['_csrf_token'] ?? '');
@@ -126,7 +126,7 @@ class TemplateAdminController extends Controller
     public function editor(): void
     {
         Auth::requireAuth();
-        Auth::requireRole(['super_admin', 'admin_prodi', 'admin_jurusan']);
+        Auth::requireRole(['super_admin', 'admin_jurusan']);
 
         $user = Auth::user();
         $id = (int) ($_GET['id'] ?? 0);
@@ -152,7 +152,7 @@ class TemplateAdminController extends Controller
     public function rawPdf(): void
     {
         Auth::requireAuth();
-        Auth::requireRole(['super_admin', 'admin_prodi', 'admin_jurusan']);
+        Auth::requireRole(['super_admin', 'admin_jurusan']);
 
         $id = (int) ($_GET['id'] ?? 0);
         $tpl = DocumentTemplate::findById($id);
@@ -173,7 +173,7 @@ class TemplateAdminController extends Controller
     public function previewFilled(): void
     {
         Auth::requireAuth();
-        Auth::requireRole(['super_admin', 'admin_prodi', 'admin_jurusan']);
+        Auth::requireRole(['super_admin', 'admin_jurusan']);
 
         $id = (int) ($_GET['id'] ?? 0);
         $tpl = DocumentTemplate::findById($id);
@@ -205,7 +205,7 @@ class TemplateAdminController extends Controller
     public function saveFields(): void
     {
         Auth::requireAuth();
-        Auth::requireRole(['super_admin', 'admin_prodi', 'admin_jurusan']);
+        Auth::requireRole(['super_admin', 'admin_jurusan']);
 
         $csrf = (string) ($_POST['_csrf_token'] ?? '');
         $id = (int) ($_POST['id'] ?? 0);
@@ -237,7 +237,7 @@ class TemplateAdminController extends Controller
     public function togglePublish(): void
     {
         Auth::requireAuth();
-        Auth::requireRole(['super_admin', 'admin_prodi', 'admin_jurusan']);
+        Auth::requireRole(['super_admin', 'admin_jurusan']);
 
         $csrf = (string) ($_POST['_csrf_token'] ?? '');
         $id = (int) ($_POST['id'] ?? 0);
@@ -256,7 +256,7 @@ class TemplateAdminController extends Controller
     public function delete(): void
     {
         Auth::requireAuth();
-        Auth::requireRole(['super_admin', 'admin_prodi', 'admin_jurusan']);
+        Auth::requireRole(['super_admin', 'admin_jurusan']);
 
         $csrf = (string) ($_POST['_csrf_token'] ?? '');
         $id = (int) ($_POST['id'] ?? 0);

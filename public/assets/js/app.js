@@ -1,5 +1,13 @@
 // Tandaku frontend script
 document.addEventListener('DOMContentLoaded', () => {
+  // Pindahkan seluruh modal Bootstrap ke direct child <body> agar tidak pernah
+  // terperangkap stacking context / overflow-x: clip (.app-main) pada viewport mobile
+  document.querySelectorAll('.app-content-container .modal').forEach((modalEl) => {
+    if (modalEl.parentElement !== document.body) {
+      document.body.appendChild(modalEl);
+    }
+  });
+
   // Toggle visibilitas kata sandi
   const toggleBtn = document.getElementById('togglePassword');
   const passwordInput = document.getElementById('password');

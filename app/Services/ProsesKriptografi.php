@@ -19,6 +19,30 @@ use Throwable;
 class ProsesKriptografi
 {
     /**
+     * Hasilkan kode verifikasi kriptografis 64-bit acak (16 karakter hex) yang unik di database.
+     */
+    public static function generateVerificationCode(): string
+    {
+        $db = \App\Core\Database::getConnection();
+        for ($attempt = 0; $attempt < 8; $attempt++) {
+            $candidate = strtoupper(bin2hex(random_bytes(8)));
+            if (!$db) {
+                return $candidate;
+            }
+            try {
+                $stmt = $db->prepare('SELECT 1 FROM verification_codes WHERE UPPER(code) = :code LIMIT 1');
+                $stmt->execute([':code' => $candidate]);
+                if ($stmt->fetchColumn() === false) {
+                    return $candidate;
+                }
+            } catch (Throwable) {
+                return $candidate;
+            }
+        }
+        return strtoupper(bin2hex(random_bytes(10)));
+    }
+
+    /**
      * Eksekusi finalisasi kriptografis secara atomik atas berkas PDF.
      *
      * @return array{
@@ -39,10 +63,14 @@ class ProsesKriptografi
         array $signerUser,
         ?string $rawPdfBytes = null,
         ?string $storageDir = null,
-        array $stamps = []
+        array $stamps = [],
+        ?string $verificationCodeOverride = null
     ): array {
         $docId = (string) ($doc['id'] ?? 'DOC-2026-00000');
-        $verificationCode = strtoupper(substr(hash('sha256', $docId . '|' . ($signerUser['email'] ?? '')), 0, 8));
+        $overrideClean = strtoupper(trim((string) ($verificationCodeOverride ?? '')));
+        $verificationCode = ($overrideClean !== '' && preg_match('/^[A-F0-9]{12,32}$/', $overrideClean) === 1)
+            ? $overrideClean
+            : self::generateVerificationCode();
         $finalPdfBytes = null;
         if ($rawPdfBytes !== null && $rawPdfBytes !== '') {
             $finalPdfBytes = self::applyFooterWatermarkIfSupported($rawPdfBytes, $docId, $verificationCode);

@@ -203,6 +203,15 @@ class User
         }
 
         $pinHash = self::resolvePinHash($user);
+        if ($pinHash === null || $pinHash === '') {
+            return [
+                'ok'          => false,
+                'locked'      => false,
+                'remaining'   => $lockStatus['remaining_attempts'],
+                'retry_after' => 0,
+                'error'       => 'PIN otorisasi 6-digit Anda belum diatur. Silakan buat PIN melalui menu Kelola TTD & PIN (Atur Ulang PIN) terlebih dahulu.',
+            ];
+        }
         $dbTarget = self::resolveDbPinLockContext($user);
 
         if (!password_verify($cleanPin, $pinHash)) {
@@ -486,28 +495,17 @@ class User
      */
     public static function resetPin(array $user, string $password, string $newPin, string $confirmPin): array
     {
+        $userId = !empty($user['id']) ? (int) $user['id'] : 0;
         $email = strtolower(trim((string) ($user['email'] ?? 'unknown')));
-        $resetRateKey = 'pin_reset_rate_limit_' . md5($email);
-        $now = time();
+        $rateIdent = $userId > 0 ? ('uid:' . $userId) : ('email:' . $email);
+        $resetRateKey = \App\Helpers\RateLimiter::key('pin_reset', $rateIdent);
 
-        $rateState = Session::get($resetRateKey, null);
-        if (is_array($rateState)) {
-            $firstAt = (int) ($rateState['first_at'] ?? $now);
-            $attempts = (int) ($rateState['count'] ?? 0);
-            $lockedUntil = (int) ($rateState['locked_until'] ?? 0);
-
-            if ($attempts >= self::MAX_PIN_ATTEMPTS) {
-                $effectiveUntil = $lockedUntil > 0 ? $lockedUntil : ($firstAt + self::PIN_LOCKOUT_SECONDS);
-                if (($effectiveUntil - $now) > 0) {
-                    return [
-                        'ok'    => false,
-                        'error' => 'Terlalu banyak percobaan kata sandi yang gagal. Fitur Atur Ulang PIN dikunci sementara selama 15 menit demi keamanan.',
-                    ];
-                }
-                Session::remove($resetRateKey);
-            } elseif (($now - $firstAt) >= self::PIN_LOCKOUT_SECONDS) {
-                Session::remove($resetRateKey);
-            }
+        $rateCheck = \App\Helpers\RateLimiter::check($resetRateKey, self::MAX_PIN_ATTEMPTS, self::PIN_LOCKOUT_SECONDS);
+        if (!$rateCheck['allowed']) {
+            return [
+                'ok'    => false,
+                'error' => 'Terlalu banyak percobaan kata sandi yang gagal. Fitur Atur Ulang PIN dikunci sementara selama 15 menit demi keamanan.',
+            ];
         }
 
         if ($password === '') {
@@ -534,7 +532,6 @@ class User
             ];
         }
 
-        $userId = !empty($user['id']) ? (int) $user['id'] : 0;
         if ($userId <= 0) {
             return [
                 'ok'    => false,
@@ -568,26 +565,13 @@ class User
             if (!password_verify($password, (string) ($existing['password_hash'] ?? ''))) {
                 $db->rollBack();
 
-                $curState = Session::get($resetRateKey, ['count' => 0, 'first_at' => $now]);
-                if (!is_array($curState)) {
-                    $curState = ['count' => 0, 'first_at' => $now];
-                }
-                $firstAt = (int) ($curState['first_at'] ?? $now);
-                $attempts = (int) ($curState['count'] ?? 0);
-                if (($now - $firstAt) >= self::PIN_LOCKOUT_SECONDS) {
-                    $attempts = 0;
-                    $firstAt = $now;
-                }
-                $attempts++;
-                $remaining = max(0, self::MAX_PIN_ATTEMPTS - $attempts);
-                $newState = [
-                    'count'    => $attempts,
-                    'first_at' => $firstAt,
-                ];
-                if ($remaining === 0) {
-                    $newState['locked_until'] = $now + self::PIN_LOCKOUT_SECONDS;
-                }
-                Session::set($resetRateKey, $newState);
+                $hit = \App\Helpers\RateLimiter::hit(
+                    $resetRateKey,
+                    self::MAX_PIN_ATTEMPTS,
+                    self::PIN_LOCKOUT_SECONDS,
+                    self::PIN_LOCKOUT_SECONDS
+                );
+                $remaining = (int) ($hit['remaining'] ?? 0);
 
                 return [
                     'ok'    => false,
@@ -634,7 +618,7 @@ class User
             ];
         }
 
-        Session::remove($resetRateKey);
+        \App\Helpers\RateLimiter::clear($resetRateKey);
         $cleanEmail = strtolower(trim((string) ($user['email'] ?? '')));
         if ($cleanEmail !== '') {
             Session::remove('pin_rate_limit_' . md5($cleanEmail));
@@ -989,7 +973,7 @@ class User
         return [];
     }
 
-    private static function resolvePinHash(array $user): string
+    private static function resolvePinHash(array $user): ?string
     {
         if (!empty($user['pin_hash']) && is_string($user['pin_hash'])) {
             return $user['pin_hash'];
@@ -1005,8 +989,11 @@ class User
                     if (is_string($hash) && $hash !== '') {
                         return $hash;
                     }
+                    // Keamanan (HIGH-04): jika user belum memiliki baris PIN di DB, gagal-aman (null),
+                    // jangan pernah fallback ke hash PIN demo hardcoded (123456).
+                    return null;
                 } catch (\Throwable) {
-                    // Fallback ke session / hash default bila tabel user_pins belum tersedia
+                    return null;
                 }
             }
         }
@@ -1019,7 +1006,7 @@ class User
             }
         }
 
-        return self::DEFAULT_DEMO_PIN_HASH;
+        return null;
     }
 
     public static function isSuperAdminRole(string $role): bool
@@ -2101,10 +2088,11 @@ class User
     public static function updateGroupPermissions(array $actorUser, string $group, array $submittedKeys): array
     {
         $actorRole = (string) ($actorUser['role'] ?? '');
-        if (!self::isAdminRole($actorRole)) {
+        // Keamanan (HIGH-01): role_permissions bersifat global lintas prodi -> khusus Super Admin.
+        if (!self::isSuperAdminRole($actorRole)) {
             return [
                 'ok'    => false,
-                'error' => 'Hanya Administrator yang dapat mengubah hak akses peran.',
+                'error' => 'Akses ditolak: hanya Super Admin yang dapat mengubah matriks hak akses global.',
             ];
         }
 
@@ -2120,13 +2108,6 @@ class User
             return [
                 'ok'    => false,
                 'error' => 'Kelompok peran tidak valid.',
-            ];
-        }
-
-        if ($actorRole === 'admin_prodi' && in_array($normalizedGroup, ['admin', 'admin_prodi'], true)) {
-            return [
-                'ok'    => false,
-                'error' => 'Akses ditolak: hanya Super Admin yang dapat mengubah hak akses Administrator.',
             ];
         }
 
@@ -2712,9 +2693,7 @@ class User
             $errors['name'] = 'Nama lengkap maksimal 150 karakter.';
         }
 
-        if ($cleanProdi === '') {
-            $errors['prodi'] = 'Program studi wajib diisi.';
-        } elseif (mb_strlen($cleanProdi, 'UTF-8') > 120) {
+        if ($cleanProdi !== '' && mb_strlen($cleanProdi, 'UTF-8') > 120) {
             $errors['prodi'] = 'Program studi maksimal 120 karakter.';
         }
 
@@ -2751,6 +2730,24 @@ class User
                 ];
             }
 
+            // Keamanan (CRIT-01): Admin Prodi tidak pernah boleh mengubah program studi miliknya sendiri
+            // karena users.prodi menentukan cakupan isolasi prodi (Auth::adminProdiScope).
+            $existingRole = strtolower(trim((string) ($existing['role'] ?? '')));
+            $existingProdi = trim((string) ($existing['prodi'] ?? ''));
+            if ($existingRole === 'admin_prodi') {
+                $effectiveProdi = $existingProdi;
+            } else {
+                if ($cleanProdi === '') {
+                    $db->rollBack();
+                    return [
+                        'ok'     => false,
+                        'errors' => ['prodi' => 'Program studi wajib diisi.'],
+                        'user'   => null,
+                    ];
+                }
+                $effectiveProdi = $cleanProdi;
+            }
+
             $updStmt = $db->prepare("
                 UPDATE users
                 SET name = :name,
@@ -2760,7 +2757,7 @@ class User
             ");
             $updStmt->execute([
                 ':name'  => $cleanName,
-                ':prodi' => $cleanProdi,
+                ':prodi' => $effectiveProdi,
                 ':id'    => $userId,
             ]);
 
@@ -2768,8 +2765,8 @@ class User
             if ((string) ($existing['name'] ?? '') !== $cleanName) {
                 $changes[] = 'name: ' . (string) ($existing['name'] ?? '') . ' -> ' . $cleanName;
             }
-            if ((string) ($existing['prodi'] ?? '') !== $cleanProdi) {
-                $changes[] = 'prodi: ' . (string) ($existing['prodi'] ?? '-') . ' -> ' . $cleanProdi;
+            if ($existingProdi !== $effectiveProdi) {
+                $changes[] = 'prodi: ' . ($existingProdi !== '' ? $existingProdi : '-') . ' -> ' . $effectiveProdi;
             }
 
             if (!empty($changes)) {

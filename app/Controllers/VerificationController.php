@@ -152,25 +152,7 @@ class VerificationController extends Controller
 
     private function consumeRateLimitSlot(): bool
     {
-        $now = time();
-        $cutoff = $now - self::RATE_LIMIT_WINDOW_SECONDS;
-        $attempts = Session::get('_verif_attempts', []);
-        if (!is_array($attempts)) {
-            $attempts = [];
-        }
-
-        $recent = array_values(array_filter(
-            $attempts,
-            static fn($ts): bool => is_int($ts) && $ts >= $cutoff
-        ));
-
-        if (count($recent) >= self::RATE_LIMIT_MAX_ATTEMPTS) {
-            Session::set('_verif_attempts', $recent);
-            return false;
-        }
-
-        $recent[] = $now;
-        Session::set('_verif_attempts', $recent);
-        return true;
+        $ipKey = \App\Helpers\RateLimiter::key('public_verif_ip', \App\Helpers\RateLimiter::clientIp());
+        return \App\Helpers\RateLimiter::consume($ipKey, self::RATE_LIMIT_MAX_ATTEMPTS, self::RATE_LIMIT_WINDOW_SECONDS);
     }
 }

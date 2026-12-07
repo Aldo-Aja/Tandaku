@@ -19,62 +19,98 @@ class Document
     public const ALLOWED_INCOMING_STATUSES = ['MENUNGGU BERKAS', 'DITERIMA', 'MENUNGGU TTD', 'PERLU REVISI', 'DIPROSES', 'SELESAI'];
 
     /**
-     * Direktori penandatangan yang terpetakan ke akun PostgreSQL di tabel users.
+     * Direktori penandatangan dinamis dari PostgreSQL (HIGH-06):
+     * hanya mengembalikan akun aktif ber-role `dosen` atau `mahasiswa_berpangkat`
+     * yang memiliki jabatan berlaku (CURRENT_DATE BETWEEN valid_from AND valid_until).
      */
     public static function signersDirectory(): array
     {
-        return [
-            [
-                'id'            => '1',
-                'stage'         => 'Dosen Pembimbing',
-                'name'          => 'Dr. Bambang Sutrisno, M.T.',
-                'role'          => 'Dosen Pembimbing / Koordinator Prodi',
-                'email'         => 'dosen@stu.pnj.ac.id',
-                'nip'           => '197805122003121002',
-                'id_label'      => 'NIP',
-                'required_role' => 'dosen',
-            ],
-            [
-                'id'            => '2',
-                'stage'         => 'Dosen Pengampu',
-                'name'          => 'Iwan Sonjaya, S.T., M.T.',
-                'role'          => 'Dosen Pengampu',
-                'email'         => 'iwan.sonjaya@stu.pnj.ac.id',
-                'nip'           => '198103192006041001',
-                'id_label'      => 'NIP',
-                'required_role' => 'dosen',
-            ],
-            [
-                'id'            => '3',
-                'stage'         => 'Koordinator Prodi',
-                'name'          => 'Budi Santoso, S.T., M.Kom.',
-                'role'          => 'Koordinator Prodi Teknik Informatika',
-                'email'         => 'budi.santoso@stu.pnj.ac.id',
-                'nip'           => '198309142008121003',
-                'id_label'      => 'NIP',
-                'required_role' => 'dosen',
-            ],
-            [
-                'id'            => '4',
-                'stage'         => 'Pengesahan Kajur',
-                'name'          => 'Dr. Eng. Rusmadi, S.T., M.T.',
-                'role'          => 'Ketua Jurusan TIK',
-                'email'         => 'rusmadi@stu.pnj.ac.id',
-                'nip'           => '197511082001121001',
-                'id_label'      => 'NIP',
-                'required_role' => 'dosen',
-            ],
-            [
-                'id'            => '5',
-                'stage'         => 'Ketua Himpunan',
-                'name'          => 'Ahmad Fauzi (Ketua Himpunan)',
-                'role'          => 'Ketua Himpunan Mahasiswa TIK',
-                'email'         => 'kahim@stu.pnj.ac.id',
-                'nip'           => '2207411015',
-                'id_label'      => 'NIM',
-                'required_role' => 'mahasiswa_berpangkat',
-            ],
-        ];
+        $db = Database::getConnection();
+        if (!$db) {
+            return [];
+        }
+
+        try {
+            $stmt = $db->query("
+                SELECT u.id,
+                       u.name,
+                       u.email,
+                       u.role,
+                       COALESCE(u.nim_nip, '') AS nim_nip,
+                       COALESCE(pos.position_name, '') AS position_name
+                FROM users u
+                LEFT JOIN LATERAL (
+                    SELECT up.position_name
+                    FROM user_positions up
+                    WHERE up.user_id = u.id
+                      AND CURRENT_DATE BETWEEN up.valid_from AND up.valid_until
+                    ORDER BY up.valid_until DESC, up.id DESC
+                    LIMIT 1
+                ) pos ON TRUE
+                WHERE LOWER(TRIM(COALESCE(u.status, 'active'))) = 'active'
+                  AND (
+                      u.role = 'dosen'
+                      OR (u.role = 'mahasiswa_berpangkat' AND pos.position_name IS NOT NULL)
+                  )
+                ORDER BY
+                    CASE WHEN u.role = 'dosen' THEN 0 ELSE 1 END ASC,
+                    u.id ASC
+            ");
+
+            $list = [];
+            foreach ($stmt->fetchAll() as $row) {
+                $role = strtolower(trim((string) ($row['role'] ?? '')));
+                $posName = trim((string) ($row['position_name'] ?? ''));
+                $stage = self::deriveStageLabel($role, $posName);
+                $roleLabel = $posName !== ''
+                    ? $posName
+                    : ($role === 'mahasiswa_berpangkat' ? 'Mahasiswa Berpangkat' : 'Dosen');
+
+                $list[] = [
+                    'id'            => (string) (int) $row['id'],
+                    'stage'         => $stage,
+                    'name'          => (string) ($row['name'] ?? ''),
+                    'role'          => $roleLabel,
+                    'account_role'  => $role,
+                    'email'         => (string) ($row['email'] ?? ''),
+                    'nip'           => trim((string) ($row['nim_nip'] ?? '')),
+                    'id_label'      => $role === 'mahasiswa_berpangkat' ? 'NIM' : 'NIP',
+                    'required_role' => $role,
+                ];
+            }
+
+            return $list;
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Turunkan label tahap ringkas dari jabatan aktif atau role penandatangan.
+     */
+    private static function deriveStageLabel(string $role, string $positionName): string
+    {
+        if ($positionName !== '') {
+            $lower = strtolower($positionName);
+            if (str_contains($lower, 'ketua jurusan') || str_contains($lower, 'kajur')) {
+                return 'Pengesahan Kajur';
+            }
+            if (str_contains($lower, 'koordinator prodi') || str_contains($lower, 'kaprodi')) {
+                return str_contains($lower, 'pembimbing') ? 'Dosen Pembimbing' : 'Koordinator Prodi';
+            }
+            if (str_contains($lower, 'dosen pembimbing')) {
+                return 'Dosen Pembimbing';
+            }
+            if (str_contains($lower, 'dosen pengampu')) {
+                return 'Dosen Pengampu';
+            }
+            if (str_contains($lower, 'ketua himpunan') || str_contains($lower, 'kahim')) {
+                return 'Ketua Himpunan';
+            }
+            return $positionName;
+        }
+
+        return $role === 'mahasiswa_berpangkat' ? 'Mahasiswa Berpangkat' : 'Dosen Pembimbing';
     }
 
     /**
@@ -1422,10 +1458,22 @@ class Document
                    s.signature_image, s.place_page, s.place_x, s.place_y, s.place_w, st.step_order
             FROM signatures s
             JOIN signing_steps st ON st.id = s.signing_step_id
-            WHERE s.document_id = :doc_id AND s.signature_image IS NOT NULL AND s.place_page IS NOT NULL
+            WHERE s.document_id = :doc_id
+              AND s.document_version_id = (
+                  SELECT dv.id
+                  FROM document_versions dv
+                  WHERE dv.document_id = :doc_id_ver
+                  ORDER BY dv.version_no DESC
+                  LIMIT 1
+              )
+              AND s.signature_image IS NOT NULL
+              AND s.place_page IS NOT NULL
             ORDER BY s.signing_step_id, s.signed_at DESC
         ");
-        $stmt->execute([':doc_id' => $docDbId]);
+        $stmt->execute([
+            ':doc_id'     => $docDbId,
+            ':doc_id_ver' => $docDbId,
+        ]);
         $rows = $stmt->fetchAll();
         usort($rows, static fn(array $a, array $b): int => (int) $a['step_order'] <=> (int) $b['step_order']);
 
@@ -1502,9 +1550,15 @@ class Document
 
     /**
      * Catat pengesahan tanda tangan di PostgreSQL. Jika tahap terakhir, simpan hash chain, .enc, kode verifikasi, & log audit secara atomik.
+     * Parameter $manageTransaction = false dipakai oleh bulkSign() agar seluruh batch berada dalam satu transaksi PostgreSQL tunggal (HIGH-03).
      */
-    public static function recordSignature(array $user, array $doc, array $cryptoMeta = [], array $placement = []): array
-    {
+    public static function recordSignature(
+        array $user,
+        array $doc,
+        array $cryptoMeta = [],
+        array $placement = [],
+        bool $manageTransaction = true
+    ): array {
         $db = Database::getConnection();
         if (!$db) {
             throw new RuntimeException('Koneksi basis data PostgreSQL tidak tersedia.');
@@ -1516,7 +1570,9 @@ class Document
             throw new RuntimeException('Identitas penandatangan atau dokumen tidak valid.');
         }
 
-        $db->beginTransaction();
+        if ($manageTransaction) {
+            $db->beginTransaction();
+        }
         try {
             $signerName = (string) ($user['name'] ?? 'Penandatangan');
             // Buang payload biner PDF mentah sebelum json_encode ke JSONB PostgreSQL
@@ -1553,15 +1609,17 @@ class Document
                 ':crypto_meta'     => $cryptoJson,
             ]);
 
-            $db->commit();
+            if ($manageTransaction) {
+                $db->commit();
+            }
         } catch (Throwable $e) {
-            if ($db->inTransaction()) {
+            if ($manageTransaction && $db->inTransaction()) {
                 $db->rollBack();
             }
             throw $e;
         }
 
-        return self::findForSigning($docCode, $user) ?? $doc;
+        return $manageTransaction ? (self::findForSigning($docCode, $user) ?? $doc) : $doc;
     }
 
     /**
@@ -2282,7 +2340,7 @@ class Document
     {
         $byId = [];
         foreach (self::signersDirectory() as $entry) {
-            $byId[$entry['id']] = $entry;
+            $byId[(string) $entry['id']] = $entry;
         }
 
         $resolved = [];
@@ -2290,23 +2348,50 @@ class Document
 
         foreach ($signerInputs as $rawSigner) {
             $key = trim((string) $rawSigner);
-            if ($key === '') {
+            if ($key === '' || !isset($byId[$key])) {
                 continue;
             }
-            if (isset($byId[$key])) {
-                $dir = $byId[$key];
-                $stmt = $db->prepare("SELECT id, name, email, role FROM users WHERE LOWER(email) = :email LIMIT 1");
-                $stmt->execute([':email' => strtolower($dir['email'])]);
-                $uRow = $stmt->fetch();
-                if ($uRow && (int) $uRow['id'] !== $ownerId && !in_array((int) $uRow['id'], $seenUserIds, true)) {
-                    $seenUserIds[] = (int) $uRow['id'];
-                    $resolved[] = [
-                        'user_id'       => (int) $uRow['id'],
-                        'stage_name'    => $dir['stage'],
-                        'required_role' => in_array((string) $uRow['role'], ['dosen', 'mahasiswa_berpangkat'], true) ? (string) $uRow['role'] : $dir['required_role'],
-                    ];
+            $dir = $byId[$key];
+            $uid = (int) $dir['id'];
+            if ($uid <= 0 || $uid === $ownerId || in_array($uid, $seenUserIds, true)) {
+                continue;
+            }
+
+            // Verifikasi ulang di DB bahwa penandatangan masih aktif dan berwenang
+            $stmt = $db->prepare("
+                SELECT u.id, u.name, u.email, u.role
+                FROM users u
+                WHERE u.id = :id
+                  AND LOWER(TRIM(COALESCE(u.status, 'active'))) = 'active'
+                  AND u.role IN ('dosen', 'mahasiswa_berpangkat')
+                LIMIT 1
+            ");
+            $stmt->execute([':id' => $uid]);
+            $uRow = $stmt->fetch();
+            if (!$uRow) {
+                continue;
+            }
+            if ($ownerEmail !== '' && strtolower(trim((string) ($uRow['email'] ?? ''))) === strtolower(trim($ownerEmail))) {
+                continue;
+            }
+            if ((string) $uRow['role'] === 'mahasiswa_berpangkat') {
+                $posStmt = $db->prepare("
+                    SELECT 1 FROM user_positions
+                    WHERE user_id = :uid AND CURRENT_DATE BETWEEN valid_from AND valid_until
+                    LIMIT 1
+                ");
+                $posStmt->execute([':uid' => $uid]);
+                if ($posStmt->fetchColumn() === false) {
+                    continue;
                 }
             }
+
+            $seenUserIds[] = $uid;
+            $resolved[] = [
+                'user_id'       => $uid,
+                'stage_name'    => (string) ($dir['stage'] ?? 'Dosen Pembimbing'),
+                'required_role' => (string) $uRow['role'],
+            ];
         }
 
         return $resolved;
@@ -2496,6 +2581,7 @@ class Document
                         LEFT JOIN verification_codes vc ON vc.document_version_id = dv.id
                         WHERE d.status = 'SELESAI'
                           AND dv.is_final = TRUE
+                          AND dev.variant_type = 'compressed'
                         ORDER BY dev.id DESC
                     ");
                     foreach ($vStmt->fetchAll() as $vRow) {
@@ -2519,7 +2605,8 @@ class Document
     }
 
     /**
-     * Catat hash varian resmi hasil kompresi / penggabungan oleh server Tandaku saat pengunduhan dokumen final.
+     * Catat hash varian resmi hasil kompresi lossless server Tandaku saat pengunduhan dokumen final.
+     * Keamanan (CRIT-02): varian hasil 'merged' (berkas eksternal klien) dilarang dicatat.
      */
     public static function recordExportVariantByDocCode(
         string $docCode,
@@ -2527,6 +2614,9 @@ class Document
         string $variantType = 'compressed',
         ?int $actorUserId = null
     ): void {
+        if ($variantType !== 'compressed') {
+            return;
+        }
         $cleanHash = strtolower(trim($variantHash));
         if (preg_match('/^[a-f0-9]{64}$/', $cleanHash) !== 1) {
             return;
@@ -2555,14 +2645,13 @@ class Document
 
             $ins = $db->prepare("
                 INSERT INTO document_export_variants (document_id, document_version_id, variant_hash, variant_type, created_by)
-                VALUES (:doc_id, :ver_id, :vhash, :vtype, :uid)
+                VALUES (:doc_id, :ver_id, :vhash, 'compressed', :uid)
                 ON CONFLICT (document_version_id, variant_hash) DO NOTHING
             ");
             $ins->execute([
                 ':doc_id' => (int) $row['document_id'],
                 ':ver_id' => (int) $row['document_version_id'],
                 ':vhash'  => $cleanHash,
-                ':vtype'  => in_array($variantType, ['compressed', 'merged'], true) ? $variantType : 'compressed',
                 ':uid'    => ($actorUserId !== null && $actorUserId > 0) ? $actorUserId : null,
             ]);
         } catch (Throwable) {
@@ -2571,12 +2660,13 @@ class Document
     }
 
     /**
-     * Verifikasi publik keaslian dokumen berdasarkan kode verifikasi atau kode dokumen.
+     * Verifikasi publik keaslian dokumen hanya berdasarkan kode verifikasi acak (verification_codes.code).
+     * Keamanan (HIGH-02): tidak menerima doc_code berurutan untuk mencegah enumerasi PII publik.
      */
     public static function verifyPublicByCode(string $rawCode): array
     {
         $clean = strtoupper(trim($rawCode));
-        if ($clean === '' || strlen($clean) > 64 || preg_match('/^[A-Z0-9\-]{4,64}$/', $clean) !== 1) {
+        if ($clean === '' || strlen($clean) > 64 || preg_match('/^[A-Z0-9\-]{6,64}$/', $clean) !== 1) {
             return ['valid' => false];
         }
 
@@ -2598,17 +2688,16 @@ class Document
             FROM document_versions dv
             JOIN documents d ON d.id = dv.document_id
             JOIN users u ON u.id = d.owner_user_id
-            LEFT JOIN verification_codes vc ON vc.document_version_id = dv.id
+            JOIN verification_codes vc ON vc.document_version_id = dv.id
             WHERE d.status = 'SELESAI'
               AND dv.is_final = TRUE
               AND dv.document_hash IS NOT NULL
-              AND (UPPER(vc.code) = :code OR UPPER(d.doc_code) = :doc_code)
+              AND UPPER(vc.code) = :code
             ORDER BY dv.version_no DESC, dv.id DESC
             LIMIT 1
         ");
         $stmt->execute([
-            ':code'     => $clean,
-            ':doc_code' => $clean,
+            ':code' => $clean,
         ]);
 
         $row = $stmt->fetch();
@@ -2617,15 +2706,30 @@ class Document
         }
 
         $vcUpper = strtoupper(trim((string) ($row['verification_code'] ?? '')));
-        $docCodeUpper = strtoupper(trim((string) ($row['doc_code'] ?? '')));
-        $codeMatched = ($vcUpper !== '' && hash_equals($clean, $vcUpper))
-            || ($docCodeUpper !== '' && hash_equals($clean, $docCodeUpper));
-
-        if (!$codeMatched) {
+        if ($vcUpper === '' || !hash_equals($clean, $vcUpper)) {
             return ['valid' => false];
         }
 
         return self::buildPublicVerificationPayload($db, $row);
+    }
+
+    /**
+     * Samarkan alamat email pemilik untuk meminimalkan paparan PII di portal verifikasi publik.
+     */
+    private static function maskEmailForPublic(string $email): string
+    {
+        $trimmed = trim($email);
+        if ($trimmed === '' || !str_contains($trimmed, '@')) {
+            return '-';
+        }
+        [$local, $domain] = explode('@', $trimmed, 2);
+        $len = strlen($local);
+        if ($len <= 2) {
+            $maskedLocal = substr($local, 0, 1) . '***';
+        } else {
+            $maskedLocal = substr($local, 0, 2) . str_repeat('*', max(3, min(6, $len - 3))) . substr($local, -1);
+        }
+        return $maskedLocal . '@' . $domain;
     }
 
     /**
@@ -2682,7 +2786,7 @@ class Document
                 'doc_code'          => (string) ($row['doc_code'] ?? ''),
                 'verification_code' => (string) ($row['verification_code'] ?? ''),
                 'owner_name'        => (string) ($row['owner_name'] ?? ''),
-                'owner_email'       => (string) ($row['owner_email'] ?? ''),
+                'owner_email'       => self::maskEmailForPublic((string) ($row['owner_email'] ?? '')),
                 'submitted_at'      => $submittedFmt,
                 'signers'           => $signers,
             ],

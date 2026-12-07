@@ -8,6 +8,7 @@ $unreadCount = max(0, (int) ($unreadNotificationCount ?? 0));
 
 // Menu berdasarkan role pengguna
 if (in_array($currentRole, ['super_admin', 'admin_prodi', 'admin_jurusan'], true)) {
+    $isSuperAdminMenu = in_array($currentRole, ['super_admin', 'admin_jurusan'], true);
     $menuItems = [
         [
             'id'    => 'dashboard',
@@ -33,25 +34,27 @@ if (in_array($currentRole, ['super_admin', 'admin_prodi', 'admin_jurusan'], true
             'url'   => '/peran',
             'icon'  => 'fa-solid fa-users-gear',
         ],
-        [
+    ];
+    if ($isSuperAdminMenu) {
+        $menuItems[] = [
             'id'    => 'template_admin',
             'label' => 'Template Dokumen',
             'url'   => '/template-admin',
             'icon'  => 'fa-solid fa-file-circle-plus',
-        ],
-        [
-            'id'    => 'notifikasi',
-            'label' => 'Notifikasi',
-            'url'   => '/notifikasi',
-            'icon'  => 'fa-solid fa-bell',
-            'badge' => $unreadCount,
-        ],
-        [
-            'id'    => 'verifikasi',
-            'label' => 'Verifikasi Publik',
-            'url'   => '/verifikasi',
-            'icon'  => 'fa-solid fa-shield-halved',
-        ],
+        ];
+    }
+    $menuItems[] = [
+        'id'    => 'notifikasi',
+        'label' => 'Notifikasi',
+        'url'   => '/notifikasi',
+        'icon'  => 'fa-solid fa-bell',
+        'badge' => $unreadCount,
+    ];
+    $menuItems[] = [
+        'id'    => 'verifikasi',
+        'label' => 'Verifikasi Publik',
+        'url'   => '/verifikasi',
+        'icon'  => 'fa-solid fa-shield-halved',
     ];
 } elseif ($currentRole === 'dosen') {
     $menuItems = [

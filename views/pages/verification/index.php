@@ -122,14 +122,14 @@ $computeInitials = static function (string $name): string {
                 <input type="hidden" name="mode" value="code">
 
                 <div class="verif-code-field-group">
-                    <label for="verificationCodeInput" class="verif-field-label">Kode verifikasi Dokumen</label>
+                    <label for="verificationCodeInput" class="verif-field-label">Kode Verifikasi Dokumen</label>
                     <div class="verif-code-input-wrap">
                         <input
                             type="text"
                             id="verificationCodeInput"
                             name="verification_code"
                             class="verif-code-input"
-                            placeholder="Contoh: DOC-2026-00842 atau A1B2C3D4"
+                            placeholder="Contoh: A1B2C3D4E5F67890 (dari footer/QR PDF final)"
                             value="<?= e($submittedCode) ?>"
                             autocomplete="off"
                             spellcheck="false"

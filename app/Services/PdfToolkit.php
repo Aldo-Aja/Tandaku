@@ -80,7 +80,7 @@ final class PdfToolkit
             $idMap[$oldNum] = $nextId++;
         }
 
-        $zlibLevel = $level === 'high' ? 9 : ($level === 'low' ? 6 : 9);
+        $zlibLevel = $level === 'low' ? 6 : 9;
         $objectsOut = [];
 
         foreach ($idMap as $oldNum => $newNum) {
@@ -94,20 +94,21 @@ final class PdfToolkit
                 $hasFilter = $filterNode !== null;
                 $isFlate = $hasFilter && ($filterNode['k'] ?? '') === 'raw' && in_array($filterNode['v'], ['/FlateDecode', '/Fl'], true);
                 $hasDecodeParms = isset($dict['DecodeParms']);
+                $isMetadataStream = (($dict['Type']['v'] ?? '') === '/Metadata');
 
-                if (!$hasFilter && strlen($stream) > 32) {
+                if (!$hasFilter && !$isMetadataStream && strlen($stream) > 32) {
                     $compressed = @gzcompress($stream, $zlibLevel);
                     if (is_string($compressed) && strlen($compressed) < strlen($stream)) {
                         $stream = $compressed;
                         $dict['Filter'] = ['k' => 'raw', 'v' => '/FlateDecode'];
                     }
                 } elseif ($isFlate && !$hasDecodeParms) {
+                    // Kompresi murni lossless: JANGAN pernah memodifikasi byte mentah $raw
+                    // (mis. regex whitespace) karena stream tanpa /Subtype mencakup font biner
+                    // TrueType (/FontFile2), Type 1 (/FontFile), /ICCBased, dan stream konten CID.
                     $raw = @gzuncompress($stream);
                     if (is_string($raw)) {
-                        if ($level === 'high' && !isset($dict['Subtype'])) {
-                            $raw = preg_replace("/[ \t]+\n/", "\n", $raw) ?? $raw;
-                        }
-                        $recompressed = @gzcompress($raw, 9);
+                        $recompressed = @gzcompress($raw, $zlibLevel);
                         if (is_string($recompressed) && strlen($recompressed) < strlen($stream)) {
                             $stream = $recompressed;
                         }

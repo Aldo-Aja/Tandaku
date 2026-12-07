@@ -690,8 +690,8 @@ BEGIN
     WHERE doc_code = p_doc_code
     FOR UPDATE;
 
-    IF NOT FOUND OR v_doc.owner_user_id = p_signer_user_id OR v_doc.status <> 'MENUNGGU TTD' THEN
-        RAISE EXCEPTION 'Dokumen tidak tersedia untuk disahkan.';
+    IF NOT FOUND OR v_doc.owner_user_id = p_signer_user_id OR v_doc.status <> 'MENUNGGU TTD' OR v_doc.admin_verified_at IS NULL THEN
+        RAISE EXCEPTION 'Dokumen tidak tersedia untuk disahkan atau belum diterima oleh Admin.';
     END IF;
 
     SELECT *
@@ -933,8 +933,8 @@ BEGIN
     WHERE doc_code = p_doc_code
     FOR UPDATE;
 
-    IF NOT FOUND OR v_doc.owner_user_id = p_reviewer_user_id OR v_doc.status <> 'MENUNGGU TTD' THEN
-        RAISE EXCEPTION 'Dokumen tidak sedang berada dalam tahap aktif untuk diminta revisi.';
+    IF NOT FOUND OR v_doc.owner_user_id = p_reviewer_user_id OR v_doc.status <> 'MENUNGGU TTD' OR v_doc.admin_verified_at IS NULL THEN
+        RAISE EXCEPTION 'Dokumen tidak sedang berada dalam tahap aktif untuk diminta revisi atau belum diterima oleh Admin.';
     END IF;
 
     SELECT *
@@ -948,6 +948,18 @@ BEGIN
 
     IF NOT FOUND OR v_active_step.status <> 'active' OR v_active_step.assigned_user_id <> p_reviewer_user_id THEN
         RAISE EXCEPTION 'Belum giliran Anda. Hanya penandatangan tahap aktif sesuai urutan yang dapat meminta revisi.';
+    END IF;
+
+    -- Validasi jabatan aktif untuk Mahasiswa Berpangkat (HIGH-07 / AGENTS.md §6.4)
+    IF v_active_step.required_role = 'mahasiswa_berpangkat' THEN
+        IF NOT EXISTS (
+            SELECT 1
+            FROM user_positions up
+            WHERE up.user_id = p_reviewer_user_id
+              AND CURRENT_DATE BETWEEN up.valid_from AND up.valid_until
+        ) THEN
+            RAISE EXCEPTION 'Masa jabatan Mahasiswa Berpangkat sudah berakhir sehingga tidak berwenang meminta revisi.';
+        END IF;
     END IF;
 
     SELECT COALESCE(MAX(version_no), 1) + 1
@@ -1027,9 +1039,11 @@ AS $$
 DECLARE
     v_rev RECORD;
     v_max_ver INT;
+    v_step_signer RECORD;
 BEGIN
     SELECT rn.id, rn.document_id, rn.reviewer_user_id, rn.status,
-           d.owner_user_id, d.doc_code, d.title AS doc_title
+           d.owner_user_id, d.doc_code, d.title AS doc_title,
+           COALESCE(d.flow_mode, 'berjenjang') AS flow_mode
     INTO v_rev
     FROM revision_notes rn
     JOIN documents d ON d.id = rn.document_id
@@ -1067,18 +1081,66 @@ BEGIN
         resolved_at = CURRENT_TIMESTAMP
     WHERE id = v_rev.id;
 
-    UPDATE signing_steps
-    SET status = 'active',
-        activated_at = CURRENT_TIMESTAMP,
-        note = 'Menunggu verifikasi ulang'
-    WHERE document_id = v_rev.document_id
-      AND status = 'revision';
+    -- Keamanan & Alur Revisi (CRIT-03 / AGENTS.md §2):
+    -- Saat pengaju mengunggah versi baru (v2, v3, dst.), seluruh tahap tanda tangan diulang
+    -- dari awal agar tidak ada tanda tangan versi lama yang dianggap menyetujui isi PDF baru.
+    IF v_rev.flow_mode = 'paralel' THEN
+        UPDATE signing_steps
+        SET status = 'active',
+            activated_at = CURRENT_TIMESTAMP,
+            acted_at = NULL,
+            note = 'Menunggu verifikasi ulang (revisi v' || out_version_no::TEXT || ')'
+        WHERE document_id = v_rev.document_id;
+    ELSE
+        UPDATE signing_steps
+        SET status = CASE WHEN step_order = 1 THEN 'active' ELSE 'pending' END,
+            activated_at = CASE WHEN step_order = 1 THEN CURRENT_TIMESTAMP ELSE NULL END,
+            acted_at = NULL,
+            note = CASE
+                WHEN step_order = 1 THEN 'Menunggu verifikasi ulang (revisi v' || out_version_no::TEXT || ')'
+                ELSE 'Menunggu tahap sebelumnya'
+            END
+        WHERE document_id = v_rev.document_id;
+    END IF;
 
     UPDATE documents
-    SET status = 'MENUNGGU TTD'
+    SET status = 'MENUNGGU TTD',
+        current_step_order = 1,
+        completed_at = NULL
     WHERE id = v_rev.document_id;
 
-    IF v_rev.reviewer_user_id IS NOT NULL AND v_rev.reviewer_user_id > 0 THEN
+    -- Notifikasi ke seluruh penandatangan yang tahapnya kembali aktif setelah revisi
+    FOR v_step_signer IN
+        SELECT DISTINCT assigned_user_id
+        FROM signing_steps
+        WHERE document_id = v_rev.document_id
+          AND status = 'active'
+          AND assigned_user_id IS NOT NULL
+          AND assigned_user_id > 0
+    LOOP
+        INSERT INTO notifications (
+            user_id, document_id, rev_code, type, title, message, target_url
+        )
+        VALUES (
+            v_step_signer.assigned_user_id,
+            v_rev.document_id,
+            p_rev_code,
+            'revision',
+            'Berkas Revisi Diajukan Ulang',
+            p_owner_name || ' telah mengunggah berkas perbaikan v' || out_version_no::TEXT || ' untuk ' || v_rev.doc_code || ' (' || p_rev_code || ' · ' || v_rev.doc_title || '). Seluruh tahap pengesahan dimulai ulang.',
+            '/pengesahan?id=' || v_rev.doc_code
+        );
+    END LOOP;
+
+    -- Beri tahu reviewer peminta revisi bila berbeda dari penandatangan tahap aktif
+    IF v_rev.reviewer_user_id IS NOT NULL
+       AND v_rev.reviewer_user_id > 0
+       AND NOT EXISTS (
+           SELECT 1 FROM signing_steps
+           WHERE document_id = v_rev.document_id
+             AND status = 'active'
+             AND assigned_user_id = v_rev.reviewer_user_id
+       ) THEN
         INSERT INTO notifications (
             user_id, document_id, rev_code, type, title, message, target_url
         )
@@ -1088,7 +1150,7 @@ BEGIN
             p_rev_code,
             'revision',
             'Berkas Revisi Diajukan Ulang',
-            p_owner_name || ' telah mengunggah berkas perbaikan untuk ' || v_rev.doc_code || ' (' || p_rev_code || ' · ' || v_rev.doc_title || ').',
+            p_owner_name || ' telah mengunggah berkas perbaikan v' || out_version_no::TEXT || ' untuk ' || v_rev.doc_code || ' (' || p_rev_code || ' · ' || v_rev.doc_title || '). Alur pengesahan diulang dari tahap pertama.',
             '/pengesahan?id=' || v_rev.doc_code
         );
     END IF;

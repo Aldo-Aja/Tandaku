@@ -1148,18 +1148,27 @@ class DocumentController extends Controller
         $pdfBytes = $resolved['bytes'];
         $safeFilename = $resolved['filename'];
 
-        // 1. Jika opsi Merge Dokumen diaktifkan, gabungkan berkas tambahan yang valid
+        // 1. Jika opsi Merge Dokumen diaktifkan, gabungkan berkas tambahan yang valid (maks. 5 berkas / 10 MB total)
         $mergeEnabled = $this->scalarInput($_POST, 'merge_enabled') === '1';
+        $didMerge = false;
         if ($mergeEnabled && isset($_FILES['merge_files']) && is_array($_FILES['merge_files']['name'] ?? null)) {
             $mergeInputs = [$pdfBytes];
             $files = $_FILES['merge_files'];
             $count = count($files['name']);
             $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $extraFileCount = 0;
+            $extraTotalBytes = 0;
 
             for ($i = 0; $i < $count; $i++) {
                 $err = (int) ($files['error'][$i] ?? UPLOAD_ERR_NO_FILE);
                 if ($err === UPLOAD_ERR_NO_FILE) {
                     continue;
+                }
+                $extraFileCount++;
+                if ($extraFileCount > 5) {
+                    Session::setFlash('danger', 'Maksimal 5 berkas PDF tambahan yang dapat digabungkan sekaligus.');
+                    $this->redirect('/dokumen');
+                    return;
                 }
                 if ($err !== UPLOAD_ERR_OK) {
                     Session::setFlash('danger', 'Gagal mengunggah salah satu berkas PDF tambahan untuk digabungkan.');
@@ -1185,6 +1194,12 @@ class DocumentController extends Controller
                     $this->redirect('/dokumen');
                     return;
                 }
+                $extraTotalBytes += strlen($extraBytes);
+                if ($extraTotalBytes > 10485760) {
+                    Session::setFlash('danger', 'Total ukuran berkas tambahan maksimal 10 MB.');
+                    $this->redirect('/dokumen');
+                    return;
+                }
                 $mergeInputs[] = $extraBytes;
             }
 
@@ -1192,17 +1207,19 @@ class DocumentController extends Controller
                 try {
                     $merged = \App\Services\PdfToolkit::merge($mergeInputs);
                     $pdfBytes = $merged['bytes'];
+                    $didMerge = true;
                     $base = pathinfo($safeFilename, PATHINFO_FILENAME) ?: 'dokumen';
                     $safeFilename = $base . '_merged.pdf';
                 } catch (Throwable $e) {
-                    Session::setFlash('danger', 'Gagal menggabungkan PDF: ' . $e->getMessage());
+                    error_log('Tandaku PDF merge gagal: ' . $e->getMessage());
+                    Session::setFlash('danger', 'Gagal menggabungkan berkas PDF. Pastikan seluruh berkas tidak rusak atau terenkripsi.');
                     $this->redirect('/dokumen');
                     return;
                 }
             }
         }
 
-        // Kompres ukuran PDF sesuai target MB/KB dari slider
+        // Kompres ukuran PDF secara lossless hanya bila ukuran berkas saat ini melebihi target pengguna
         $sizeUnit = strtolower($this->scalarInput($_POST, 'size_unit')) === 'kb' ? 'kb' : 'mb';
         $rawTarget = $this->scalarInput($_POST, 'target_size');
         if ($rawTarget === '') {
@@ -1218,27 +1235,29 @@ class DocumentController extends Controller
         $level = $targetBytes <= 1048576 ? 'high' : ($targetBytes <= 3145728 ? 'medium' : 'low');
 
         $didCompress = false;
-        if (strlen($pdfBytes) > $targetBytes || $targetBytes <= 1048576) {
+        if (strlen($pdfBytes) > $targetBytes) {
             try {
                 $comp = \App\Services\PdfToolkit::compress($pdfBytes, $level);
                 if (!$comp['already_optimal'] && $comp['compressed_bytes'] > 0) {
                     $pdfBytes = $comp['bytes'];
                     $didCompress = true;
                 }
-            } catch (Throwable) {
-                // Tetap kirim PDF terakhir bila struktur tidak mendukung kompresi ulang
+            } catch (Throwable $e) {
+                error_log('Tandaku PDF compress gagal: ' . $e->getMessage());
             }
         }
 
-        // Jika PDF berubah akibat kompresi/merge resmi Tandaku, daftarkan hash variannya agar tetap lolos Verifikasi Publik
-        if (($didCompress || $mergeEnabled) && $pdfBytes !== $resolved['bytes'] && strtoupper((string) ($doc['status'] ?? '')) === 'SELESAI') {
+        // Keamanan (CRIT-02): HANYA daftarkan varian lossless 'compressed' murni dari PDF final asli.
+        // JANGAN PERNAH mendaftarkan hasil merge PDF eksternal ke document_export_variants agar
+        // halaman tambahan buatan klien tidak dapat mem-bypass Verifikasi Publik.
+        if ($didCompress && !$didMerge && !$mergeEnabled && $pdfBytes !== $resolved['bytes'] && strtoupper((string) ($doc['status'] ?? '')) === 'SELESAI') {
             try {
                 $variantHash = \App\Services\HashMachine::compute($pdfBytes)['document_hash'] ?? '';
                 if ($variantHash !== '') {
                     Document::recordExportVariantByDocCode(
                         (string) ($doc['id'] ?? ''),
                         $variantHash,
-                        $mergeEnabled ? 'merged' : 'compressed',
+                        'compressed',
                         isset($user['id']) ? (int) $user['id'] : null
                     );
                 }

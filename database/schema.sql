@@ -255,3 +255,14 @@ CREATE TABLE IF NOT EXISTS document_templates (
 );
 
 CREATE INDEX IF NOT EXISTS idx_document_templates_published ON document_templates(is_published, updated_at DESC);
+
+-- Tabel rate limiting persisten (tahan bypass cookie/session) untuk /login, /verifikasi, dan reset PIN
+CREATE TABLE IF NOT EXISTS rate_limits (
+    bucket_key VARCHAR(128) PRIMARY KEY,
+    attempts INT NOT NULL DEFAULT 0,
+    window_started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    locked_until TIMESTAMPTZ NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_rate_limits_updated_at ON rate_limits(updated_at);

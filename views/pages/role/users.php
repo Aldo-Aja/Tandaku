@@ -103,7 +103,7 @@ $formatDisplayDate = static function (string $iso): string {
             </div>
 
             <div class="role-users-actions">
-                <?php if ($superAdminView || $group !== 'admin'): ?>
+                <?php if ($superAdminView): ?>
                     <button
                         type="button"
                         class="btn-role-primary"

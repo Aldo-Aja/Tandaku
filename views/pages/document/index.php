@@ -490,7 +490,7 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                                     </div>
                                     <div id="mergeFileInputWrap" class="mhs-dl-merge-files d-none">
                                         <label for="mergeExtraFilesInput" class="form-label small text-muted mb-1">
-                                            Pilih berkas PDF tambahan untuk digabungkan (Maks. 2 MB per berkas):
+                                            Pilih berkas PDF tambahan untuk digabungkan (Maks. 5 berkas, 2 MB per berkas):
                                         </label>
                                         <input
                                             type="file"
@@ -500,6 +500,9 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                                             accept=".pdf,application/pdf"
                                             multiple
                                         >
+                                        <div class="form-text text-muted small mt-1">
+                                            Catatan: Berkas hasil penggabungan adalah salinan turunan dan tidak dapat diverifikasi lewat hash SHA-256 publik. Gunakan berkas final asli untuk verifikasi.
+                                        </div>
                                     </div>
                                 </div>
 

@@ -89,7 +89,10 @@ class ProfileController extends Controller
         }
 
         $name = $this->scalarInput($_POST, 'name');
-        $prodi = $this->scalarInput($_POST, 'prodi');
+        $isAdminProdi = strtolower(trim((string) ($user['role'] ?? ''))) === 'admin_prodi';
+        $prodi = $isAdminProdi
+            ? (string) ($user['prodi'] ?? '')
+            : $this->scalarInput($_POST, 'prodi');
 
         $result = User::updateProfile((int) ($user['id'] ?? 0), $name, $prodi);
         if (!$result['ok']) {

@@ -9,6 +9,7 @@ use App\Core\Env;
 use App\Helpers\Auth;
 use App\Helpers\Captcha;
 use App\Helpers\Csrf;
+use App\Helpers\RateLimiter;
 use App\Helpers\Session;
 
 class AuthController extends Controller
@@ -82,12 +83,35 @@ class AuthController extends Controller
             return;
         }
 
-        // Autentikasi pengguna
-        if (!Auth::attempt($email, $password)) {
-            Session::setFlash('danger', Auth::lastAttemptError() ?? 'Alamat email atau kata sandi tidak sesuai.');
+        // Rate limiting persisten (HIGH-05): batasi percobaan gagal per IP dan per akun+IP
+        $clientIp = RateLimiter::clientIp();
+        $ipKey = RateLimiter::key('login_ip', $clientIp);
+        $acctKey = RateLimiter::key('login_acct', $clientIp . '|' . strtolower($email));
+        $ipCheck = RateLimiter::check($ipKey, 20, 900);
+        $acctCheck = RateLimiter::check($acctKey, 5, 900);
+        if (!$ipCheck['allowed'] || !$acctCheck['allowed']) {
+            $retrySec = max($ipCheck['retry_after'], $acctCheck['retry_after'], 60);
+            $retryMin = max(1, (int) ceil($retrySec / 60));
+            Session::setFlash('danger', "Terlalu banyak percobaan masuk yang gagal. Silakan coba lagi dalam {$retryMin} menit.");
             $this->redirect('/login');
             return;
         }
+
+        // Autentikasi pengguna
+        if (!Auth::attempt($email, $password)) {
+            RateLimiter::hit($ipKey, 20, 900, 900);
+            $acctHit = RateLimiter::hit($acctKey, 5, 900, 900);
+            $baseErr = Auth::lastAttemptError() ?? 'Alamat email atau kata sandi tidak sesuai.';
+            if ($acctHit['remaining'] === 0) {
+                Session::setFlash('danger', 'Terlalu banyak percobaan masuk yang gagal. Akses masuk dikunci sementara selama 15 menit demi keamanan.');
+            } else {
+                Session::setFlash('danger', $baseErr);
+            }
+            $this->redirect('/login');
+            return;
+        }
+
+        RateLimiter::clear($acctKey);
 
         $user = Auth::user();
         $userName = $user['name'] ?? 'Pengguna';
