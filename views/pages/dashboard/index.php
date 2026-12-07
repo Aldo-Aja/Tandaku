@@ -8,7 +8,19 @@ $roleLabels = [
 $currentRole = $userRole ?? 'mahasiswa';
 $isDosenBranch = !empty($isDosen) || ($currentRole === 'dosen');
 $displayRole = $roleLabels[$currentRole] ?? 'Mahasiswa';
-$canSignDocs = $hasSigningAuthority ?? in_array($currentRole, ['dosen', 'mahasiswa_berpangkat'], true);
+if (isset($canAccessSigning)) {
+    $canSignDocs = (bool) $canAccessSigning;
+} else {
+    $authorityFlag = $hasSigningAuthority ?? in_array($currentRole, ['dosen', 'mahasiswa_berpangkat'], true);
+    $hasSigningPerm = false;
+    foreach (['ttd_dokumen', 'catatan_revisi', 'pengesahan_final', 'bulk_sign'] as $signingTaskKey) {
+        if (\App\Models\User::hasRolePermission(['role' => $currentRole], $signingTaskKey)) {
+            $hasSigningPerm = true;
+            break;
+        }
+    }
+    $canSignDocs = $authorityFlag && $hasSigningPerm;
+}
 
 $extraStyles = array_values(array_unique(array_merge(
     is_array($extraStyles ?? null) ? $extraStyles : [],
@@ -70,6 +82,12 @@ $emptySubtitle = $isDosenBranch
                     <span>MEMINTA</span>
                 </a>
             </div>
+            <?php if ($canSignDocs): ?>
+                <a href="/pengesahan" class="mob-btn-soft-pill is-accent w-100" title="Antrean Pengesahan Dokumen">
+                    <img src="/assets/images/icon_pengesahan.svg" alt="" width="18" height="18" aria-hidden="true">
+                    <span>PENGESAHAN</span>
+                </a>
+            <?php endif; ?>
         </div>
     </section>
 
@@ -214,7 +232,7 @@ $emptySubtitle = $isDosenBranch
         </div>
     </section>
 
-    <!-- Action Tiles Interaktif (AJUKAN & MEMINTA, sama seperti dasbor Dosen) -->
+    <!-- Action Tiles Interaktif (AJUKAN, MEMINTA, plus PENGESAHAN sesuai hak akses penandatangan) -->
     <nav class="dashboard-action-tiles-row" aria-label="Aksi cepat pengajuan">
         <a href="/ajukan" class="action-tile-btn" title="Ajukan Dokumen Baru dari Template">
             <img src="/assets/images/icon_ajukan.svg" alt="" width="56" height="63" class="action-tile-svg-ajukan" aria-hidden="true">
@@ -225,6 +243,13 @@ $emptySubtitle = $isDosenBranch
             <img src="/assets/images/icon_meminta.svg" alt="" width="94" height="63" class="action-tile-svg-meminta" aria-hidden="true">
             <span class="action-tile-label">MEMINTA</span>
         </a>
+
+        <?php if ($canSignDocs): ?>
+            <a href="/pengesahan" class="action-tile-btn" title="Antrean Pengesahan Dokumen">
+                <img src="/assets/images/icon_pengesahan.svg" alt="" width="60" height="63" class="action-tile-svg-pengesahan" aria-hidden="true">
+                <span class="action-tile-label">PENGESAHAN</span>
+            </a>
+        <?php endif; ?>
     </nav>
 
     <!-- Header Bagian Tabel + CTA Lihat Semua -->

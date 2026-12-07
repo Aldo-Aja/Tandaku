@@ -30,6 +30,14 @@ class DashboardController extends Controller
         $userEmail = $user['email'] ?? '';
         $isDosen = ($userRole === 'dosen');
         $hasSigningAuthority = User::hasActiveSigningAuthority($user);
+        $hasSigningPermission = false;
+        foreach (['ttd_dokumen', 'catatan_revisi', 'pengesahan_final', 'bulk_sign'] as $signingTaskKey) {
+            if (User::hasRolePermission($user, $signingTaskKey)) {
+                $hasSigningPermission = true;
+                break;
+            }
+        }
+        $canAccessSigning = $hasSigningAuthority && $hasSigningPermission;
 
         // Ambil dokumen pengajuan milik pengguna (Dosen, Mahasiswa, Mahasiswa Berpangkat)
         $allDocuments = $isDosen
@@ -103,6 +111,7 @@ class DashboardController extends Controller
             'userRole'            => $userRole,
             'isDosen'             => $isDosen,
             'hasSigningAuthority' => $hasSigningAuthority,
+            'canAccessSigning'    => $canAccessSigning,
             'tableTitle'          => 'Semua Pengajuan',
             'seeAllUrl'           => '/dokumen',
             'metrics'             => $metrics,

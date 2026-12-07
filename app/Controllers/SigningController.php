@@ -335,7 +335,9 @@ class SigningController extends Controller
 
         $rawPdfBytes = $this->resolveSourcePdfBytes($doc, $user);
         $totalPages = max(1, count(\App\Services\HashMachine::extractDeterministicPages($rawPdfBytes)));
-        $placement = $this->extractPlacementFromPost($_POST, $totalPages, $stampDataUri);
+        $existingDocStamps = Document::signatureStampsForDocument((int) ($doc['db_id'] ?? 0));
+        $lockedWidth = $this->resolveLockedSignatureWidth($existingDocStamps);
+        $placement = $this->extractPlacementFromPost($_POST, $totalPages, $stampDataUri, $lockedWidth);
 
         $cryptoResult = [];
         try {
@@ -502,12 +504,14 @@ class SigningController extends Controller
 
                 $docStampAsset = $this->resolveStampAssetForMode($visualMode, (string) $docItem['id'], $sigPngBin, $sigDataUri, $finalVerificationCode);
                 $docStampBin = $docStampAsset['bin'];
+                $existingBatchStamps = Document::signatureStampsForDocument((int) ($docItem['db_id'] ?? 0));
+                $batchLockedWidth = $this->resolveLockedSignatureWidth($existingBatchStamps);
                 $docPlacement = [
                     'image' => $docStampAsset['data_uri'],
                     'page'  => 1,
                     'x'     => 0.62,
                     'y'     => 0.74,
-                    'w'     => $this->computeNaturalSignatureWidth($docStampBin),
+                    'w'     => $batchLockedWidth ?? $this->computeNaturalSignatureWidth($docStampBin),
                 ];
 
                 $crypto = [];
@@ -890,15 +894,27 @@ class SigningController extends Controller
     }
 
     /**
-     * Hitung lebar proporsional alami tanda tangan (pecahan 0..1 dari lebar halaman A4) berdasarkan rasio aspek citra PNG.
+     * Lebar standar seragam tanda tangan (pecahan 0..1 dari lebar halaman) agar semua penandatangan konsisten.
      */
     private function computeNaturalSignatureWidth(?string $sigPngBin): float
     {
-        $sigInfo = $sigPngBin !== null ? @getimagesizefromstring($sigPngBin) : false;
-        $aspect = (is_array($sigInfo) && (int) ($sigInfo[0] ?? 0) > 0 && (int) ($sigInfo[1] ?? 0) > 0)
-            ? (((int) $sigInfo[1]) / ((int) $sigInfo[0]))
-            : 0.50;
-        return max(0.06, min(0.24, round(0.050 / ((595.0 / 842.0) * max(0.15, $aspect)), 6)));
+        return 0.20;
+    }
+
+    /**
+     * Ambil lebar tanda tangan yang sudah dipakai penandatangan sebelumnya pada dokumen ini agar semua tahap seragam.
+     *
+     * @param list<array<string, mixed>> $existingStamps
+     */
+    private function resolveLockedSignatureWidth(array $existingStamps): ?float
+    {
+        foreach ($existingStamps as $st) {
+            $w = isset($st['w']) && is_numeric($st['w']) ? (float) $st['w'] : 0.0;
+            if (is_finite($w) && $w >= 0.06 && $w <= 0.65) {
+                return round($w, 6);
+            }
+        }
+        return null;
     }
 
     /**
@@ -906,18 +922,22 @@ class SigningController extends Controller
      *
      * @return array{image: string, page: int, x: float, y: float, w: float}
      */
-    private function extractPlacementFromPost(array $post, int $totalPages, string $sigDataUri): array
+    private function extractPlacementFromPost(array $post, int $totalPages, string $sigDataUri, ?float $lockedWidth = null): array
     {
         $page = (int) ($this->scalarInput($post, 'sig_page') ?: 1);
         $page = max(1, min(max(1, $totalPages), $page));
 
         $defaultW = $this->computeNaturalSignatureWidth(Document::decodePngDataUri($sigDataUri));
-        $rawW = $this->scalarInput($post, 'sig_w');
-        $w = is_numeric($rawW) ? (float) $rawW : $defaultW;
-        if (!is_finite($w)) {
-            $w = $defaultW;
+        if ($lockedWidth !== null && is_finite($lockedWidth) && $lockedWidth >= 0.06 && $lockedWidth <= 0.65) {
+            $w = $lockedWidth;
+        } else {
+            $rawW = $this->scalarInput($post, 'sig_w');
+            $w = is_numeric($rawW) ? (float) $rawW : $defaultW;
+            if (!is_finite($w)) {
+                $w = $defaultW;
+            }
+            $w = max(0.06, min(0.65, $w));
         }
-        $w = max(0.06, min(0.65, $w));
 
         $rawX = $this->scalarInput($post, 'sig_x');
         $x = is_numeric($rawX) ? (float) $rawX : 0.60;
