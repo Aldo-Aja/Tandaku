@@ -203,7 +203,21 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const pdfDoc = await pdfjsLib.getDocument(rawUrl).promise;
     let currentPage = 1;
+    let currentPagePtWidth = 595;
+    let currentRenderedWidth = 595;
+    let isDraggingPin = false;
     const totalPages = pdfDoc.numPages || 1;
+
+    const getPxPerPt = () => {
+        const frameWidth = frame.getBoundingClientRect().width || currentRenderedWidth || currentPagePtWidth;
+        return frameWidth / Math.max(1, currentPagePtWidth);
+    };
+
+    const clampFontPt = (val) => {
+        const parsed = parseFloat(val);
+        if (!Number.isFinite(parsed)) return 11;
+        return Math.round(Math.max(7, Math.min(20, parsed)) * 10) / 10;
+    };
 
     const syncJson = () => {
         jsonInput.value = JSON.stringify(fields);
@@ -219,20 +233,34 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         fields.forEach((f, idx) => {
             const meta = catalog[f.key] || { label: f.key, sample: `{{${f.key}}}` };
+            const sizePt = clampFontPt(f.size ?? 11);
+            f.size = sizePt;
             const row = document.createElement('div');
             row.className = 'border rounded-3 p-2 bg-light d-flex align-items-center justify-content-between gap-2';
             row.innerHTML = `
                 <div class="small">
                     <div class="fw-semibold font-mono" style="color:var(--color-primary);">${meta.sample} <span class="text-muted fw-normal">(Hal. ${f.page})</span></div>
-                    <div class="text-muted font-mono" style="font-size:11px;">x:${(f.x*100).toFixed(1)}% y:${(f.y*100).toFixed(1)}% · ${f.size || 11}pt</div>
+                    <div class="text-muted font-mono tpl-field-meta" style="font-size:11px;">x:${(f.x*100).toFixed(1)}% y:${(f.y*100).toFixed(1)}% · ${sizePt}pt</div>
                 </div>
                 <div class="d-flex align-items-center gap-1">
-                    <input type="number" min="7" max="20" step="1" value="${f.size || 11}" class="form-control form-control-sm" style="width:58px;" title="Ukuran huruf (pt)">
+                    <input type="number" min="7" max="20" step="1" value="${sizePt}" class="form-control form-control-sm" style="width:58px;" title="Ukuran huruf (pt)">
                     <button type="button" class="btn btn-sm btn-outline-danger" title="Hapus token">&times;</button>
                 </div>
             `;
-            row.querySelector('input').addEventListener('change', (e) => {
-                f.size = Math.max(7, Math.min(20, parseFloat(e.target.value || '11')));
+            const sizeInput = row.querySelector('input');
+            const metaLine = row.querySelector('.tpl-field-meta');
+            sizeInput.addEventListener('input', (e) => {
+                const raw = String(e.target.value || '').trim();
+                if (raw === '') return;
+                f.size = clampFontPt(raw);
+                jsonInput.value = JSON.stringify(fields);
+                if (metaLine) {
+                    metaLine.textContent = `x:${(f.x*100).toFixed(1)}% y:${(f.y*100).toFixed(1)}% · ${f.size}pt`;
+                }
+                renderPins();
+            });
+            sizeInput.addEventListener('change', (e) => {
+                f.size = clampFontPt(e.target.value || '11');
                 syncJson();
             });
             row.querySelector('button').addEventListener('click', () => {
@@ -245,21 +273,24 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const renderPins = () => {
         layer.innerHTML = '';
+        const pxPerPt = getPxPerPt();
         fields.forEach((f) => {
             if (Number(f.page) !== currentPage) return;
             const meta = catalog[f.key] || { label: f.key, sample: `{{${f.key}}}` };
+            const sizePt = clampFontPt(f.size ?? 11);
             const pin = document.createElement('div');
             pin.style.position = 'absolute';
             pin.style.left = `${(f.x * 100).toFixed(4)}%`;
             pin.style.top = `${(f.y * 100).toFixed(4)}%`;
-            pin.style.padding = '2px 8px';
+            pin.style.padding = '1px 4px';
             pin.style.background = 'rgba(94, 74, 227, 0.14)';
             pin.style.border = '1.5px dashed #5E4AE3';
-            pin.style.borderRadius = '6px';
+            pin.style.borderRadius = '4px';
             pin.style.color = '#0F172A';
-            pin.style.fontFamily = 'var(--font-mono, monospace)';
-            pin.style.fontSize = '12px';
-            pin.style.fontWeight = '700';
+            pin.style.fontFamily = 'Helvetica, Arial, sans-serif';
+            pin.style.fontSize = `${(sizePt * pxPerPt).toFixed(2)}px`;
+            pin.style.lineHeight = '1.05';
+            pin.style.fontWeight = '400';
             pin.style.cursor = 'grab';
             pin.style.userSelect = 'none';
             pin.style.webkitUserSelect = 'none';
@@ -285,6 +316,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 let pendingDx = 0;
                 let pendingDy = 0;
 
+                isDraggingPin = true;
                 pin.style.cursor = 'grabbing';
                 pin.style.zIndex = '20';
                 if (typeof pin.setPointerCapture === 'function' && activePointerId !== undefined) {
@@ -329,6 +361,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                             }
                         } catch {}
                     }
+                    isDraggingPin = false;
                     syncJson();
                 };
 
@@ -342,15 +375,27 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const renderPage = async () => {
         const page = await pdfDoc.getPage(currentPage);
+        const vp1 = page.getViewport({ scale: 1.0 });
+        currentPagePtWidth = vp1.width || 595;
         const vp = page.getViewport({ scale: 1.25 });
-        canvas.width = Math.floor(vp.width);
+        currentRenderedWidth = Math.floor(vp.width);
+        canvas.width = currentRenderedWidth;
         canvas.height = Math.floor(vp.height);
-        frame.style.width = `${Math.floor(vp.width)}px`;
-        frame.style.height = `${Math.floor(vp.height)}px`;
+        frame.style.width = `${currentRenderedWidth}px`;
+        frame.style.height = 'auto';
         await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
         pageInfo.textContent = `HALAMAN ${currentPage} / ${totalPages}`;
         renderPins();
     };
+
+    const handleResizePins = () => {
+        if (!isDraggingPin) renderPins();
+    };
+    if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(handleResizePins).observe(frame);
+    } else {
+        window.addEventListener('resize', handleResizePins);
+    }
 
     document.getElementById('tplPrevPage').addEventListener('click', () => {
         if (currentPage > 1) { currentPage--; renderPage(); }
