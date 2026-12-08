@@ -18,6 +18,9 @@ $hiddenName = isset($hiddenInputName) && is_string($hiddenInputName) && $hiddenI
 $digitsName = isset($digitsInputName) && is_string($digitsInputName) && $digitsInputName !== '' ? $digitsInputName : 'pin_digits[]';
 $describedBy = isset($errorId) && is_string($errorId) && $errorId !== '' ? $errorId : 'pinValidationError';
 $isDisabled = !empty($pinDisabled);
+$formAttr = isset($formId) && is_string($formId) && trim($formId) !== ''
+    ? ' form="' . e(trim($formId)) . '"'
+    : '';
 $groupAriaAttr = isset($groupLabelId) && is_string($groupLabelId) && $groupLabelId !== ''
     ? 'aria-labelledby="' . e($groupLabelId) . '"'
     : 'aria-label="Input 6 digit PIN otorisasi"';
@@ -40,7 +43,7 @@ $combinedValue = implode('', $digitValues);
 $isAllFilled = (!$isDisabled && strlen($combinedValue) === 6);
 ?>
 <div class="pin-boxes-row <?= $isAllFilled ? 'is-pin-complete' : '' ?> <?= $isDisabled ? 'is-pin-locked' : '' ?>" data-pin-group="<?= e($prefix) ?>" data-hidden-target="<?= e($hiddenId) ?>" <?= $isDisabled ? 'data-pin-locked="1"' : '' ?> role="group" <?= $groupAriaAttr ?>>
-    <input type="hidden" name="<?= e($hiddenName) ?>" id="<?= e($hiddenId) ?>" value="<?= e($combinedValue) ?>">
+    <input type="hidden" name="<?= e($hiddenName) ?>" id="<?= e($hiddenId) ?>" value="<?= e($combinedValue) ?>"<?= $formAttr ?>>
 
     <?php for ($slot = 1; $slot <= 6; $slot++):
         $val = $digitValues[$slot - 1] ?? '';
@@ -71,7 +74,7 @@ $isAllFilled = (!$isDisabled && strlen($combinedValue) === 6);
                 maxlength="1"
                 autocomplete="off"
                 data-pin-slot="<?= $slot ?>"
-                aria-describedby="<?= e($describedBy) ?>"
+                aria-describedby="<?= e($describedBy) ?>"<?= $formAttr ?>
                 <?= $isDisabled ? 'disabled aria-disabled="true"' : 'required' ?>
             >
         </div>

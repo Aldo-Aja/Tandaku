@@ -51,58 +51,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Quick Login pengisi akun demo lokal (tanpa melewati verifikasi CAPTCHA/server)
-  const quickLoginButtons = document.querySelectorAll('.btn-quick-login');
-  const emailInput = document.getElementById('email');
-  const quickLoginHint = document.getElementById('quickLoginHint');
-  const recaptchaContainer = document.querySelector('.recaptcha-container');
-
-  if (quickLoginButtons.length > 0 && emailInput && passwordInput && loginForm) {
-    quickLoginButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const quickEmail = btn.getAttribute('data-quick-email') || '';
-        const quickRole = btn.getAttribute('data-quick-role') || 'Pengguna';
-
-        emailInput.value = quickEmail;
-        passwordInput.value = 'password123';
-
-        quickLoginButtons.forEach((other) => other.classList.remove('is-selected'));
-        btn.classList.add('is-selected');
-
-        const captchaReady =
-          typeof grecaptcha !== 'undefined' &&
-          typeof grecaptcha.getResponse === 'function' &&
-          grecaptcha.getResponse() !== '';
-
-        if (captchaReady) {
-          if (quickLoginHint) {
-            quickLoginHint.classList.add('d-none');
-          }
-          if (recaptchaContainer) {
-            recaptchaContainer.classList.remove('needs-captcha');
-          }
-          if (typeof loginForm.requestSubmit === 'function') {
-            loginForm.requestSubmit();
-          } else {
-            loginForm.submit();
-          }
-          return;
-        }
-
-        if (quickLoginHint) {
-          quickLoginHint.textContent = `Akun ${quickRole} (${quickEmail}) telah diisi. Centang "Saya bukan robot" lalu klik Masuk Sekarang.`;
-          quickLoginHint.classList.remove('d-none');
-        }
-        if (recaptchaContainer) {
-          recaptchaContainer.classList.add('needs-captcha');
-          if (typeof recaptchaContainer.scrollIntoView === 'function') {
-            recaptchaContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }
-        }
-      });
-    });
-  }
-
   // Toggle sidebar mobile + backdrop + scroll lock
   const sidebarToggle = document.getElementById('sidebarToggle');
   const sidebarClose = document.getElementById('sidebarClose');

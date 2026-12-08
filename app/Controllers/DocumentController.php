@@ -1407,17 +1407,20 @@ class DocumentController extends Controller
             $filteredIds = [];
             $filteredFlow = [];
             foreach ($tpl['signer_ids'] as $i => $sid) {
-                if (in_array((string) $sid, $selfIds, true)) {
+                $sidStr = (string) $sid;
+                if (!isset($directory[$sidStr]) || in_array($sidStr, $selfIds, true)) {
                     continue;
                 }
-                $filteredIds[] = $sid;
-                if (isset($tpl['flow'][$i])) {
-                    $filteredFlow[] = $tpl['flow'][$i];
-                }
+                $filteredIds[] = $sidStr;
+                $filteredFlow[] = (string) ($directory[$sidStr]['stage'] ?? ($tpl['flow'][$i] ?? 'Dosen'));
             }
             if (empty($filteredIds)) {
-                $filteredIds = ['3', '4'];
-                $filteredFlow = ['Kaprodi', 'Kajur'];
+                // REG-03: fallback dinamis ke dosen aktif dari PostgreSQL (bukan hardcoded ['3', '4'])
+                $fallbackIds = Document::defaultDosenSignerIds(2, $selfIds);
+                foreach ($fallbackIds as $fid) {
+                    $filteredIds[] = $fid;
+                    $filteredFlow[] = (string) ($directory[$fid]['stage'] ?? 'Dosen');
+                }
             }
             $tpl['signer_ids'] = $filteredIds;
             $tpl['flow'] = $filteredFlow;

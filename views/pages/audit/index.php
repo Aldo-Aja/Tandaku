@@ -43,11 +43,21 @@ $auditPreservedParams = array_filter([
     'signer_per_page' => (int) ($signerPag['per_page'] ?? 5),
 ], static fn($v): bool => $v !== null && $v !== '');
 ?>
+<?php
+$auditAuthUser = \App\Helpers\Auth::user() ?? [];
+$auditProdiScope = \App\Models\Document::resolveAdminProdiScope($auditAuthUser);
+$auditEyebrow = ($auditProdiScope !== null && $auditProdiScope !== '')
+    ? 'ADMIN PRODI · ' . strtoupper($auditProdiScope)
+    : 'SUPER ADMIN JURUSAN TIK';
+$auditSubtitle = ($auditProdiScope !== null && $auditProdiScope !== '')
+    ? 'Pelacakan integritas rantai kriptografi berkas digital dan metrik waktu proses Program Studi ' . $auditProdiScope
+    : 'Pelacakan integritas rantai kriptografi berkas digital dan metrik waktu proses Jurusan TIK';
+?>
 <div class="audit-trail-page">
     <div class="audit-header-section mb-4">
-        <span class="audit-category-label">ADMIN JURUSAN TIK</span>
+        <span class="audit-category-label"><?= e($auditEyebrow) ?></span>
         <h1 class="page-title mb-1">Dasbor (Jejak Audit Hash)</h1>
-        <p class="page-subtitle mb-0">Pelacakan integritas rantai kriptografi berkas digital dan metrik waktu proses Jurusan TIK</p>
+        <p class="page-subtitle mb-0"><?= e($auditSubtitle) ?></p>
     </div>
 
     <!-- Ringkasan metrik audit (Mobile: KPI Pill Baru, Desktop: Asli) -->

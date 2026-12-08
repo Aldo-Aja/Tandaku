@@ -73,7 +73,7 @@
         <!-- Right White Login Card -->
         <section class="auth-login-card" aria-label="Formulir Masuk Tandaku">
             <div class="auth-login-card-head">
-                <h1 class="auth-title">Masuk Ke Tandaku</h1>
+                <h1 class="auth-title">Masuk ke Tandaku</h1>
                 <p class="auth-subtitle">Selamat Datang di Tandaku · Jurusan TIK PNJ</p>
             </div>
 
@@ -224,6 +224,64 @@
                     </div>
                     <p id="quickLoginHint" class="auth-quick-login-hint d-none" role="status" aria-live="polite"></p>
                 </section>
+                <script>
+                document.addEventListener('DOMContentLoaded', function () {
+                    const quickBtns = document.querySelectorAll('.btn-quick-login');
+                    const emailEl = document.getElementById('email');
+                    const passEl = document.getElementById('password');
+                    const formEl = document.getElementById('loginForm');
+                    const hintEl = document.getElementById('quickLoginHint');
+                    const captchaBox = document.querySelector('.recaptcha-container');
+                    const isMtCaptcha = <?= json_encode(\App\Helpers\Captcha::getProvider() === 'mtcaptcha') ?>;
+                    const captchaEnabled = <?= json_encode(!empty($captchaEnabled)) ?>;
+                    if (!quickBtns.length || !emailEl || !passEl || !formEl) return;
+
+                    quickBtns.forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            const quickEmail = btn.getAttribute('data-quick-email') || '';
+                            const quickRole = btn.getAttribute('data-quick-role') || 'Pengguna';
+                            emailEl.value = quickEmail;
+                            passEl.value = 'password123';
+
+                            quickBtns.forEach(function (other) { other.classList.remove('is-selected'); });
+                            btn.classList.add('is-selected');
+
+                            if (!captchaEnabled) {
+                                if (typeof formEl.requestSubmit === 'function') formEl.requestSubmit();
+                                else formEl.submit();
+                                return;
+                            }
+
+                            const recaptchaReady = !isMtCaptcha &&
+                                typeof grecaptcha !== 'undefined' &&
+                                typeof grecaptcha.getResponse === 'function' &&
+                                grecaptcha.getResponse() !== '';
+
+                            if (recaptchaReady) {
+                                if (hintEl) hintEl.classList.add('d-none');
+                                if (captchaBox) captchaBox.classList.remove('needs-captcha');
+                                if (typeof formEl.requestSubmit === 'function') formEl.requestSubmit();
+                                else formEl.submit();
+                                return;
+                            }
+
+                            if (hintEl) {
+                                const instruction = isMtCaptcha
+                                    ? 'Ketik kode verifikasi pada gambar CAPTCHA lalu klik Masuk Sekarang.'
+                                    : 'Selesaikan verifikasi CAPTCHA lalu klik Masuk Sekarang.';
+                                hintEl.textContent = 'Akun ' + quickRole + ' (' + quickEmail + ') telah diisi. ' + instruction;
+                                hintEl.classList.remove('d-none');
+                            }
+                            if (captchaBox) {
+                                captchaBox.classList.add('needs-captcha');
+                                if (typeof captchaBox.scrollIntoView === 'function') {
+                                    captchaBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                }
+                            }
+                        });
+                    });
+                });
+                </script>
             <?php endif; ?>
 
             <div class="auth-footer-note">

@@ -51,7 +51,7 @@ $initialNoteValue = (string) ($activeRev['student_note'] ?? '');
                 class="revision-filter-tab filter-tab-btn <?= $currentFilter === 'all' ? 'active-tab' : '' ?>"
                 data-filter="all"
             >
-                Semua(<?= (int) ($tabCounts['all'] ?? 0) ?>)
+                Semua (<?= (int) ($tabCounts['all'] ?? 0) ?>)
             </button>
             <button
                 type="button"
@@ -61,7 +61,7 @@ $initialNoteValue = (string) ($activeRev['student_note'] ?? '');
                 class="revision-filter-tab filter-tab-btn <?= $currentFilter === 'perlu_revisi' ? 'active-tab' : '' ?>"
                 data-filter="perlu_revisi"
             >
-                Perlu revisi(<?= (int) ($tabCounts['perlu_revisi'] ?? 0) ?>)
+                Perlu Revisi (<?= (int) ($tabCounts['perlu_revisi'] ?? 0) ?>)
             </button>
             <button
                 type="button"
@@ -71,7 +71,7 @@ $initialNoteValue = (string) ($activeRev['student_note'] ?? '');
                 class="revision-filter-tab filter-tab-btn <?= $currentFilter === 'selesai' ? 'active-tab' : '' ?>"
                 data-filter="selesai"
             >
-                Selesai(<?= (int) ($tabCounts['selesai'] ?? 0) ?>)
+                Selesai (<?= (int) ($tabCounts['selesai'] ?? 0) ?>)
             </button>
         </div>
 

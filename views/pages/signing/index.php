@@ -373,6 +373,11 @@ if ($isBulkMode) {
 $resetUrl = empty($resetParams) ? '/pengesahan' : ('/pengesahan?' . http_build_query($resetParams));
 $clearSearchUrl = $buildQueueUrl(['q' => '', 'page' => 1]);
 $isTableFilled = count($docsList) >= 8;
+$signableCount = count(array_filter(
+    $docsList,
+    static fn(array $d): bool => strtoupper((string) ($d['status'] ?? '')) === 'MENUNGGU TTD' && !empty($d['is_active_signer'])
+));
+$bulkBtnDisabled = ($signableCount === 0 && !$isBulkMode);
 
 $statusOptions = [
     'MENUNGGU TTD' => 'Menunggu TTD',
@@ -410,7 +415,8 @@ $statusOptions = [
                     id="btnBulkSignToggle"
                     class="btn-bulk-sign-header dosen-bulk-pill-btn <?= e($bulkBtnModeClass) ?>"
                     aria-pressed="<?= $isBulkMode ? 'true' : 'false' ?>"
-                    title="Aktifkan atau konfirmasi penandatanganan massal (TTD Massal)"
+                    <?= $bulkBtnDisabled ? 'disabled aria-disabled="true"' : '' ?>
+                    title="<?= $bulkBtnDisabled ? 'Belum ada berkas menunggu TTD untuk TTD Massal' : 'Aktifkan atau konfirmasi penandatanganan massal (TTD Massal)' ?>"
                 >
                     <img
                         src="/assets/images/icon_bulk_sign.svg"
@@ -536,6 +542,21 @@ $statusOptions = [
 
             <?php partial('bulk-action-bar', ['checkedCount' => count($checkedIds), 'pinLock' => $pinLock ?? null]); ?>
 
+            <?php if (empty($docsList)): ?>
+                <div class="p-4">
+                    <?php
+                    $emptySubtitle = !empty($hasFilters)
+                        ? 'Tidak ada dokumen antrean yang sesuai dengan filter atau pencarian saat ini.'
+                        : 'Tidak ada berkas yang sedang menunggu pengesahan tanda tangan Anda.';
+                    partial('empty-state', [
+                        'title'      => 'Belum Ada Berkas',
+                        'subtitle'   => $emptySubtitle,
+                        'resetUrl'   => !empty($hasFilters) ? $resetUrl : '',
+                        'resetLabel' => 'Atur Ulang Filter',
+                    ]);
+                    ?>
+                </div>
+            <?php else: ?>
             <div class="table-responsive document-table-responsive">
                 <table
                     class="table document-table antrean-table <?= $isTableFilled ? 'is-table-filled' : '' ?> <?= $isBulkMode ? 'is-bulk-mode' : '' ?> <?= $hasCheckedItems ? 'has-bulk-selection' : '' ?> mb-0 align-middle"
@@ -559,23 +580,6 @@ $statusOptions = [
                         </tr>
                     </thead>
                     <tbody>
-                        <?php if (empty($docsList)): ?>
-                            <tr>
-                                <td colspan="6" class="document-empty-cell">
-                                    <?php
-                                    $emptySubtitle = !empty($hasFilters)
-                                        ? 'Tidak ada dokumen antrean yang sesuai dengan filter atau pencarian saat ini.'
-                                        : 'Tidak ada berkas yang sedang menunggu pengesahan tanda tangan Anda.';
-                                    partial('empty-state', [
-                                        'title'      => 'Belum Ada Berkas',
-                                        'subtitle'   => $emptySubtitle,
-                                        'resetUrl'   => !empty($hasFilters) ? $resetUrl : '',
-                                        'resetLabel' => 'Atur Ulang Filter',
-                                    ]);
-                                    ?>
-                                </td>
-                            </tr>
-                        <?php else: ?>
                             <?php foreach ($docsList as $doc):
                                 $docId = (string) ($doc['id'] ?? '');
                                 $docIdUpper = strtoupper($docId);
@@ -662,10 +666,10 @@ $statusOptions = [
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
-                        <?php endif; ?>
                     </tbody>
                 </table>
             </div>
+            <?php endif; ?>
         </form>
 
         <?php partial('table-pagination', [

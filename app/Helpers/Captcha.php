@@ -41,31 +41,37 @@ class Captcha
     }
 
     /**
-     * Ambil Site Key publik untuk komponen frontend.
+     * Ambil Site Key publik untuk komponen frontend (MED-06: tanpa fallback test key di produksi).
      */
     public static function getSiteKey(): string
     {
         if (self::getProvider() === 'mtcaptcha') {
-            $mtKey = trim((string) Env::get('MTCAPTCHA_SITE_KEY', ''));
-            if ($mtKey !== '') {
-                return $mtKey;
-            }
+            return trim((string) Env::get('MTCAPTCHA_SITE_KEY', ''));
         }
-        return (string) Env::get('RECAPTCHA_SITE_KEY', self::GOOGLE_TEST_SITE_KEY);
+        $envKey = trim((string) Env::get('RECAPTCHA_SITE_KEY', ''));
+        if ($envKey !== '') {
+            return $envKey;
+        }
+        return strtolower(trim((string) Env::get('APP_ENV', 'local'))) === 'local'
+            ? self::GOOGLE_TEST_SITE_KEY
+            : '';
     }
 
     /**
-     * Ambil Secret/Private Key untuk verifikasi sisi server.
+     * Ambil Secret/Private Key untuk verifikasi sisi server (MED-06: fail-closed di luar APP_ENV=local).
      */
     public static function getSecretKey(): string
     {
         if (self::getProvider() === 'mtcaptcha') {
-            $mtSecret = trim((string) Env::get('MTCAPTCHA_PRIVATE_KEY', ''));
-            if ($mtSecret !== '') {
-                return $mtSecret;
-            }
+            return trim((string) Env::get('MTCAPTCHA_PRIVATE_KEY', ''));
         }
-        return (string) Env::get('RECAPTCHA_SECRET_KEY', self::GOOGLE_TEST_SECRET_KEY);
+        $envSecret = trim((string) Env::get('RECAPTCHA_SECRET_KEY', ''));
+        if ($envSecret !== '') {
+            return $envSecret;
+        }
+        return strtolower(trim((string) Env::get('APP_ENV', 'local'))) === 'local'
+            ? self::GOOGLE_TEST_SECRET_KEY
+            : '';
     }
 
     /**

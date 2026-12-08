@@ -91,7 +91,14 @@ class HashMachine
             return [''];
         }
 
-        // Cari posisi objek dictionary halaman PDF (/Type /Page, bukan /Pages atau /PageLabel), termasuk yang memiliki nested <<...>>
+        // MED-04: Utamakan parser PDF XRef + /ObjStm (PdfToolkit) agar PDF 1.5+ terkompresi
+        // (Chrome, Word, LibreOffice, Canva) tetap terpecah deterministik per halaman asli.
+        $canonicalPages = PdfToolkit::extractCanonicalPages($pdfBytes);
+        if (is_array($canonicalPages) && count($canonicalPages) >= 1) {
+            return $canonicalPages;
+        }
+
+        // Fallback regex untuk PDF ringan tanpa XRef standar
         if (preg_match_all('/\/Type\s*\/Page(?![A-Za-z0-9_])/', $pdfBytes, $hits, PREG_OFFSET_CAPTURE)) {
             $offsets = [];
             foreach ($hits[0] as $hit) {

@@ -45,7 +45,7 @@ class VerificationController extends Controller
             $data['userName'] = (string) ($user['name'] ?? 'Pengguna');
             $data['userRole'] = $userRole;
             $data['activeMenu'] = 'verifikasi';
-            $data['searchAction'] = $userRole === 'admin_jurusan' ? '/dashboard' : '/dokumen';
+            $data['searchAction'] = Document::isAdminRole($userRole) ? '/dashboard' : '/dokumen';
             $this->render('verification/index', $data, 'main');
             return;
         }
@@ -76,7 +76,7 @@ class VerificationController extends Controller
             Session::set('_verif_last_code', $rawCode);
 
             if ($rawCode === '') {
-                Session::setFlash('danger', 'Masukkan kode verifikasi atau kode dokumen terlebih dahulu.');
+                Session::setFlash('danger', 'Masukkan kode verifikasi terlebih dahulu.');
                 $this->redirect('/verifikasi?tab=code');
                 return;
             }

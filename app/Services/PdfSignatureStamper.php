@@ -299,7 +299,7 @@ final class PdfSignatureStamper
         };
 
         $fontObj = $alloc();
-        $newObjects[$fontObj] = "{$fontObj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n";
+        $newObjects[$fontObj] = "{$fontObj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n";
 
         $escapedText = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $watermarkText);
 

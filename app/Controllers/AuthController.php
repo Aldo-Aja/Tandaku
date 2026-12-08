@@ -22,7 +22,12 @@ class AuthController extends Controller
             return;
         }
 
-        $ssoUrl = trim((string) Env::get('SSO_LOGIN_URL', ''));
+        $rawSsoUrl = trim((string) Env::get('SSO_LOGIN_URL', ''));
+        $isLocalEnv = strtolower(trim((string) Env::get('APP_ENV', 'local'))) === 'local';
+        $ssoScheme = strtolower((string) parse_url($rawSsoUrl, PHP_URL_SCHEME));
+        $ssoUrl = ($rawSsoUrl !== '' && ($ssoScheme === 'https' || ($isLocalEnv && $ssoScheme === 'http')))
+            ? $rawSsoUrl
+            : '';
         $captchaEnabled = filter_var(Env::get('RECAPTCHA_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN);
 
         $this->render('auth/login', [
@@ -120,9 +125,19 @@ class AuthController extends Controller
         $this->redirect('/dashboard');
     }
 
-    // Logout pengguna
+    // Logout pengguna (POST + validasi CSRF — MED-02)
     public function logout(): void
     {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect(Auth::check() ? '/dashboard' : '/login');
+            return;
+        }
+        $csrfToken = is_string($_POST['_csrf_token'] ?? null) ? $_POST['_csrf_token'] : '';
+        if (!Csrf::validate($csrfToken)) {
+            Session::setFlash('danger', 'Permintaan keluar tidak valid atau sesi kedaluwarsa. Silakan coba kembali.');
+            $this->redirect(Auth::check() ? '/dashboard' : '/login');
+            return;
+        }
         Auth::logout();
         Session::setFlash('success', 'Anda telah berhasil keluar dari sistem Tandaku.');
         $this->redirect('/login');

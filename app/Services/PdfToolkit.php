@@ -49,6 +49,7 @@ final class PdfToolkit
         }
 
         $origSize = strlen($pdfBytes);
+        $sourceVersion = preg_match('/%PDF-(\d\.\d)/', substr($pdfBytes, 0, 1024), $vm) ? $vm[1] : '1.4';
         $self = new self($pdfBytes);
         $self->loadXref();
 
@@ -92,7 +93,19 @@ final class PdfToolkit
                 $dict = $node['v'];
                 $filterNode = $dict['Filter'] ?? null;
                 $hasFilter = $filterNode !== null;
-                $isFlate = $hasFilter && ($filterNode['k'] ?? '') === 'raw' && in_array($filterNode['v'], ['/FlateDecode', '/Fl'], true);
+                $isFlate = false;
+                if ($hasFilter) {
+                    if (($filterNode['k'] ?? '') === 'raw' && in_array($filterNode['v'], ['/FlateDecode', '/Fl'], true)) {
+                        $isFlate = true;
+                    } elseif (
+                        ($filterNode['k'] ?? '') === 'arr'
+                        && count($filterNode['v']) === 1
+                        && (($filterNode['v'][0]['k'] ?? '') === 'raw')
+                        && in_array($filterNode['v'][0]['v'], ['/FlateDecode', '/Fl'], true)
+                    ) {
+                        $isFlate = true;
+                    }
+                }
                 $hasDecodeParms = isset($dict['DecodeParms']);
                 $isMetadataStream = (($dict['Type']['v'] ?? '') === '/Metadata');
 
@@ -124,7 +137,7 @@ final class PdfToolkit
         }
 
         $newRootNum = $idMap[$rootRef['n']] ?? 1;
-        $built = self::assemblePdf($objectsOut, $newRootNum);
+        $built = self::assemblePdf($objectsOut, $newRootNum, $sourceVersion);
 
         if (strlen($built) < $origSize) {
             $compSize = strlen($built);
@@ -267,11 +280,100 @@ final class PdfToolkit
     }
 
     /**
+     * Ekstrak representasi deterministik per halaman dari PDF (termasuk PDF 1.5+ /ObjStm & /XRef stream)
+     * untuk kebutuhan HashMachine (MED-04). Mengembalikan null jika struktur xref tidak dapat diurai.
+     *
+     * @return non-empty-list<string>|null
+     */
+    public static function extractCanonicalPages(string $pdfBytes): ?array
+    {
+        if ($pdfBytes === '' || !str_starts_with(ltrim(substr($pdfBytes, 0, 1024)), '%PDF-')) {
+            return null;
+        }
+
+        try {
+            $self = new self($pdfBytes);
+            $self->loadXref();
+            $rootRef = $self->trailer['Root'] ?? null;
+            if (!is_array($rootRef) || ($rootRef['k'] ?? '') !== 'ref') {
+                return null;
+            }
+            $root = $self->resolve($rootRef);
+            $pagesRoot = $root['v']['Pages'] ?? null;
+            if (!is_array($pagesRoot) || ($pagesRoot['k'] ?? '') !== 'ref') {
+                return null;
+            }
+
+            $leaves = [];
+            $self->collectPages((int) $pagesRoot['n'], $leaves, 0);
+            $leafCount = count($leaves);
+            if ($leafCount <= 0) {
+                return null;
+            }
+            if ($leafCount === 1) {
+                return [$pdfBytes];
+            }
+
+            $fullDocDigest = hash('sha256', $pdfBytes, true);
+            $pages = [];
+            foreach ($leaves as $idx => $pageNum) {
+                $pageObj = $self->getObject($pageNum);
+                $pageDict = ($pageObj['node']['k'] ?? '') === 'dict' ? $pageObj['node']['v'] : [];
+
+                $buf = 'PAGE:' . ($idx + 1) . '/' . $leafCount . "\n";
+                foreach (['MediaBox', 'CropBox', 'Rotate'] as $boxKey) {
+                    $boxVal = $pageDict[$boxKey] ?? $self->inherited($pageNum, $boxKey);
+                    if (is_array($boxVal)) {
+                        $buf .= $boxKey . '=' . $self->serCompact($boxVal) . "\n";
+                    }
+                }
+
+                // Sertakan seluruh stream /Contents halaman secara deterministik
+                $contentsNode = $pageDict['Contents'] ?? null;
+                $contentRefs = [];
+                if (is_array($contentsNode)) {
+                    if (($contentsNode['k'] ?? '') === 'ref') {
+                        $resolvedC = $self->resolve($contentsNode);
+                        if (($resolvedC['k'] ?? '') === 'arr') {
+                            $contentRefs = $resolvedC['v'];
+                        } else {
+                            $contentRefs = [$contentsNode];
+                        }
+                    } elseif (($contentsNode['k'] ?? '') === 'arr') {
+                        $contentRefs = $contentsNode['v'];
+                    }
+                }
+
+                foreach ($contentRefs as $cRef) {
+                    if (is_array($cRef) && ($cRef['k'] ?? '') === 'ref') {
+                        $cObj = $self->getObject((int) $cRef['n']);
+                        $cStream = (string) ($cObj['stream'] ?? '');
+                        $buf .= 'STM:' . strlen($cStream) . ':' . $cStream . "\n";
+                    }
+                }
+
+                // Sertakan digest struktur dictionary halaman + ikat integritas penuh dokumen pada halaman terakhir
+                $buf .= 'DICT:' . $self->serCompact($pageObj['node']) . "\n";
+                if ($idx === $leafCount - 1) {
+                    $buf .= 'FULL:' . $fullDocDigest;
+                }
+
+                $pages[] = $buf;
+            }
+
+            return $pages;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * @param array<int, string> $objectsOut
      */
-    private static function assemblePdf(array $objectsOut, int $rootObjNum): string
+    private static function assemblePdf(array $objectsOut, int $rootObjNum, string $pdfVersion = '1.4'): string
     {
-        $pdf = "%PDF-1.4\n";
+        $cleanVer = preg_match('/^\d\.\d$/', $pdfVersion) === 1 ? $pdfVersion : '1.4';
+        $pdf = "%PDF-{$cleanVer}\n%\xE2\xE3\xCF\xD3\n";
         $offsets = [0 => 0];
         $maxObj = max(array_keys($objectsOut));
         for ($i = 1; $i <= $maxObj; $i++) {

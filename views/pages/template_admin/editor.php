@@ -18,9 +18,9 @@ $catalogJson = json_encode($catalog, JSON_UNESCAPED_UNICODE) ?: '{}';
             <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                 <h1 class="page-title mb-0"><?= e((string) ($tpl['title'] ?? 'Template Dokumen')) ?></h1>
                 <?php if (!empty($tpl['is_published'])): ?>
-                    <span class="status-badge status-selesai">Publik</span>
+                    <span class="status-badge status-selesai"><i class="fa-solid fa-circle-check me-1" aria-hidden="true"></i>Publik</span>
                 <?php else: ?>
-                    <span class="status-badge status-menunggu">Draf</span>
+                    <span class="status-badge status-menunggu"><i class="fa-regular fa-clock me-1" aria-hidden="true"></i>Draf</span>
                 <?php endif; ?>
             </div>
             <p class="page-subtitle mb-0">
@@ -237,18 +237,52 @@ document.addEventListener('DOMContentLoaded', async () => {
             f.size = sizePt;
             const row = document.createElement('div');
             row.className = 'border rounded-3 p-2 bg-light d-flex align-items-center justify-content-between gap-2';
-            row.innerHTML = `
-                <div class="small">
-                    <div class="fw-semibold font-mono" style="color:var(--color-primary);">${meta.sample} <span class="text-muted fw-normal">(Hal. ${f.page})</span></div>
-                    <div class="text-muted font-mono tpl-field-meta" style="font-size:11px;">x:${(f.x*100).toFixed(1)}% y:${(f.y*100).toFixed(1)}% · ${sizePt}pt</div>
-                </div>
-                <div class="d-flex align-items-center gap-1">
-                    <input type="number" min="7" max="20" step="1" value="${sizePt}" class="form-control form-control-sm" style="width:58px;" title="Ukuran huruf (pt)">
-                    <button type="button" class="btn btn-sm btn-outline-danger" title="Hapus token">&times;</button>
-                </div>
-            `;
-            const sizeInput = row.querySelector('input');
-            const metaLine = row.querySelector('.tpl-field-meta');
+
+            const infoCol = document.createElement('div');
+            infoCol.className = 'small';
+
+            const titleLine = document.createElement('div');
+            titleLine.className = 'fw-semibold font-mono';
+            titleLine.style.color = 'var(--color-primary)';
+            titleLine.appendChild(document.createTextNode(String(meta.sample) + ' '));
+
+            const pageSpan = document.createElement('span');
+            pageSpan.className = 'text-muted fw-normal';
+            pageSpan.textContent = `(Hal. ${f.page})`;
+            titleLine.appendChild(pageSpan);
+
+            const metaLine = document.createElement('div');
+            metaLine.className = 'text-muted font-mono tpl-field-meta';
+            metaLine.style.fontSize = '11px';
+            metaLine.textContent = `x:${(f.x * 100).toFixed(1)}% y:${(f.y * 100).toFixed(1)}% · ${sizePt}pt`;
+
+            infoCol.appendChild(titleLine);
+            infoCol.appendChild(metaLine);
+
+            const ctrlCol = document.createElement('div');
+            ctrlCol.className = 'd-flex align-items-center gap-1';
+
+            const sizeInput = document.createElement('input');
+            sizeInput.type = 'number';
+            sizeInput.min = '7';
+            sizeInput.max = '20';
+            sizeInput.step = '1';
+            sizeInput.value = String(sizePt);
+            sizeInput.className = 'form-control form-control-sm';
+            sizeInput.style.width = '58px';
+            sizeInput.title = 'Ukuran huruf (pt)';
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-sm btn-outline-danger';
+            delBtn.title = 'Hapus token';
+            delBtn.textContent = '\u00d7';
+
+            ctrlCol.appendChild(sizeInput);
+            ctrlCol.appendChild(delBtn);
+            row.appendChild(infoCol);
+            row.appendChild(ctrlCol);
+
             sizeInput.addEventListener('input', (e) => {
                 const raw = String(e.target.value || '').trim();
                 if (raw === '') return;

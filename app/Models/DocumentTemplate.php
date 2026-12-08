@@ -134,7 +134,10 @@ class DocumentTemplate
             ':category'        => trim((string) ($data['category'] ?? 'Administrasi Akademik')),
             ':description'     => trim((string) ($data['description'] ?? '')),
             ':stored_pdf_file' => basename((string) ($data['stored_pdf_file'] ?? '')),
-            ':signer_ids_json' => json_encode(array_values($data['signer_ids'] ?? ['1']), JSON_UNESCAPED_UNICODE),
+            ':signer_ids_json' => json_encode(
+                array_values(!empty($data['signer_ids']) ? $data['signer_ids'] : Document::defaultDosenSignerIds(1)),
+                JSON_UNESCAPED_UNICODE
+            ),
             ':fields_json'     => json_encode(array_values($data['fields'] ?? []), JSON_UNESCAPED_UNICODE),
             ':created_by'      => $adminUserId > 0 ? $adminUserId : null,
         ]);
@@ -265,8 +268,16 @@ class DocumentTemplate
     private static function hydrateRow(array $row): array
     {
         $signerIds = json_decode((string) ($row['signer_ids_json'] ?? '[]'), true);
-        if (!is_array($signerIds) || empty($signerIds)) {
-            $signerIds = ['1'];
+        if (!is_array($signerIds)) {
+            $signerIds = [];
+        }
+        $validDirIds = array_map(static fn(array $d): string => (string) $d['id'], Document::signersDirectory());
+        $signerIds = array_values(array_filter(
+            array_map('strval', $signerIds),
+            static fn(string $sid): bool => $sid !== '' && in_array($sid, $validDirIds, true)
+        ));
+        if (empty($signerIds)) {
+            $signerIds = Document::defaultDosenSignerIds(1);
         }
         $fields = json_decode((string) ($row['fields_json'] ?? '[]'), true);
         if (!is_array($fields)) {

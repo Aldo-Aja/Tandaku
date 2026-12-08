@@ -187,9 +187,12 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     activity TEXT NOT NULL,
     prev_hash CHAR(64) NULL,
     chain_hash CHAR(64) NULL,
+    payload_hash CHAR(64) NULL,
     status VARCHAR(32) NOT NULL DEFAULT 'VALID',
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS payload_hash CHAR(64) NULL;
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(id DESC);
 
@@ -266,3 +269,29 @@ CREATE TABLE IF NOT EXISTS rate_limits (
 );
 
 CREATE INDEX IF NOT EXISTS idx_rate_limits_updated_at ON rate_limits(updated_at);
+
+-- Indeks parsial hash dokumen final untuk verifikasi publik cepat (LOW-01)
+CREATE INDEX IF NOT EXISTS idx_document_versions_final_hash
+    ON document_versions (LOWER(document_hash))
+    WHERE is_final = TRUE AND document_hash IS NOT NULL;
+
+-- Constraint integritas status & tipe tabel inti secara idempoten (LOW-01)
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_users_status') THEN
+        ALTER TABLE users ADD CONSTRAINT chk_users_status
+            CHECK (status IN ('active', 'inactive', 'suspended'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_documents_flow_mode') THEN
+        ALTER TABLE documents ADD CONSTRAINT chk_documents_flow_mode
+            CHECK (flow_mode IN ('berjenjang', 'paralel'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_audit_logs_status') THEN
+        ALTER TABLE audit_logs ADD CONSTRAINT chk_audit_logs_status
+            CHECK (status IN ('VALID', 'DIPROSES', 'PERLU REVISI', 'DITOLAK', 'TIDAK SAH', 'INVALID'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_doc_export_variants_type') THEN
+        ALTER TABLE document_export_variants ADD CONSTRAINT chk_doc_export_variants_type
+            CHECK (variant_type IN ('compressed', 'merged'));
+    END IF;
+END $$;

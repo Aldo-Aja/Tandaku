@@ -290,6 +290,9 @@
 }
 
 .dosen-visual-select {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
   height: 40px;
   border: 1px solid var(--color-primary-border) !important;
   border-radius: var(--radius-sm) !important;
@@ -300,6 +303,14 @@
   color: var(--color-text) !important;
   padding: 0 36px 0 12px !important;
   cursor: pointer;
+}
+
+.btn-bulk-sign-header:disabled,
+.dosen-bulk-pill-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  pointer-events: none;
+  box-shadow: none;
 }
 
 .dosen-visual-select:focus {

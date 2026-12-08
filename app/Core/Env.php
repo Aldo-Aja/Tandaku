@@ -40,6 +40,13 @@ class Env
 
     public static function get(string $key, mixed $default = null): mixed
     {
-        return $_ENV[$key] ?? getenv($key) ?: $default;
+        if (array_key_exists($key, $_ENV)) {
+            return ($_ENV[$key] !== '' && $_ENV[$key] !== null) ? $_ENV[$key] : $default;
+        }
+        $val = getenv($key);
+        if ($val !== false && $val !== '') {
+            return $val;
+        }
+        return $default;
     }
 }

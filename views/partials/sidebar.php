@@ -123,18 +123,11 @@ if (in_array($currentRole, ['super_admin', 'admin_prodi', 'admin_jurusan'], true
             'url'   => '/revisi',
             'icon'  => 'fa-solid fa-file-pen',
         ],
-        [
-            'id'    => 'notifikasi',
-            'label' => 'Notifikasi',
-            'url'   => '/notifikasi',
-            'icon'  => 'fa-solid fa-bell',
-            'badge' => $unreadCount,
-        ],
     ];
     if (\App\Models\User::hasActiveSigningAuthority($sidebarUser)) {
         $menuItems[] = [
             'id'    => 'pengesahan',
-            'label' => 'Pengesahan',
+            'label' => 'Pengesahan PDF',
             'url'   => '/pengesahan',
             'icon'  => 'fa-solid fa-signature',
         ];
@@ -145,6 +138,13 @@ if (in_array($currentRole, ['super_admin', 'admin_prodi', 'admin_jurusan'], true
             'icon'  => 'fa-solid fa-gear',
         ];
     }
+    $menuItems[] = [
+        'id'    => 'notifikasi',
+        'label' => 'Notifikasi',
+        'url'   => '/notifikasi',
+        'icon'  => 'fa-solid fa-bell',
+        'badge' => $unreadCount,
+    ];
     $menuItems[] = [
         'id'    => 'verifikasi',
         'label' => 'Verifikasi Publik',
@@ -265,10 +265,13 @@ $isProfilActive = ($currentActive === 'profil' || $currentActive === 'profile');
                 <i class="fa-solid fa-gear" aria-hidden="true"></i>
                 <span>Pengaturan Profil</span>
             </a>
-                <a href="/logout" class="sidebar-profile-action is-logout" role="menuitem">
-                    <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
-                    <span>Keluar</span>
-                </a>
+                <form action="/logout" method="POST" class="m-0">
+                    <?= \App\Helpers\Csrf::field() ?>
+                    <button type="submit" class="sidebar-profile-action is-logout w-100 border-0 bg-transparent text-start" role="menuitem">
+                        <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
+                        <span>Keluar</span>
+                    </button>
+                </form>
             </div>
 
             <button

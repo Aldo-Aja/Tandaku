@@ -66,7 +66,13 @@ class TemplateAdminController extends Controller
             }
         }
         if (empty($signerIds)) {
-            $signerIds = !empty($allowedDosenIds) ? [$allowedDosenIds[0]] : ['1'];
+            if (!empty($allowedDosenIds)) {
+                $signerIds = [$allowedDosenIds[0]];
+            } else {
+                Session::setFlash('danger', 'Belum ada akun Dosen aktif yang dapat ditetapkan sebagai penandatangan template.');
+                $this->redirect('/template-admin');
+                return;
+            }
         }
 
         if ($title === '' || mb_strlen($title, 'UTF-8') > 200) {

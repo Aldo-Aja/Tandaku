@@ -85,15 +85,17 @@ class User
 
         if ($role === 'mahasiswa_berpangkat' && !empty($user['id'])) {
             $db = Database::getConnection();
-            if ($db) {
-                try {
-                    $tblExists = $db->query("SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'user_positions'")->fetchColumn();
-                    if ($tblExists && self::getActivePosition((int) $user['id']) === null) {
-                        return false;
-                    }
-                } catch (\Throwable) {
-                    // Fallback aman bila tabel belum dimigrasikan pada environment uji
+            // Keamanan (MED-01 / Default Deny): bila DB tidak tersedia atau query jabatan gagal,
+            // gagal-aman (false) agar jabatan kedaluwarsa tidak pernah lolos menandatangani.
+            if (!$db) {
+                return false;
+            }
+            try {
+                if (self::getActivePosition((int) $user['id']) === null) {
+                    return false;
                 }
+            } catch (\Throwable) {
+                return false;
             }
         }
 

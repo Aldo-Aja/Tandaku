@@ -405,11 +405,12 @@ AS $$
 DECLARE
     v_rec RECORD;
     v_expected_prev CHAR(64) := repeat('0', 64);
+    v_recomputed CHAR(64);
     v_row_valid BOOLEAN;
     v_issue TEXT;
 BEGIN
     FOR v_rec IN
-        SELECT al.id, al.log_code, al.prev_hash, al.chain_hash
+        SELECT al.id, al.log_code, al.activity, al.prev_hash, al.chain_hash, al.payload_hash
         FROM audit_logs al
         ORDER BY al.id ASC
     LOOP
@@ -425,6 +426,16 @@ BEGIN
         ELSIF v_rec.prev_hash <> v_expected_prev THEN
             v_row_valid := FALSE;
             v_issue := 'Rantai hash terputus: prev_hash tidak cocok dengan chain_hash log sebelumnya.';
+        ELSIF v_rec.payload_hash IS NOT NULL AND TRIM(v_rec.payload_hash) <> '' THEN
+            -- MED-08: Hitung ulang SHA-256 chain_hash dari kolom tersimpan untuk mendeteksi manipulasi isi log
+            v_recomputed := encode(
+                sha256(convert_to(v_rec.prev_hash || '|' || COALESCE(v_rec.activity, '') || '|' || TRIM(v_rec.payload_hash), 'UTF8')),
+                'hex'
+            );
+            IF LOWER(v_rec.chain_hash) <> LOWER(v_recomputed) THEN
+                v_row_valid := FALSE;
+                v_issue := 'Integritas isi log gagal: chain_hash tidak cocok dengan hasil perhitungan ulang SHA-256.';
+            END IF;
         END IF;
 
         RETURN QUERY SELECT v_rec.id, v_rec.log_code, v_row_valid, v_issue;
@@ -452,6 +463,7 @@ LANGUAGE plpgsql
 AS $$
 DECLARE
     v_prev_hash CHAR(64);
+    v_payload_norm CHAR(64);
     v_chain_hash CHAR(64);
     v_log_code VARCHAR(32);
     v_exists BOOLEAN;
@@ -468,8 +480,14 @@ BEGIN
         v_prev_hash := repeat('0', 64);
     END IF;
 
+    IF COALESCE(TRIM(p_payload_hash), '') ~ '^[0-9a-fA-F]{64}$' THEN
+        v_payload_norm := LOWER(TRIM(p_payload_hash));
+    ELSE
+        v_payload_norm := encode(sha256(convert_to(COALESCE(p_payload_hash, ''), 'UTF8')), 'hex');
+    END IF;
+
     v_chain_hash := encode(
-        sha256(convert_to(v_prev_hash || '|' || COALESCE(p_activity, '') || '|' || COALESCE(p_payload_hash, ''), 'UTF8')),
+        sha256(convert_to(v_prev_hash || '|' || COALESCE(p_activity, '') || '|' || v_payload_norm, 'UTF8')),
         'hex'
     );
 
@@ -485,11 +503,11 @@ BEGIN
 
     INSERT INTO audit_logs (
         log_code, actor_user_id, actor_name, actor_role,
-        document_id, activity, prev_hash, chain_hash, status
+        document_id, activity, prev_hash, chain_hash, payload_hash, status
     )
     VALUES (
         v_log_code, p_actor_user_id, p_actor_name, p_actor_role,
-        p_document_id, p_activity, v_prev_hash, v_chain_hash, p_status
+        p_document_id, p_activity, v_prev_hash, v_chain_hash, v_payload_norm, p_status
     );
 
     RETURN v_log_code;

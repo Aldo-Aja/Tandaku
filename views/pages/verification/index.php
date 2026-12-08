@@ -424,7 +424,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!codeInput.value.trim()) {
                 e.preventDefault();
                 if (codeError) {
-                    codeError.textContent = 'Masukkan kode verifikasi atau kode dokumen terlebih dahulu.';
+                    codeError.textContent = 'Masukkan kode verifikasi terlebih dahulu.';
                     codeError.classList.remove('d-none');
                 }
                 codeInput.focus();

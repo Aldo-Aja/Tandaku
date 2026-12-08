@@ -371,11 +371,12 @@ $renderSignerStep = static function (
                     <img
                         src="/assets/images/icon_plus_signer.svg"
                         alt=""
-                        width="17.6014"
-                        height="16.278"
+                        width="16"
+                        height="16"
                         class="btn-add-signer-icon"
                         aria-hidden="true"
                     >
+                    <span>Tambah Urutan Penandatangan</span>
                 </button>
 
                 <!-- Info Batas Maksimal Penandatangan -->

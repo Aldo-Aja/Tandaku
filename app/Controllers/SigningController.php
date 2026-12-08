@@ -327,9 +327,11 @@ class SigningController extends Controller
         }
 
         $isFinalStep = Document::isFinalSigningStep($doc, $user);
-        $finalVerificationCode = $isFinalStep ? ProsesKriptografi::generateVerificationCode() : '';
+        // REG-02: gunakan kode verifikasi acak yang konsisten untuk SELURUH tahap penandatangan
+        // agar QR code tahap awal (non-final) dan tahap final sama-sama lolos verifikasi publik.
+        $docVerificationCode = Document::getOrCreateVerificationCode((int) ($doc['db_id'] ?? 0));
 
-        $stampAsset = $this->resolveStampAssetForMode($visualMode, (string) $doc['id'], $sigPngBin, $sigDataUri, $finalVerificationCode);
+        $stampAsset = $this->resolveStampAssetForMode($visualMode, (string) $doc['id'], $sigPngBin, $sigDataUri, $docVerificationCode);
         $stampBin = $stampAsset['bin'];
         $stampDataUri = $stampAsset['data_uri'];
 
@@ -350,9 +352,12 @@ class SigningController extends Controller
                     'y'     => $placement['y'],
                     'w'     => $placement['w'],
                 ];
-                $cryptoResult = ProsesKriptografi::finalize($doc, $user, null, null, $allStamps, $finalVerificationCode);
+                $cryptoResult = ProsesKriptografi::finalize($doc, $user, null, null, $allStamps, $docVerificationCode);
             }
             Document::recordSignature($user, $doc, $cryptoResult, $placement);
+            if ($isFinalStep) {
+                Document::cleanupFinalizedPlaintextUploads((int) ($doc['db_id'] ?? 0));
+            }
         } catch (Throwable) {
             $encName = basename((string) ($cryptoResult['encrypted_file'] ?? ''));
             if ($encName !== '') {
@@ -500,9 +505,9 @@ class SigningController extends Controller
         try {
             foreach ($validDocs as $docItem) {
                 $isFinal = Document::isFinalSigningStep($docItem, $user);
-                $finalVerificationCode = $isFinal ? ProsesKriptografi::generateVerificationCode() : '';
+                $docVerificationCode = Document::getOrCreateVerificationCode((int) ($docItem['db_id'] ?? 0));
 
-                $docStampAsset = $this->resolveStampAssetForMode($visualMode, (string) $docItem['id'], $sigPngBin, $sigDataUri, $finalVerificationCode);
+                $docStampAsset = $this->resolveStampAssetForMode($visualMode, (string) $docItem['id'], $sigPngBin, $sigDataUri, $docVerificationCode);
                 $docStampBin = $docStampAsset['bin'];
                 $existingBatchStamps = Document::signatureStampsForDocument((int) ($docItem['db_id'] ?? 0));
                 $batchLockedWidth = $this->resolveLockedSignatureWidth($existingBatchStamps);
@@ -524,7 +529,7 @@ class SigningController extends Controller
                         'y'     => $docPlacement['y'],
                         'w'     => $docPlacement['w'],
                     ];
-                    $crypto = ProsesKriptografi::finalize($docItem, $user, null, null, $allStamps, $finalVerificationCode);
+                    $crypto = ProsesKriptografi::finalize($docItem, $user, null, null, $allStamps, $docVerificationCode);
                     $finalizedCount++;
                 }
                 $finalizedBatch[] = [
@@ -569,6 +574,9 @@ class SigningController extends Controller
         $countSigned = count($finalizedBatch);
         foreach ($finalizedBatch as $batchEntry) {
             $isFin = !empty($batchEntry['crypto']);
+            if ($isFin) {
+                Document::cleanupFinalizedPlaintextUploads((int) ($batchEntry['doc']['db_id'] ?? 0));
+            }
             $this->notifyOwnerOnSigning($batchEntry['doc'], $user, $isFin);
         }
         $bulkMsg = $finalizedCount > 0
@@ -1007,7 +1015,8 @@ class SigningController extends Controller
         if ($mode === 'signature_only' && $sigPngBin !== null) {
             $png = $sigPngBin;
         } else {
-            $asset = $this->resolveStampAssetForMode($mode, (string) $doc['id'], $sigPngBin, $sigDataUri);
+            $previewCode = Document::getOrCreateVerificationCode((int) ($doc['db_id'] ?? 0));
+            $asset = $this->resolveStampAssetForMode($mode, (string) $doc['id'], $sigPngBin, $sigDataUri, $previewCode);
             $png = $asset['bin'];
         }
 

@@ -74,6 +74,7 @@ $bulkLockFormatted = sprintf('%02d:%02d', (int) floor($bulkLockSeconds / 60), $b
                         'errorId'       => 'bulkPinError',
                         'pinDisabled'   => $isBulkPinLocked,
                         'groupLabelId'  => 'bulkPinModalTitle',
+                        'formId'        => 'bulkSignForm',
                     ]); ?>
                     <div class="signing-validation-error <?= $isBulkPinLocked ? '' : 'd-none' ?>" id="bulkPinError" role="alert"><?= $isBulkPinLocked ? e($bulkLockMsg) : '' ?></div>
                     <div class="pin-lockout-countdown <?= $isBulkPinLocked ? '' : 'd-none' ?>" id="bulkPinLockBanner" role="status" aria-live="polite">
@@ -85,7 +86,7 @@ $bulkLockFormatted = sprintf('%02d:%02d', (int) floor($bulkLockSeconds / 60), $b
                 <div class="dosen-visual-mode-group mb-3">
                     <label for="bulkVisualMode" class="dosen-visual-mode-label">Mode Visual Tanda Tangan</label>
                     <div class="dosen-visual-select-wrap">
-                        <select name="visual_mode" id="bulkVisualMode" class="form-select dosen-visual-select">
+                        <select name="visual_mode" id="bulkVisualMode" form="bulkSignForm" class="form-select dosen-visual-select">
                             <option value="qr_and_signature" selected>Kode QR + Tanda Tangan Visual</option>
                             <option value="signature_only">Tanda Tangan Visual Saja</option>
                             <option value="qr_only">Kode QR Saja</option>
@@ -103,6 +104,7 @@ $bulkLockFormatted = sprintf('%02d:%02d', (int) floor($bulkLockSeconds / 60), $b
 
                 <button
                     type="submit"
+                    form="bulkSignForm"
                     class="btn-confirm-ttd w-100"
                     id="btnConfirmBulkSign"
                     <?= $isBulkPinLocked ? 'disabled aria-disabled="true"' : '' ?>

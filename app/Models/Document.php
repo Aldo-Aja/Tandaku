@@ -114,6 +114,90 @@ class Document
     }
 
     /**
+     * Ambil daftar ID `users.id` dosen aktif secara dinamis sebagai pengganti fallback hardcoded (REG-03).
+     *
+     * @param list<string> $excludeIds
+     * @return list<string>
+     */
+    public static function defaultDosenSignerIds(int $limit = 1, array $excludeIds = []): array
+    {
+        $out = [];
+        foreach (self::signersDirectory() as $entry) {
+            if (($entry['account_role'] ?? '') !== 'dosen') {
+                continue;
+            }
+            $sid = (string) ($entry['id'] ?? '');
+            if ($sid === '' || in_array($sid, $excludeIds, true)) {
+                continue;
+            }
+            $out[] = $sid;
+            if (count($out) >= max(1, $limit)) {
+                break;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Ambil atau cadangkan kode verifikasi acak 64-bit (16 hex) untuk versi terbaru dokumen (REG-02).
+     * Kode yang dicadangkan tetap tidak dapat memverifikasi dokumen hingga status = 'SELESAI' dan dv.is_final = TRUE,
+     * namun memastikan seluruh penandatangan (tahap 1..n) membubuhkan QR code dengan kode verifikasi final yang sama.
+     */
+    public static function getOrCreateVerificationCode(int $docDbId): string
+    {
+        $db = Database::getConnection();
+        if (!$db || $docDbId <= 0) {
+            return \App\Services\ProsesKriptografi::generateVerificationCode();
+        }
+
+        try {
+            $verStmt = $db->prepare("
+                SELECT id
+                FROM document_versions
+                WHERE document_id = :doc_id
+                ORDER BY version_no DESC, id DESC
+                LIMIT 1
+            ");
+            $verStmt->execute([':doc_id' => $docDbId]);
+            $verId = (int) ($verStmt->fetchColumn() ?: 0);
+            if ($verId <= 0) {
+                return \App\Services\ProsesKriptografi::generateVerificationCode();
+            }
+
+            $existingStmt = $db->prepare("
+                SELECT code
+                FROM verification_codes
+                WHERE document_id = :doc_id AND document_version_id = :ver_id
+                ORDER BY id DESC
+                LIMIT 1
+            ");
+            $existingStmt->execute([
+                ':doc_id' => $docDbId,
+                ':ver_id' => $verId,
+            ]);
+            $existingCode = strtoupper(trim((string) ($existingStmt->fetchColumn() ?: '')));
+            if ($existingCode !== '' && preg_match('/^[A-F0-9]{12,32}$/', $existingCode) === 1) {
+                return $existingCode;
+            }
+
+            $newCode = \App\Services\ProsesKriptografi::generateVerificationCode();
+            $ins = $db->prepare("
+                INSERT INTO verification_codes (document_id, document_version_id, code)
+                VALUES (:doc_id, :ver_id, :code)
+                ON CONFLICT (code) DO NOTHING
+            ");
+            $ins->execute([
+                ':doc_id' => $docDbId,
+                ':ver_id' => $verId,
+                ':code'   => $newCode,
+            ]);
+            return $newCode;
+        } catch (Throwable) {
+            return \App\Services\ProsesKriptografi::generateVerificationCode();
+        }
+    }
+
+    /**
      * Periksa apakah role termasuk level Admin (Super Admin, Admin Prodi, atau alias lama Admin Jurusan).
      */
     public static function isAdminRole(string $role): bool
@@ -1291,9 +1375,9 @@ class Document
         $name = (string) ($user['name'] ?? 'Pengguna');
         $role = (string) ($user['role'] ?? 'mahasiswa');
 
-        $signers = $payload['signers'] ?? ['1'];
+        $signers = $payload['signers'] ?? [];
         if (!is_array($signers) || empty($signers)) {
-            $signers = ['1'];
+            $signers = self::defaultDosenSignerIds(1, [(string) $ownerId]);
         }
 
         $resolvedSigners = self::resolveSignerUsers($db, $signers, $ownerId, $email);
@@ -1620,6 +1704,83 @@ class Document
         }
 
         return $manageTransaction ? (self::findForSigning($docCode, $user) ?? $doc) : $doc;
+    }
+
+    /**
+     * Hapus berkas PDF plaintext sementara di storage/uploads/ setelah dokumen selesai
+     * difinalisasi dan berkas .enc AES-256-GCM tersimpan aman (MED-05 / AGENTS.md §6.2).
+     */
+    public static function cleanupFinalizedPlaintextUploads(int $docDbId): void
+    {
+        if ($docDbId <= 0) {
+            return;
+        }
+        $db = Database::getConnection();
+        if (!$db) {
+            return;
+        }
+
+        try {
+            $statusStmt = $db->prepare("
+                SELECT d.status, dv.encrypted_file
+                FROM documents d
+                JOIN document_versions dv ON dv.document_id = d.id AND dv.is_final = TRUE
+                WHERE d.id = :doc_id
+                ORDER BY dv.version_no DESC
+                LIMIT 1
+            ");
+            $statusStmt->execute([':doc_id' => $docDbId]);
+            $finRow = $statusStmt->fetch();
+            if (!$finRow || strtoupper(trim((string) ($finRow['status'] ?? ''))) !== 'SELESAI') {
+                return;
+            }
+            $encFile = basename((string) ($finRow['encrypted_file'] ?? ''));
+            $encPath = dirname(__DIR__, 2) . '/storage/encrypted/' . $encFile;
+            if ($encFile === '' || !is_file($encPath)) {
+                return;
+            }
+
+            $filesStmt = $db->prepare("
+                SELECT DISTINCT stored_upload_file
+                FROM document_versions
+                WHERE document_id = :doc_id
+                  AND stored_upload_file IS NOT NULL
+                  AND TRIM(stored_upload_file) <> ''
+            ");
+            $filesStmt->execute([':doc_id' => $docDbId]);
+            $uploadFiles = $filesStmt->fetchAll(PDO::FETCH_COLUMN);
+
+            $uploadDir = dirname(__DIR__, 2) . '/storage/uploads';
+            foreach ($uploadFiles as $rawName) {
+                $safeName = basename((string) $rawName);
+                if ($safeName === '' || preg_match('/^[a-zA-Z0-9._\-]+\.pdf$/i', $safeName) !== 1) {
+                    continue;
+                }
+                // Pastikan tidak ada dokumen lain yang masih merujuk berkas yang sama
+                $refStmt = $db->prepare("
+                    SELECT 1 FROM document_versions
+                    WHERE document_id <> :doc_id AND stored_upload_file = :fname
+                    LIMIT 1
+                ");
+                $refStmt->execute([':doc_id' => $docDbId, ':fname' => $safeName]);
+                if ($refStmt->fetchColumn() === false) {
+                    $fullPath = $uploadDir . DIRECTORY_SEPARATOR . $safeName;
+                    if (is_file($fullPath)) {
+                        @unlink($fullPath);
+                    }
+                }
+            }
+
+            $clearStmt = $db->prepare("
+                UPDATE document_versions
+                SET stored_upload_file = NULL
+                WHERE document_id = :doc_id
+                  AND stored_upload_file IS NOT NULL
+            ");
+            $clearStmt->execute([':doc_id' => $docDbId]);
+        } catch (Throwable) {
+            // Jangan gagalkan alur pengesahan yang sudah ter-commit bila cleanup file gagal
+        }
     }
 
     /**
@@ -2526,7 +2687,8 @@ class Document
             return ['valid' => false];
         }
 
-        $stmt = $db->query("
+        // LOW-02: gunakan query terindeks pada LOWER(dv.document_hash) agar tidak full-table scan di PHP
+        $stmt = $db->prepare("
             SELECT dv.id AS document_version_id,
                    dv.document_id,
                    dv.document_hash,
@@ -2543,15 +2705,18 @@ class Document
             WHERE d.status = 'SELESAI'
               AND dv.is_final = TRUE
               AND dv.document_hash IS NOT NULL
+              AND LOWER(dv.document_hash) = :hash
             ORDER BY dv.id DESC
+            LIMIT 1
         ");
+        $stmt->execute([':hash' => $uploadedHash]);
 
         $matchedRow = null;
-        foreach ($stmt->fetchAll() as $row) {
+        $row = $stmt->fetch();
+        if (is_array($row)) {
             $dbHash = strtolower(trim((string) ($row['document_hash'] ?? '')));
             if ($dbHash !== '' && hash_equals($dbHash, $uploadedHash)) {
                 $matchedRow = $row;
-                break;
             }
         }
 
@@ -2563,7 +2728,7 @@ class Document
                     LIMIT 1
                 ")->fetchColumn();
                 if ($tblExists) {
-                    $vStmt = $db->query("
+                    $vStmt = $db->prepare("
                         SELECT dev.variant_hash,
                                dv.id AS document_version_id,
                                dv.document_id,
@@ -2582,13 +2747,16 @@ class Document
                         WHERE d.status = 'SELESAI'
                           AND dv.is_final = TRUE
                           AND dev.variant_type = 'compressed'
+                          AND LOWER(dev.variant_hash) = :vhash
                         ORDER BY dev.id DESC
+                        LIMIT 1
                     ");
-                    foreach ($vStmt->fetchAll() as $vRow) {
+                    $vStmt->execute([':vhash' => $uploadedHash]);
+                    $vRow = $vStmt->fetch();
+                    if (is_array($vRow)) {
                         $varHash = strtolower(trim((string) ($vRow['variant_hash'] ?? '')));
                         if ($varHash !== '' && hash_equals($varHash, $uploadedHash)) {
                             $matchedRow = $vRow;
-                            break;
                         }
                     }
                 }

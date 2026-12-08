@@ -26,7 +26,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
             <div class="dashboard-table-card admin-monitoring-card tpl-admin-card">
                 <div class="dashboard-table-header">
                     <h2 class="section-card-title mb-0">Unggah Template PDF Baru</h2>
-                    <span class="admin-queue-count-pill font-mono">Draf</span>
+                    <span class="admin-queue-count-pill font-mono"><i class="fa-regular fa-clock me-1" aria-hidden="true"></i>Draf</span>
                 </div>
 
                 <form action="/template-admin/store" method="POST" enctype="multipart/form-data" class="tpl-admin-form" id="tplUploadForm">
@@ -173,9 +173,9 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
                                         </td>
                                         <td>
                                             <?php if (!empty($tpl['is_published'])): ?>
-                                                <span class="status-badge status-selesai">Publik</span>
+                                                <span class="status-badge status-selesai"><i class="fa-solid fa-circle-check me-1" aria-hidden="true"></i>Publik</span>
                                             <?php else: ?>
-                                                <span class="status-badge status-menunggu">Draf</span>
+                                                <span class="status-badge status-menunggu"><i class="fa-regular fa-clock me-1" aria-hidden="true"></i>Draf</span>
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-end">

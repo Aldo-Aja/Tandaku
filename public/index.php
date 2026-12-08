@@ -5,9 +5,14 @@ declare(strict_types=1);
 // Seragamkan zona waktu aplikasi ke WIB (Asia/Jakarta)
 date_default_timezone_set('Asia/Jakarta');
 
-// Security Headers Global (HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy)
+// Security Headers Global (CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy; HSTS hanya saat HTTPS)
 if (!headers_sent()) {
-    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+        || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443)
+        || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+    if ($isHttps) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
     header(
         "Content-Security-Policy: default-src 'self'; "
         . "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.google.com https://www.gstatic.com https://service.mtcaptcha.com https://service2.mtcaptcha.com; "
@@ -123,7 +128,12 @@ switch ($uri) {
 
     case '/logout':
         $authController = new \App\Controllers\AuthController();
-        $authController->logout();
+        if ($method === 'POST') {
+            $authController->logout();
+        } else {
+            header('Location: ' . (\App\Helpers\Auth::check() ? '/dashboard' : '/login'));
+            exit;
+        }
         break;
 
     case '/dashboard':

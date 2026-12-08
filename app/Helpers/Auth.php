@@ -221,7 +221,7 @@ class Auth
         if (!in_array($currentRole, $allowedRoles, true)) {
             http_response_code(403);
             echo "<!DOCTYPE html><html lang='id'><head><meta charset='UTF-8'><title>403 - Akses Ditolak</title></head>"
-                . "<body style='font-family: Inter, sans-serif; text-align: center; padding: 64px 20px; color: #0f172a; background: #f8fafc;'>"
+                . "<body style='font-family: \"Plus Jakarta Sans\", system-ui, -apple-system, \"Segoe UI\", Arial, sans-serif; text-align: center; padding: 64px 20px; color: #0f172a; background: #f8fafc;'>"
                 . "<h1 style='font-size: 24px; margin-bottom: 8px;'>403 - Akses Ditolak</h1>"
                 . "<p style='color: #475569; margin-bottom: 24px;'>Anda tidak memiliki izin untuk mengakses halaman ini.</p>"
                 . "<a href='/dashboard' style='display: inline-block; padding: 10px 18px; background: #0f172a; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600;'>Kembali ke Dasbor</a>"

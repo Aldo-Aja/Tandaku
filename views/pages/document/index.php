@@ -71,8 +71,9 @@ $clearSearchUrl = $buildDocumentUrl(['q' => '', 'page' => 1]);
 $isTableFilled = count($documents ?? []) >= 8;
 
 $currentDocRole = $userRole ?? 'mahasiswa';
-$canSubmitDocs = ($currentDocRole !== 'admin_jurusan');
-$docPageHeading = ($currentDocRole === 'admin_jurusan') ? 'Dokumen Jurusan TIK' : 'Dokumen Saya';
+$isAdminDocRole = \App\Models\Document::isAdminRole($currentDocRole);
+$canSubmitDocs = !$isAdminDocRole;
+$docPageHeading = $isAdminDocRole ? 'Dokumen Jurusan TIK' : 'Dokumen Saya';
 $statusOptions = [
     'MENUNGGU TTD' => 'Menunggu TTD',
     'PERLU REVISI' => 'Perlu Revisi',
@@ -230,7 +231,7 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                     <?php foreach ($documents as $doc):
                         $docId = (string) ($doc['id'] ?? '');
                         $docStatusUpper = strtoupper((string) ($doc['status'] ?? ''));
-                        $isCompletedRow = ($docStatusUpper === 'SELESAI' && $currentDocRole !== 'admin_jurusan');
+                        $isCompletedRow = ($docStatusUpper === 'SELESAI' && !$isAdminDocRole);
                         $trackingHref = '/pelacakan/detail?id=' . rawurlencode($docId);
                         $previewHref = '/dokumen/pratinjau?id=' . rawurlencode($docId);
                         $downloadHref = '/dokumen/unduh?id=' . rawurlencode($docId);
@@ -282,6 +283,21 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
         </div>
 
         <!-- Tabel Desktop (100% Asli, d-none d-md-block) -->
+        <?php if (empty($documents)): ?>
+            <div class="d-none d-md-block p-4">
+                <?php
+                $emptySubtitle = !empty($hasFilters)
+                    ? 'Tidak ada dokumen yang sesuai dengan filter atau pencarian saat ini.'
+                    : '';
+                partial('empty-state', [
+                    'title'      => 'Belum Ada Berkas',
+                    'subtitle'   => $emptySubtitle,
+                    'resetUrl'   => !empty($hasFilters) ? $resetUrl : '',
+                    'resetLabel' => 'Atur Ulang Filter',
+                ]);
+                ?>
+            </div>
+        <?php else: ?>
         <div class="table-responsive document-table-responsive d-none d-md-block">
             <table class="table document-table <?= $isTableFilled ? 'is-table-filled' : '' ?> mb-0 align-middle">
                 <caption class="visually-hidden">Semua Dokumen Terdaftar</caption>
@@ -300,27 +316,10 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if (empty($documents)): ?>
-                        <tr>
-                            <td colspan="5" class="document-empty-cell">
-                                <?php
-                                $emptySubtitle = !empty($hasFilters)
-                                    ? 'Tidak ada dokumen yang sesuai dengan filter atau pencarian saat ini.'
-                                    : '';
-                                partial('empty-state', [
-                                    'title'      => 'Belum Ada Berkas',
-                                    'subtitle'   => $emptySubtitle,
-                                    'resetUrl'   => !empty($hasFilters) ? $resetUrl : '',
-                                    'resetLabel' => 'Atur Ulang Filter',
-                                ]);
-                                ?>
-                            </td>
-                        </tr>
-                    <?php else: ?>
                         <?php foreach ($documents as $doc):
                             $docId = (string) ($doc['id'] ?? '');
                             $docStatusUpper = strtoupper((string) ($doc['status'] ?? ''));
-                            $isCompletedRow = ($docStatusUpper === 'SELESAI' && $currentDocRole !== 'admin_jurusan');
+                            $isCompletedRow = ($docStatusUpper === 'SELESAI' && !$isAdminDocRole);
                             $trackingHref = '/pelacakan/detail?id=' . rawurlencode($docId);
                             $previewHref = '/dokumen/pratinjau?id=' . rawurlencode($docId);
                             $downloadHref = '/dokumen/unduh?id=' . rawurlencode($docId);
@@ -381,10 +380,10 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                                 </td>
                             </tr>
                         <?php endforeach; ?>
-                    <?php endif; ?>
                 </tbody>
             </table>
         </div>
+        <?php endif; ?>
 
         <?php partial('table-pagination', [
             'pagination'  => $pag,

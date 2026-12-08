@@ -1,8 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 :root {
   --font-sans: "Plus Jakarta Sans", "Jakarta Sans", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  --font-mono: var(--font-sans);
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Brand Colors (Palette Standardized) */
   --color-primary: #5E4AE3;
@@ -34,14 +34,14 @@
   --color-text-muted: rgba(15, 23, 42, 0.62);
   --color-text-faint: rgba(15, 23, 42, 0.42);
 
-  /* Status Colors (Palette Standardized) */
+  /* Status Colors (Palette Standardized — WCAG AA >= 4.5:1) */
   --color-success: #14A35C;
   --color-success-bg: #F0FDF4;
   --color-success-border: rgba(20, 163, 92, 0.30);
-  --color-success-text: #14A35C;
+  --color-success-text: #166534;
   --color-warning: #92400E;
-  --color-warning-bg: #FEF2F2;
-  --color-warning-border: rgba(146, 64, 14, 0.30);
+  --color-warning-bg: #FFFBEB;
+  --color-warning-border: #FCD34D;
   --color-warning-text: #92400E;
   --color-danger: #C21313;
   --color-danger-bg: #FEF2F2;
@@ -73,7 +73,7 @@
   --bs-link-hover-color: #6C5AFB;
   --bs-border-color: rgba(199, 210, 254, 0.65);
   --bs-font-sans-serif: var(--font-sans);
-  --bs-font-monospace: var(--font-sans);
+  --bs-font-monospace: var(--font-mono);
   --bs-body-font-family: var(--font-sans);
   --bs-body-color: var(--color-text-body);
   --bs-body-bg: var(--color-bg-app);
@@ -145,13 +145,17 @@ body.sidebar-open {
 button,
 input,
 select,
-textarea,
+textarea {
+  font-family: var(--font-sans);
+}
+
 code,
 pre,
 kbd,
 samp,
+.font-mono,
 .font-monospace {
-  font-family: var(--font-sans);
+  font-family: var(--font-mono);
 }
 
 /* Accessibility: WCAG AA Visible Keyboard Focus */
@@ -541,7 +545,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   line-height: 1.4;
 }
 
-/* SSO Button (Figma 61:2231 Indigo CTA) & Inline Feedback */
+/* SSO Button (Secondary Outlined agar Masuk Sekarang menjadi satu-satunya Primary CTA) */
 .auth-sso-block {
   margin-bottom: 18px;
 }
@@ -554,24 +558,24 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   width: 100%;
   min-height: 46px;
   padding: 11px 16px;
-  background-color: var(--color-primary);
-  border: 1px solid var(--color-primary);
+  background-color: var(--color-surface);
+  border: 1.5px solid var(--color-primary-border);
   border-radius: 11px;
-  color: #F8FAFC;
+  color: var(--color-text);
   font-family: var(--font-sans);
   font-size: 14.5px;
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
-  box-shadow: var(--shadow-button);
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  box-shadow: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
 
 .btn-sso-auth:hover,
 .btn-sso-auth:focus-visible {
-  background-color: var(--color-primary-hover);
-  border-color: var(--color-primary-hover);
-  color: #FFFFFF;
+  background-color: #F5F3FF;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
   transform: translateY(-1px);
 }
 
@@ -3052,10 +3056,10 @@ table .role-status-badge {
   }
 
   .btn-doc-header-action {
-    min-height: 36px;
+    min-height: 44px;
     height: auto;
-    font-size: 12px;
-    padding: 7px 12px;
+    font-size: 13px;
+    padding: 9px 14px;
   }
 
   .document-filter-bar {
@@ -3079,9 +3083,9 @@ table .role-status-badge {
   .doc-filter-date {
     width: 100%;
     min-width: 0;
-    min-height: 36px;
-    height: 36px;
-    font-size: 12px;
+    min-height: 44px;
+    height: 44px;
+    font-size: 13px;
   }
 
   .doc-filter-actions {
@@ -3090,10 +3094,10 @@ table .role-status-badge {
 
   .btn-doc-filter-reset {
     width: 100%;
-    min-height: 36px;
+    min-height: 44px;
     height: auto;
-    font-size: 12px;
-    padding: 7px 12px;
+    font-size: 13px;
+    padding: 9px 14px;
   }
 
   .document-empty-cell {
@@ -4285,10 +4289,15 @@ table .role-status-badge {
 }
 
 .btn-add-signer-step {
-  height: 38px;
-  border: 1px solid var(--color-primary-border);
+  min-height: 40px;
+  padding: 8px 14px;
+  gap: 8px;
+  border: 1px dashed var(--color-primary-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 600;
   width: 100%;
   display: flex;
   align-items: center;
@@ -6629,10 +6638,10 @@ table .role-status-badge {
   .template-btn-download,
   .template-btn-detail,
   .btn-instant-submit {
-    min-height: 36px;
+    min-height: 44px;
     height: auto;
-    font-size: 12px;
-    padding: 7px 12px;
+    font-size: 13px;
+    padding: 9px 14px;
   }
 
   .btn-master-card-cta,
@@ -6644,9 +6653,9 @@ table .role-status-badge {
   .signer-dropdown-select,
   .revision-filter-tab,
   .revision-note-input {
-    min-height: 36px;
-    height: 36px;
-    font-size: 12px;
+    min-height: 44px;
+    height: 44px;
+    font-size: 13px;
   }
 
   .master-ttd-modal-actions,
@@ -6658,8 +6667,8 @@ table .role-status-badge {
 
   .master-ttd-date-input {
     max-width: 100%;
-    min-height: 36px !important;
-    font-size: 12px;
+    min-height: 44px !important;
+    font-size: 13px;
   }
 }
 

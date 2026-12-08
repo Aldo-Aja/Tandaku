@@ -16,11 +16,12 @@ $currentUser = Auth::user() ?? ['role' => $currentRole, 'email' => Session::get(
 $currentEmail = strtolower(trim((string) ($currentUser['email'] ?? '')));
 $docOwnerEmail = strtolower(trim((string) ($doc['owner_email'] ?? '')));
 $isStudent = in_array($currentRole, ['mahasiswa', 'mahasiswa_berpangkat'], true);
+$canSubmitRole = in_array($currentRole, ['mahasiswa', 'mahasiswa_berpangkat', 'dosen'], true);
 $isOwner = ($currentEmail !== '' && $docOwnerEmail !== '') ? ($currentEmail === $docOwnerEmail) : $isStudent;
 $statusUpper = strtoupper((string) ($doc['status'] ?? ''));
 $needsRevision = ($statusUpper === 'PERLU REVISI' || $statusUpper === 'REVISI');
 $isFinished = ($statusUpper === 'SELESAI');
-$canResubmit = $isStudent && $isOwner && $needsRevision;
+$canResubmit = $canSubmitRole && $isOwner && $needsRevision;
 $canSignThisDoc = !$isOwner
     && ($currentRole === 'dosen' || ($currentRole === 'mahasiswa_berpangkat' && \App\Models\User::hasActiveSigningAuthority($currentUser)))
     && $statusUpper === 'MENUNGGU TTD'
