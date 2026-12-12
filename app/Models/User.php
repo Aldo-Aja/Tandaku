@@ -13,6 +13,68 @@ class User
     public const DEFAULT_DEMO_PIN_HASH = '$2y$10$R9y0lja8MbAYB/1HoHQqx.C.LK6gemB5kfEpmoPVUsQYedfm7Vy9C';
     public const MAX_PIN_ATTEMPTS = 5;
     public const PIN_LOCKOUT_SECONDS = 900;
+    public const ALLOWED_PRODI_LIST = [
+        'Teknik Informatika',
+        'Teknik Multimedia Jaringan',
+        'Teknik Multimedia Digital',
+        'Rekayasa Keamanan Siber',
+    ];
+    public const PRODI_CLASS_PREFIX = [
+        'Teknik Informatika'         => 'TI',
+        'Teknik Multimedia Jaringan' => 'TMJ',
+        'Teknik Multimedia Digital'  => 'TMD',
+        'Rekayasa Keamanan Siber'    => 'RKS',
+    ];
+    public const ALLOWED_SEMESTERS = ['1', '2', '3', '4', '5', '6', '7', '8'];
+    public const ALLOWED_CLASS_GROUPS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+    /**
+     * Normalisasi nama program studi (termasuk kompatibilitas penulisan lama "Teknik Multimedia dan Jaringan").
+     */
+    public static function normalizeAllowedProdi(string $prodi): string
+    {
+        $clean = trim($prodi);
+        if ($clean === '') {
+            return '';
+        }
+        $lower = strtolower($clean);
+        if ($lower === 'teknik multimedia dan jaringan') {
+            return 'Teknik Multimedia Jaringan';
+        }
+        foreach (self::ALLOWED_PRODI_LIST as $allowed) {
+            if (strtolower($allowed) === $lower) {
+                return $allowed;
+            }
+        }
+        return $clean;
+    }
+
+    /**
+     * Ambil kode prefix kelas berdasarkan Program Studi (TI, TMJ, TMD, RKS).
+     */
+    public static function classPrefixForProdi(string $prodi): string
+    {
+        $normalized = self::normalizeAllowedProdi($prodi);
+        return self::PRODI_CLASS_PREFIX[$normalized] ?? '';
+    }
+
+    /**
+     * Urai kode kelas terstruktur (mis. "TI-3A") menjadi komponen prefix, semester, dan rombel.
+     *
+     * @return ?array{prefix: string, semester: string, group: string}
+     */
+    public static function parseStructuredKelas(string $kelas): ?array
+    {
+        $clean = strtoupper(trim($kelas));
+        if (preg_match('/^(TI|TMJ|TMD|RKS)-([1-8])([A-F])$/', $clean, $m) !== 1) {
+            return null;
+        }
+        return [
+            'prefix'   => $m[1],
+            'semester' => $m[2],
+            'group'    => $m[3],
+        ];
+    }
 
     public static function findByEmail(string $email): ?array
     {
@@ -1416,6 +1478,24 @@ class User
     }
 
     /**
+     * Hitung PIN default 6-digit untuk Mahasiswa Berpangkat dari 6 digit tengah NIM.
+     * Contoh NIM 10 digit: 2507411090 -> 741109 (digit indeks 3..8).
+     */
+    public static function deriveDefaultPinFromNim(string $nim): string
+    {
+        $digits = preg_replace('/\D+/', '', $nim) ?? '';
+        $len = strlen($digits);
+        if ($len < 6) {
+            return '';
+        }
+        if ($len === 10) {
+            return substr($digits, 3, 6);
+        }
+        $start = (int) floor(($len - 6) / 2);
+        return substr($digits, $start, 6);
+    }
+
+    /**
      * Buat akun Mahasiswa / Mahasiswa Berpangkat / Dosen / Admin baru oleh Super Admin atau Admin Prodi.
      */
     public static function createManagedUser(array $actorUser, string $group, array $input): array
@@ -1478,6 +1558,7 @@ class User
 
         $data = $validated['data'];
         $passwordHash = password_hash($data['password'], PASSWORD_DEFAULT);
+        $usedDefaultNimPin = !empty($data['default_pin_applied']);
 
         try {
             $db->beginTransaction();
@@ -1542,9 +1623,10 @@ class User
             $db->commit();
 
             return [
-                'ok'     => true,
-                'errors' => [],
-                'user'   => self::findManagedUser($newUserId),
+                'ok'                  => true,
+                'errors'              => [],
+                'user'                => self::findManagedUser($newUserId),
+                'default_pin_applied' => $usedDefaultNimPin,
             ];
         } catch (Throwable) {
             if ($db->inTransaction()) {
@@ -1654,6 +1736,17 @@ class User
         }
 
         $data = $validated['data'];
+        $usedDefaultNimPin = false;
+
+        // Jika akun Mahasiswa biasa dinaikkan menjadi Mahasiswa Berpangkat dan belum memiliki PIN,
+        // otomatis tetapkan PIN default dari 6 digit tengah NIM (contoh: 2507411090 -> 741109)
+        if ($data['role'] === 'mahasiswa_berpangkat' && $data['pin'] === '' && empty($oldUser['has_pin'])) {
+            $derivedPin = self::deriveDefaultPinFromNim($data['nim_nip']);
+            if ($derivedPin !== '') {
+                $data['pin'] = $derivedPin;
+                $usedDefaultNimPin = true;
+            }
+        }
 
         // Proteksi ganda eskalasi / self-lockout sesuai AGENTS.md §6.4
         if ($targetUserId === $actorId && ($data['role'] !== $oldUser['role'] || $data['status'] !== 'active')) {
@@ -1799,9 +1892,10 @@ class User
             $db->commit();
 
             return [
-                'ok'     => true,
-                'errors' => [],
-                'user'   => self::findManagedUser($targetUserId),
+                'ok'                  => true,
+                'errors'              => [],
+                'user'                => self::findManagedUser($targetUserId),
+                'default_pin_applied' => $usedDefaultNimPin,
             ];
         } catch (Throwable) {
             if ($db->inTransaction()) {
@@ -2379,13 +2473,30 @@ class User
             $errors['nim_nip'] = "{$nimLabel} wajib diisi dengan format yang valid (3-50 karakter).";
         }
 
-        if ($prodi === '' || mb_strlen($prodi, 'UTF-8') < 2 || mb_strlen($prodi, 'UTF-8') > 120) {
-            $errors['prodi'] = 'Program studi wajib diisi (2-120 karakter).';
+        $prodi = self::normalizeAllowedProdi($prodi);
+        $allowedProdi = in_array($role, ['super_admin', 'admin_jurusan'], true)
+            ? array_merge(self::ALLOWED_PRODI_LIST, ['Jurusan TIK'])
+            : self::ALLOWED_PRODI_LIST;
+        if ($prodi === '' || !in_array($prodi, $allowedProdi, true)) {
+            $errors['prodi'] = 'Program studi wajib dipilih dari daftar yang tersedia.';
         }
 
         if ($group === 'mahasiswa') {
-            if ($kelas === '' || strlen($kelas) < 2 || strlen($kelas) > 32 || preg_match('/^[A-Za-z0-9.\-\/\s]+$/', $kelas) !== 1) {
-                $errors['kelas'] = 'Kelas mahasiswa wajib diisi (mis. TI-3A, maks 32 karakter).';
+            $expectedPrefix = self::classPrefixForProdi($prodi);
+            $kelasSemester = self::scalarInput($input, 'kelas_semester');
+            $kelasGroup = strtoupper(self::scalarInput($input, 'kelas_group'));
+
+            if ($kelas === '' && $expectedPrefix !== '' && $kelasSemester !== '' && $kelasGroup !== '') {
+                $kelas = "{$expectedPrefix}-{$kelasSemester}{$kelasGroup}";
+            }
+
+            $parsedKelas = self::parseStructuredKelas($kelas);
+            if ($parsedKelas === null) {
+                $errors['kelas'] = 'Kelas mahasiswa wajib dipilih (Semester 1–8 dan Kode Kelas A–F).';
+            } elseif ($expectedPrefix !== '' && $parsedKelas['prefix'] !== $expectedPrefix) {
+                $errors['kelas'] = "Kode kelas harus sesuai Program Studi (mis. {$expectedPrefix}-3A).";
+            } else {
+                $kelas = "{$parsedKelas['prefix']}-{$parsedKelas['semester']}{$parsedKelas['group']}";
             }
         } else {
             $kelas = null;
@@ -2412,11 +2523,18 @@ class User
             }
         }
 
-        if ($group === 'admin') {
-            // Administrator tidak memiliki PIN penandatangan maupun jabatan penandatangan
+        $defaultPinApplied = false;
+        if ($group === 'admin' || $role === 'mahasiswa') {
+            // Administrator & Mahasiswa biasa tidak diatur PIN penandatangan dari form admin
             $pin = '';
         } elseif ($pin !== '' && preg_match('/^\d{6}$/', $pin) !== 1) {
             $errors['pin'] = 'PIN otorisasi opsional wajib terdiri dari tepat 6 digit angka.';
+        } elseif ($role === 'mahasiswa_berpangkat' && $pin === '' && $editingUserId === null) {
+            $derivedPin = self::deriveDefaultPinFromNim($nimNip);
+            if ($derivedPin !== '') {
+                $pin = $derivedPin;
+                $defaultPinApplied = true;
+            }
         }
 
         if ($role === 'mahasiswa_berpangkat') {
@@ -2485,9 +2603,10 @@ class User
                 'prodi'         => $prodi,
                 'kelas'         => $kelas,
                 'status'        => $status,
-                'password'      => $password,
-                'pin'           => $pin,
-                'position_name' => $positionName,
+                'password'            => $password,
+                'pin'                 => $pin,
+                'default_pin_applied' => $defaultPinApplied,
+                'position_name'       => $positionName,
                 'valid_from'    => $validFrom,
                 'valid_until'   => $validUntil,
             ],
@@ -2767,23 +2886,10 @@ class User
                 ];
             }
 
-            // Keamanan (CRIT-01): Admin Prodi tidak pernah boleh mengubah program studi miliknya sendiri
-            // karena users.prodi menentukan cakupan isolasi prodi (Auth::adminProdiScope).
-            $existingRole = strtolower(trim((string) ($existing['role'] ?? '')));
+            // Keamanan & integritas akademik: Program Studi tidak dapat diubah sendiri lewat halaman /profil
+            // oleh pengguna mana pun (hanya dapat diubah Administrator melalui Manajemen Peran dengan audit log).
             $existingProdi = trim((string) ($existing['prodi'] ?? ''));
-            if ($existingRole === 'admin_prodi') {
-                $effectiveProdi = $existingProdi;
-            } else {
-                if ($cleanProdi === '') {
-                    $db->rollBack();
-                    return [
-                        'ok'     => false,
-                        'errors' => ['prodi' => 'Program studi wajib diisi.'],
-                        'user'   => null,
-                    ];
-                }
-                $effectiveProdi = $cleanProdi;
-            }
+            $effectiveProdi = $existingProdi;
 
             $updStmt = $db->prepare("
                 UPDATE users

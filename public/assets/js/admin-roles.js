@@ -48,30 +48,88 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  /* 2. Toggle Jabatan Mahasiswa Berpangkat vs Mahasiswa Biasa */
+  /* 2. Toggle Jabatan & PIN Mahasiswa Berpangkat vs Mahasiswa Biasa */
+  var accountInfoSection = document.getElementById('accountInfoSection');
   var roleSelect = document.getElementById('userRoleSelect');
   var positionSection = document.getElementById('positionFieldsSection');
+  var pinFieldsSection = document.getElementById('pinFieldsSection');
   var positionName = document.getElementById('positionName');
   var validFrom = document.getElementById('validFrom');
   var validUntil = document.getElementById('validUntil');
   var downgradeNotice = document.getElementById('downgradePositionNotice');
   var pinSectionNumber = document.getElementById('pinSectionNumber');
+  var nimDefaultPinPreview = document.getElementById('nimDefaultPinPreview');
+
+  var deriveMiddleNimPin = function (rawNim) {
+    var digits = String(rawNim || '').replace(/\D+/g, '');
+    if (digits.length < 6) {
+      return '';
+    }
+    if (digits.length === 10) {
+      return digits.slice(3, 9);
+    }
+    var start = Math.floor((digits.length - 6) / 2);
+    return digits.slice(start, start + 6);
+  };
+
+  var updateNimDefaultPinPreview = function () {
+    if (!nimDefaultPinPreview || !roleSelect) {
+      return;
+    }
+    var nimEl = document.getElementById('userNimNip');
+    var isBerpangkat = roleSelect.value === 'mahasiswa_berpangkat';
+    var digits = String(nimEl ? nimEl.value : '').replace(/\D+/g, '');
+    if (!isBerpangkat || digits.length !== 10) {
+      nimDefaultPinPreview.classList.add('d-none');
+      nimDefaultPinPreview.textContent = '';
+      return;
+    }
+    var derived = deriveMiddleNimPin(digits);
+    nimDefaultPinPreview.textContent = '';
+    var labelSpan = document.createElement('span');
+    labelSpan.textContent = 'Pratinjau PIN default dari NIM ' + digits + ': ';
+    var codeEl = document.createElement('code');
+    codeEl.className = 'font-mono fw-semibold';
+    codeEl.textContent = derived;
+    nimDefaultPinPreview.appendChild(labelSpan);
+    nimDefaultPinPreview.appendChild(codeEl);
+    nimDefaultPinPreview.classList.remove('d-none');
+  };
 
   if (roleSelect && positionSection) {
     var syncRolePositionUI = function () {
       var isBerpangkat = roleSelect.value === 'mahasiswa_berpangkat';
       positionSection.classList.toggle('d-none', !isBerpangkat);
+      if (pinFieldsSection) {
+        pinFieldsSection.classList.toggle('d-none', !isBerpangkat);
+      }
+      if (accountInfoSection) {
+        accountInfoSection.classList.toggle('role-form-section-last', !isBerpangkat);
+      }
       if (positionName) positionName.required = isBerpangkat;
       if (validFrom) validFrom.required = isBerpangkat;
       if (validUntil) validUntil.required = isBerpangkat;
+      if (!isBerpangkat) {
+        var pinEl = document.getElementById('userPin');
+        if (pinEl) {
+          pinEl.value = '';
+          pinEl.classList.remove('is-invalid');
+          pinEl.removeAttribute('aria-invalid');
+        }
+      }
       if (downgradeNotice) {
         downgradeNotice.classList.toggle('d-none', isBerpangkat);
       }
       if (pinSectionNumber) {
-        pinSectionNumber.textContent = isBerpangkat ? '3' : '2';
+        pinSectionNumber.textContent = '3';
       }
+      updateNimDefaultPinPreview();
     };
     roleSelect.addEventListener('change', syncRolePositionUI);
+    var nimPreviewInput = document.getElementById('userNimNip');
+    if (nimPreviewInput) {
+      nimPreviewInput.addEventListener('input', updateNimDefaultPinPreview);
+    }
     syncRolePositionUI();
   }
 
@@ -99,6 +157,10 @@ document.addEventListener('DOMContentLoaded', function () {
   var nameInput = document.getElementById('userName');
   var prodiInput = document.getElementById('userProdi');
   var kelasInput = document.getElementById('userKelas');
+  var kelasPrefixBadge = document.getElementById('kelasPrefixBadge');
+  var kelasSemesterSelect = document.getElementById('userKelasSemester');
+  var kelasGroupSelect = document.getElementById('userKelasGroup');
+  var kelasPreviewHint = document.getElementById('kelasPreviewHint');
   var adminRoleSelect = document.getElementById('userAdminRoleSelect');
   var statusSelect = document.getElementById('userStatus');
   var pwdInput = document.getElementById('userPassword');
@@ -238,27 +300,118 @@ document.addEventListener('DOMContentLoaded', function () {
           clearFieldError(prodiInput);
           return true;
         }
-        setFieldError(prodiInput, 'Program studi wajib diisi (2-120 karakter).');
+        setFieldError(prodiInput, 'Program studi wajib dipilih dari daftar yang tersedia.');
         return false;
       }
-      if (val.length < 2 || val.length > 120) {
-        setFieldError(prodiInput, 'Program studi wajib diisi (2-120 karakter).');
+      var allowed = [
+        'Teknik Informatika',
+        'Teknik Multimedia Jaringan',
+        'Teknik Multimedia Digital',
+        'Rekayasa Keamanan Siber'
+      ];
+      if (allowEmpty) {
+        allowed.push('Jurusan TIK');
+      }
+      if (allowed.indexOf(val) === -1) {
+        setFieldError(prodiInput, 'Program studi wajib dipilih dari daftar yang tersedia.');
         return false;
       }
       clearFieldError(prodiInput);
       return true;
     };
 
+    var PRODI_PREFIX_MAP = {
+      'Teknik Informatika': 'TI',
+      'Teknik Multimedia Jaringan': 'TMJ',
+      'Teknik Multimedia dan Jaringan': 'TMJ',
+      'Teknik Multimedia Digital': 'TMD',
+      'Rekayasa Keamanan Siber': 'RKS'
+    };
+
+    var resolveKelasPrefix = function () {
+      var prodiVal = prodiInput
+        ? (prodiInput.value || '').trim()
+        : (kelasInput ? (kelasInput.getAttribute('data-locked-prodi') || '').trim() : '');
+      return PRODI_PREFIX_MAP[prodiVal] || '';
+    };
+
+    var syncStructuredKelas = function () {
+      if (!kelasInput || userGroup !== 'mahasiswa') {
+        return;
+      }
+      var prefix = resolveKelasPrefix();
+      var sem = kelasSemesterSelect ? (kelasSemesterSelect.value || '').trim() : '';
+      var grp = kelasGroupSelect ? (kelasGroupSelect.value || '').trim().toUpperCase() : '';
+
+      if (kelasPrefixBadge) {
+        kelasPrefixBadge.textContent = prefix || '--';
+      }
+
+      var combined = (prefix && sem && grp) ? (prefix + '-' + sem + grp) : '';
+      kelasInput.value = combined;
+
+      if (kelasPreviewHint) {
+        kelasPreviewHint.textContent = '';
+        if (combined) {
+          var lbl = document.createElement('span');
+          lbl.textContent = 'Kode kelas otomatis: ';
+          var code = document.createElement('code');
+          code.className = 'font-mono';
+          code.textContent = combined;
+          kelasPreviewHint.appendChild(lbl);
+          kelasPreviewHint.appendChild(code);
+        } else {
+          kelasPreviewHint.textContent = 'Kode prodi otomatis mengikuti Program Studi (mis. TI-3A, TMJ-5B, RKS-1A).';
+        }
+      }
+    };
+
+    if (userGroup === 'mahasiswa' && kelasInput) {
+      if (prodiInput) {
+        prodiInput.addEventListener('change', syncStructuredKelas);
+      }
+      if (kelasSemesterSelect) {
+        kelasSemesterSelect.addEventListener('change', function () {
+          syncStructuredKelas();
+          if (kelasSemesterSelect.classList.contains('is-invalid') || (kelasGroupSelect && kelasGroupSelect.classList.contains('is-invalid'))) {
+            validateKelas();
+          }
+        });
+      }
+      if (kelasGroupSelect) {
+        kelasGroupSelect.addEventListener('change', function () {
+          syncStructuredKelas();
+          if (kelasGroupSelect.classList.contains('is-invalid') || (kelasSemesterSelect && kelasSemesterSelect.classList.contains('is-invalid'))) {
+            validateKelas();
+          }
+        });
+      }
+      syncStructuredKelas();
+    }
+
     var validateKelas = function () {
       if (!kelasInput || userGroup !== 'mahasiswa') {
         return true;
       }
-      var val = (kelasInput.value || '').trim();
-      if (val.length < 2 || val.length > 32 || !/^[A-Za-z0-9.\-\/\s]+$/.test(val)) {
-        setFieldError(kelasInput, 'Kelas mahasiswa wajib diisi (2-32 karakter, mis. TI-3A).');
+      syncStructuredKelas();
+      var prefix = resolveKelasPrefix();
+      var sem = kelasSemesterSelect ? (kelasSemesterSelect.value || '').trim() : '';
+      var grp = kelasGroupSelect ? (kelasGroupSelect.value || '').trim().toUpperCase() : '';
+      var anchorEl = (!sem && kelasSemesterSelect) ? kelasSemesterSelect : (kelasGroupSelect || kelasSemesterSelect || kelasInput);
+
+      if (!prefix) {
+        setFieldError(anchorEl, 'Pilih Program Studi terlebih dahulu agar kode kelas dapat ditentukan.');
         return false;
       }
-      clearFieldError(kelasInput);
+      if (!/^[1-8]$/.test(sem) || !/^[A-F]$/.test(grp)) {
+        if (kelasSemesterSelect) kelasSemesterSelect.classList.toggle('is-invalid', !/^[1-8]$/.test(sem));
+        if (kelasGroupSelect) kelasGroupSelect.classList.toggle('is-invalid', !/^[A-F]$/.test(grp));
+        setFieldError(anchorEl, 'Pilih Semester (1–8) dan Kode Kelas (A–F) untuk kelas mahasiswa.');
+        return false;
+      }
+      if (kelasSemesterSelect) kelasSemesterSelect.classList.remove('is-invalid');
+      if (kelasGroupSelect) kelasGroupSelect.classList.remove('is-invalid');
+      clearFieldError(anchorEl);
       return true;
     };
 
@@ -485,6 +638,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var validatePin = function () {
       if (!pinInput || userGroup === 'admin') {
+        return true;
+      }
+      if (userGroup === 'mahasiswa' && (!roleSelect || roleSelect.value !== 'mahasiswa_berpangkat')) {
+        clearFieldError(pinInput);
         return true;
       }
       var val = (pinInput.value || '').trim();

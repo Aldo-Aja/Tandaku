@@ -89,18 +89,15 @@ class ProfileController extends Controller
         }
 
         $name = $this->scalarInput($_POST, 'name');
-        $isAdminProdi = strtolower(trim((string) ($user['role'] ?? ''))) === 'admin_prodi';
-        $prodi = $isAdminProdi
-            ? (string) ($user['prodi'] ?? '')
-            : $this->scalarInput($_POST, 'prodi');
+        // Program Studi selalu terkunci di halaman /profil (hanya diubah Administrator via /peran)
+        $prodi = (string) ($user['prodi'] ?? '');
 
         $result = User::updateProfile((int) ($user['id'] ?? 0), $name, $prodi);
         if (!$result['ok']) {
             $errors = $result['errors'] ?? ['general' => 'Gagal memperbarui profil akun.'];
             Session::set(self::SESSION_PROFILE_ERRORS, $errors);
             Session::set(self::SESSION_PROFILE_OLD, [
-                'name'  => $name,
-                'prodi' => $prodi,
+                'name' => $name,
             ]);
             Session::setFlash('danger', (string) reset($errors));
             $this->redirect('/profil');

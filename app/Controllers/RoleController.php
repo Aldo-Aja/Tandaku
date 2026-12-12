@@ -66,7 +66,7 @@ class RoleController extends Controller
                 'name'         => 'Administrator',
                 'description'  => 'Pengelola sistem (Super Admin & Admin Prodi) Jurusan TIK',
                 'users_count'  => (int) $counts['admin_count'],
-                'tier'         => 'SUPERADMIN',
+                'tier'         => 'ADMIN PRODI',
                 'tier_class'   => 'tier-badge-superadmin',
                 'main_tasks'   => 'Kelola pengguna, peran, pemantauan berkas, jejak audit',
                 'status'       => 'AKTIF',
@@ -620,7 +620,11 @@ class RoleController extends Controller
         }
 
         $createdName = (string) ($result['user']['name'] ?? 'Pengguna');
-        Session::setFlash('success', "Akun {$createdName} berhasil ditambahkan dan dicatat pada jejak audit.");
+        $successMsg = "Akun {$createdName} berhasil ditambahkan dan dicatat pada jejak audit.";
+        if (!empty($result['default_pin_applied'])) {
+            $successMsg .= ' PIN default Mahasiswa Berpangkat otomatis diatur dari 6 digit tengah NIM (contoh: 2507411090 → 741109).';
+        }
+        Session::setFlash('success', $successMsg);
         $this->redirect($listUrl);
     }
 
@@ -667,7 +671,11 @@ class RoleController extends Controller
         }
 
         $updatedName = (string) ($result['user']['name'] ?? 'Pengguna');
-        Session::setFlash('success', "Data akun {$updatedName} berhasil diperbarui dan dicatat pada jejak audit.");
+        $successMsg = "Data akun {$updatedName} berhasil diperbarui dan dicatat pada jejak audit.";
+        if (!empty($result['default_pin_applied'])) {
+            $successMsg .= ' PIN default Mahasiswa Berpangkat otomatis diatur dari 6 digit tengah NIM (contoh: 2507411090 → 741109).';
+        }
+        Session::setFlash('success', $successMsg);
         $this->redirect($listUrl);
     }
 

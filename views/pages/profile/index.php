@@ -33,9 +33,14 @@ $emailValue = trim((string) ($userRecord['email'] ?? '-'));
 $nameValue = array_key_exists('name', $oldProf)
     ? (string) $oldProf['name']
     : (string) ($userRecord['name'] ?? ($userName ?? ''));
-$prodiValue = array_key_exists('prodi', $oldProf)
-    ? (string) $oldProf['prodi']
-    : (string) ($userRecord['prodi'] ?? '');
+$prodiValue = trim((string) ($userRecord['prodi'] ?? ''));
+if ($prodiValue === '') {
+    $prodiValue = '-';
+}
+$kelasValue = trim((string) ($userRecord['kelas'] ?? ''));
+if ($kelasValue === '') {
+    $kelasValue = '-';
+}
 
 $positionText = '';
 if ($posRecord !== null && !empty($posRecord['position_name'])) {
@@ -75,7 +80,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                 <div>
                     <h2 id="headingInfoAkun" class="account-card-title">Informasi Akun</h2>
                     <p class="account-card-subtitle">
-                        Perbarui nama lengkap dan program studi akun Anda.
+                        Perbarui nama lengkap akun Anda. Data akademik resmi dikelola oleh Administrator.
                     </p>
                 </div>
             </div>
@@ -146,60 +151,51 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                     <?php endif; ?>
                 </div>
 
-                <?php $isProdiLocked = ($roleKey === 'admin_prodi'); ?>
                 <div class="account-form-group">
                     <div class="account-label-row">
-                        <label for="profileProdi" class="account-form-label">
-                            Program Studi<?php if (!$isProdiLocked): ?> <span class="text-danger" aria-hidden="true">*</span><?php endif; ?>
-                        </label>
-                        <?php if ($isProdiLocked): ?>
+                        <label for="profileProdi" class="account-form-label">Program Studi</label>
+                        <span class="account-readonly-tag">
+                            <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                            Terkunci
+                        </span>
+                    </div>
+                    <input
+                        type="text"
+                        id="profileProdi"
+                        class="account-form-control"
+                        value="<?= e($prodiValue) ?>"
+                        readonly
+                        disabled
+                        aria-readonly="true"
+                    >
+                    <div class="form-text text-muted small mt-1">
+                        Program Studi hanya dapat diubah oleh Administrator melalui Manajemen Peran.
+                    </div>
+                </div>
+
+                <?php if (!$isLecturerOrAdmin): ?>
+                    <div class="account-form-group">
+                        <div class="account-label-row">
+                            <label for="profileKelas" class="account-form-label">Kelas</label>
                             <span class="account-readonly-tag">
                                 <i class="fa-solid fa-lock" aria-hidden="true"></i>
                                 Terkunci
                             </span>
-                        <?php endif; ?>
-                    </div>
-                    <?php if ($isProdiLocked): ?>
+                        </div>
                         <input
                             type="text"
-                            id="profileProdi"
-                            class="account-form-control"
-                            value="<?= e((string) ($userRecord['prodi'] ?? $prodiValue)) ?>"
+                            id="profileKelas"
+                            class="account-form-control font-mono"
+                            value="<?= e($kelasValue) ?>"
                             readonly
                             disabled
                             aria-readonly="true"
                         >
                         <div class="form-text text-muted small mt-1">
-                            Cakupan Program Studi Admin Prodi hanya dapat diubah oleh Super Admin.
+                            Kelas hanya dapat diubah oleh Administrator melalui Manajemen Peran.
                         </div>
-                    <?php else: ?>
-                        <input
-                            type="text"
-                            id="profileProdi"
-                            name="prodi"
-                            list="prodiSuggestions"
-                            class="account-form-control <?= !empty($profErrors['prodi']) ? 'is-invalid' : '' ?>"
-                            value="<?= e($prodiValue) ?>"
-                            placeholder="Contoh: Teknik Informatika"
-                            maxlength="120"
-                            required
-                            <?= !empty($profErrors['prodi']) ? 'aria-invalid="true" aria-describedby="errProfileProdi"' : '' ?>
-                        >
-                        <datalist id="prodiSuggestions">
-                            <option value="Teknik Informatika"></option>
-                            <option value="Teknik Multimedia dan Jaringan"></option>
-                            <option value="Teknik Multimedia Digital"></option>
-                            <option value="Teknik Komputer dan Jaringan"></option>
-                            <option value="Jurusan TIK"></option>
-                        </datalist>
-                    <?php endif; ?>
-                    <?php if (!empty($profErrors['prodi'])): ?>
-                        <div id="errProfileProdi" class="account-field-error" role="alert">
-                            <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
-                            <span><?= e((string) $profErrors['prodi']) ?></span>
-                        </div>
-                    <?php endif; ?>
-                </div>
+                    </div>
+                <?php endif; ?>
 
                 <?php if (in_array($roleKey, ['dosen', 'mahasiswa_berpangkat'], true)):
                     $curEstHours = $userRecord['signing_estimate_hours'] ?? null;

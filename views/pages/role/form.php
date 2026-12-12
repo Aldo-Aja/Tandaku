@@ -67,7 +67,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
             <?php endif; ?>
 
             <!-- Bagian 1: Informasi Akun -->
-            <div class="role-form-section <?= $isAdminGroup ? 'role-form-section-last' : '' ?>">
+            <div class="role-form-section <?= ($isAdminGroup || !$showPositionFields) ? 'role-form-section-last' : '' ?>" id="accountInfoSection">
                 <h2 class="role-form-section-title">1. Informasi Akun</h2>
                 <p class="role-form-section-desc">Data ini digunakan pada proses autentikasi, pelacakan dokumen, dan jejak audit sistem.</p>
 
@@ -145,56 +145,115 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                             </div>
                         </div>
                     <?php else: ?>
+                        <?php
+                        $prodiOptions = \App\Models\User::ALLOWED_PRODI_LIST;
+                        $selectedProdi = \App\Models\User::normalizeAllowedProdi($val('prodi'));
+                        $includeJurusanTikOption = ($isAdminGroup && (
+                            in_array($currentRole, ['super_admin', 'admin_jurusan'], true)
+                            || $selectedProdi === 'Jurusan TIK'
+                        ));
+                        ?>
                         <div class="role-form-field">
                             <label for="userProdi" class="role-field-label">
                                 Program Studi <span class="text-danger" aria-hidden="true">*</span>
                             </label>
-                            <input
-                                type="text"
+                            <select
                                 name="prodi"
                                 id="userProdi"
-                                list="prodiSuggestions"
-                                class="form-control role-field-control <?= $err('prodi') !== '' ? 'is-invalid' : '' ?>"
-                                value="<?= e($val('prodi')) ?>"
-                                placeholder="Contoh: Teknik Informatika"
-                                minlength="2"
-                                maxlength="120"
+                                class="form-select role-field-control <?= $err('prodi') !== '' ? 'is-invalid' : '' ?>"
                                 required
                                 <?= $err('prodi') !== '' ? 'aria-invalid="true" aria-describedby="err_prodi"' : '' ?>
                             >
-                            <datalist id="prodiSuggestions">
-                                <option value="Teknik Informatika">
-                                <option value="Teknik Multimedia dan Jaringan">
-                                <option value="Teknik Multimedia Digital">
-                                <option value="Teknik Komputer dan Jaringan">
-                                <option value="Jurusan TIK">
-                            </datalist>
+                                <option value="">-- Pilih Program Studi --</option>
+                                <?php foreach ($prodiOptions as $optProdi): ?>
+                                    <option value="<?= e($optProdi) ?>" <?= $selectedProdi === $optProdi ? 'selected' : '' ?>>
+                                        <?= e($optProdi) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                                <?php if ($includeJurusanTikOption): ?>
+                                    <option value="Jurusan TIK" <?= $selectedProdi === 'Jurusan TIK' ? 'selected' : '' ?>>
+                                        Jurusan TIK (Super Admin)
+                                    </option>
+                                <?php endif; ?>
+                            </select>
                             <?php if ($err('prodi') !== ''): ?>
                                 <div id="err_prodi" class="role-field-error" role="alert"><?= e($err('prodi')) ?></div>
                             <?php endif; ?>
                         </div>
                     <?php endif; ?>
 
-                    <?php if ($currentGroup === 'mahasiswa'): ?>
+                    <?php if ($currentGroup === 'mahasiswa'):
+                        $effectiveProdiForKelas = $isProdiLocked ? $scopedProdi : $val('prodi');
+                        $kelasPrefixInit = \App\Models\User::classPrefixForProdi($effectiveProdiForKelas);
+                        $parsedKelasInit = \App\Models\User::parseStructuredKelas($val('kelas'));
+                        $selectedSemester = $parsedKelasInit['semester'] ?? '';
+                        $selectedKelasGroup = $parsedKelasInit['group'] ?? '';
+                        if ($kelasPrefixInit === '' && $parsedKelasInit !== null) {
+                            $kelasPrefixInit = $parsedKelasInit['prefix'];
+                        }
+                        $composedKelasInit = ($kelasPrefixInit !== '' && $selectedSemester !== '' && $selectedKelasGroup !== '')
+                            ? "{$kelasPrefixInit}-{$selectedSemester}{$selectedKelasGroup}"
+                            : $val('kelas');
+                    ?>
                         <div class="role-form-field">
-                            <label for="userKelas" class="role-field-label">
+                            <label for="userKelasSemester" class="role-field-label">
                                 Kelas <span class="text-danger" aria-hidden="true">*</span>
                             </label>
                             <input
-                                type="text"
+                                type="hidden"
                                 name="kelas"
                                 id="userKelas"
-                                class="form-control role-field-control font-mono <?= $err('kelas') !== '' ? 'is-invalid' : '' ?>"
-                                value="<?= e($val('kelas')) ?>"
-                                placeholder="Contoh: TI-3A"
-                                minlength="2"
-                                maxlength="32"
-                                required
-                                <?= $err('kelas') !== '' ? 'aria-invalid="true" aria-describedby="err_kelas"' : '' ?>
+                                value="<?= e($composedKelasInit) ?>"
+                                data-locked-prodi="<?= e($isProdiLocked ? $scopedProdi : '') ?>"
                             >
+                            <div class="d-flex align-items-center gap-2">
+                                <span
+                                    id="kelasPrefixBadge"
+                                    class="role-readonly-pill font-mono flex-shrink-0 px-3"
+                                    style="min-width: 64px; justify-content: center;"
+                                    title="Kode kelas otomatis mengikuti Program Studi"
+                                ><?= e($kelasPrefixInit !== '' ? $kelasPrefixInit : '--') ?></span>
+                                <select
+                                    name="kelas_semester"
+                                    id="userKelasSemester"
+                                    class="form-select role-field-control <?= $err('kelas') !== '' ? 'is-invalid' : '' ?>"
+                                    aria-label="Semester kelas"
+                                    required
+                                    <?= $err('kelas') !== '' ? 'aria-invalid="true" aria-describedby="err_kelas"' : '' ?>
+                                >
+                                    <option value="">Semester</option>
+                                    <?php foreach (\App\Models\User::ALLOWED_SEMESTERS as $sem): ?>
+                                        <option value="<?= e($sem) ?>" <?= $selectedSemester === $sem ? 'selected' : '' ?>>
+                                            Sem <?= e($sem) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <select
+                                    name="kelas_group"
+                                    id="userKelasGroup"
+                                    class="form-select role-field-control <?= $err('kelas') !== '' ? 'is-invalid' : '' ?>"
+                                    aria-label="Kode Kelas"
+                                    required
+                                    <?= $err('kelas') !== '' ? 'aria-invalid="true" aria-describedby="err_kelas"' : '' ?>
+                                >
+                                    <option value="">Kode Kelas</option>
+                                    <?php foreach (\App\Models\User::ALLOWED_CLASS_GROUPS as $grp): ?>
+                                        <option value="<?= e($grp) ?>" <?= $selectedKelasGroup === $grp ? 'selected' : '' ?>>
+                                            <?= e($grp) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
                             <?php if ($err('kelas') !== ''): ?>
                                 <div id="err_kelas" class="role-field-error" role="alert"><?= e($err('kelas')) ?></div>
                             <?php endif; ?>
+                            <div class="role-field-hint <?= $err('kelas') !== '' ? 'd-none' : '' ?>" id="kelasPreviewHint">
+                                <?php if ($composedKelasInit !== '' && $kelasPrefixInit !== '' && $selectedSemester !== '' && $selectedKelasGroup !== ''): ?>
+                                    Kode kelas otomatis: <code class="font-mono"><?= e($composedKelasInit) ?></code>
+                                <?php else: ?>
+                                    Kode prodi otomatis mengikuti Program Studi (mis. TI-3A, TMJ-5B, RKS-1A).
+                                <?php endif; ?>
+                            </div>
                         </div>
 
                         <div class="role-form-field">
@@ -462,10 +521,26 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                     </div>
                 <?php endif; ?>
 
-                <!-- Bagian 3: PIN Otorisasi TTD -->
-                <div class="role-form-section role-form-section-last">
-                    <h2 class="role-form-section-title"><span id="pinSectionNumber"><?= $showPositionFields ? '3' : '2' ?></span>. Otorisasi PIN Tanda Tangan</h2>
-                    <p class="role-form-section-desc">PIN disimpan menggunakan hashing aman dan tidak pernah ditampilkan kembali.</p>
+                <!-- Bagian 3: PIN Otorisasi TTD (hanya untuk Dosen & Mahasiswa Berpangkat) -->
+                <div class="role-form-section role-form-section-last <?= $showPositionFields ? '' : 'd-none' ?>" id="pinFieldsSection">
+                    <h2 class="role-form-section-title"><span id="pinSectionNumber">3</span>. Otorisasi PIN Tanda Tangan</h2>
+                    <p class="role-form-section-desc">
+                        <?php if ($isDosen): ?>
+                            PIN disimpan menggunakan hashing aman dan tidak pernah ditampilkan kembali.
+                        <?php else: ?>
+                            Khusus Mahasiswa Berpangkat. PIN disimpan menggunakan hashing aman dan tidak pernah ditampilkan kembali.
+                        <?php endif; ?>
+                    </p>
+
+                    <?php if (!$isDosen): ?>
+                        <div class="role-form-notice mb-3" id="berpangkatDefaultPinNotice">
+                            <i class="fa-solid fa-circle-info me-2" aria-hidden="true"></i>
+                            <div>
+                                <span><strong>PIN Default Mahasiswa Berpangkat:</strong> Jika kolom PIN dikosongkan, sistem otomatis menetapkan PIN default dari <strong>6 digit tengah NIM</strong> — contoh: NIM <code class="font-mono">2507411090</code> menjadi PIN <code class="font-mono">741109</code>.</span>
+                                <div class="mt-1 d-none" id="nimDefaultPinPreview"></div>
+                            </div>
+                        </div>
+                    <?php endif; ?>
 
                     <div class="role-form-grid">
                         <div class="role-form-field">
@@ -481,14 +556,20 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                 pattern="\d{6}"
                                 maxlength="6"
                                 autocomplete="new-password"
-                                placeholder="<?= !empty($values['has_pin']) ? 'Kosongkan jika tidak mengubah PIN' : '6 digit angka (opsional)' ?>"
+                                placeholder="<?= !empty($values['has_pin']) ? 'Kosongkan jika tidak mengubah PIN' : ($isDosen ? '6 digit angka (opsional)' : 'Kosongkan untuk PIN default dari tengah NIM') ?>"
                                 <?= $err('pin') !== '' ? 'aria-invalid="true" aria-describedby="err_pin"' : '' ?>
                             >
                             <?php if ($err('pin') !== ''): ?>
                                 <div id="err_pin" class="role-field-error" role="alert"><?= e($err('pin')) ?></div>
                             <?php endif; ?>
                             <div class="role-field-hint <?= $err('pin') !== '' ? 'd-none' : '' ?>">
-                                <?= !empty($values['has_pin']) ? 'PIN telah terdaftar. Isi 6 digit angka hanya jika ingin mengganti PIN.' : 'Opsional. Digunakan untuk otorisasi tanda tangan 6-digit.' ?>
+                                <?php if (!empty($values['has_pin'])): ?>
+                                    PIN telah terdaftar. Isi 6 digit angka hanya jika ingin mengganti PIN.
+                                <?php elseif ($isDosen): ?>
+                                    Opsional. Digunakan untuk otorisasi tanda tangan 6-digit.
+                                <?php else: ?>
+                                    Opsional. Kosongkan untuk otomatis memakai 6 digit tengah NIM (contoh: 2507411090 &rarr; 741109).
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
