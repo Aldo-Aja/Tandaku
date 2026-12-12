@@ -376,6 +376,16 @@ class Document
                 $doc['action_label'] = 'Lihat';
                 $doc['action_url'] = '/pelacakan/detail?id=' . rawurlencode($doc['id']);
             }
+
+            if (!empty($doc['viewer_has_signed']) && strtoupper((string) ($doc['status'] ?? '')) === 'MENUNGGU TTD') {
+                $doc['display_status'] = 'SUDAH DITANDATANGANI';
+                $turnStage = trim((string) ($doc['stage'] ?? ''));
+                $turnSigner = trim((string) ($doc['signer'] ?? ''));
+                $turnParts = array_filter([$turnStage, $turnSigner], static fn(string $v): bool => $v !== '');
+                if (!empty($turnParts)) {
+                    $doc['next_turn_label'] = 'Giliran: ' . implode(' | ', $turnParts);
+                }
+            }
         }
         unset($doc);
 
@@ -1388,8 +1398,9 @@ class Document
         $title = (string) ($payload['title'] ?? 'Dokumen Pengajuan');
         $sizeLabel = (string) ($payload['size'] ?? '100 KB');
         $category = (string) ($payload['category'] ?? 'Administrasi Akademik');
-        $flowMode = 'berjenjang';
-        $isParallelFlow = false;
+        $rawFlowMode = strtolower(trim((string) ($payload['flow_mode'] ?? 'berjenjang')));
+        $flowMode = ($rawFlowMode === 'paralel') ? 'paralel' : 'berjenjang';
+        $autoVerifyAdmin = !empty($payload['auto_verify_admin']);
         $safeBaseName = trim((string) preg_replace('/[^A-Za-z0-9_\-]+/', '_', $title), '_');
         if ($safeBaseName === '') {
             $safeBaseName = 'dokumen';
@@ -1450,6 +1461,43 @@ class Document
             ]);
             $outRow = $stmt->fetch();
             $docCode = (string) ($outRow['out_doc_code'] ?? $explicitId);
+            $newDocId = (int) ($outRow['out_document_id'] ?? 0);
+
+            // Dokumen dari Template Resmi otomatis lolos verifikasi Admin dan langsung masuk antrean penandatangan
+            if ($autoVerifyAdmin && $newDocId > 0 && self::hasAdminVerifiedColumns($db)) {
+                $db->prepare("
+                    UPDATE documents
+                    SET admin_verified_at = CURRENT_TIMESTAMP,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = :doc_id
+                ")->execute([':doc_id' => $newDocId]);
+
+                $activeStepsStmt = $db->prepare("
+                    SELECT DISTINCT assigned_user_id
+                    FROM signing_steps
+                    WHERE document_id = :doc_id
+                      AND status = 'active'
+                      AND assigned_user_id IS NOT NULL
+                ");
+                $activeStepsStmt->execute([':doc_id' => $newDocId]);
+                $notifIns = $db->prepare("
+                    INSERT INTO notifications (user_id, document_id, rev_code, type, title, message, target_url)
+                    VALUES (:uid, :doc_id, NULL, 'signing', :title, :msg, :url)
+                ");
+                foreach ($activeStepsStmt->fetchAll(PDO::FETCH_COLUMN) as $assignedUid) {
+                    $signerUid = (int) $assignedUid;
+                    if ($signerUid <= 0) {
+                        continue;
+                    }
+                    $notifIns->execute([
+                        ':uid'    => $signerUid,
+                        ':doc_id' => $newDocId,
+                        ':title'  => 'Permintaan Tanda Tangan Baru',
+                        ':msg'    => "{$name} mengajukan dokumen template '{$title}' ({$docCode}) untuk ditandatangani.",
+                        ':url'    => '/pengesahan?id=' . $docCode,
+                    ]);
+                }
+            }
 
             $db->commit();
         } catch (Throwable $e) {
@@ -2191,13 +2239,18 @@ class Document
             $remainingHours = 0.0;
             $remainingStepsCount = 0;
 
+            $docFlowMode = strtolower(trim((string) ($row['flow_mode'] ?? 'berjenjang')));
+            $isParallelFlow = ($docFlowMode === 'paralel');
             $rawSteps = $stepsByDoc[$dbId] ?? [];
             $totalSigningSteps = count($rawSteps);
+            $uncompletedStepsCount = 0;
             $firstUncompletedIdx = null;
             foreach ($rawSteps as $rIdx => $rSt) {
                 if ((string) ($rSt['status'] ?? 'pending') !== 'completed') {
-                    $firstUncompletedIdx = $rIdx;
-                    break;
+                    $uncompletedStepsCount++;
+                    if ($firstUncompletedIdx === null) {
+                        $firstUncompletedIdx = $rIdx;
+                    }
                 }
             }
             foreach ($rawSteps as $idx => $st) {
@@ -2207,7 +2260,7 @@ class Document
                 }
                 $stStatus = (string) ($st['status'] ?? 'pending');
                 $isEarliestPendingStep = ($firstUncompletedIdx !== null && $idx === $firstUncompletedIdx);
-                if ($firstUncompletedIdx !== null && $idx > $firstUncompletedIdx && $stStatus === 'active') {
+                if (!$isParallelFlow && $firstUncompletedIdx !== null && $idx > $firstUncompletedIdx && $stStatus === 'active') {
                     $stStatus = 'pending';
                 }
                 $assignedUid = (int) ($st['assigned_user_id'] ?? 0);
@@ -2229,17 +2282,17 @@ class Document
                 } elseif ($stStatus === 'active') {
                     $waitHours = max(0.0, (time() - $stepStartTs) / 3600.0);
                     $runningWait = \App\Services\SigningDurationEstimator::formatDuration($waitHours, false);
-                    $stepDurationLabel = 'Menunggu ' . $runningWait . ' · Estimasi ' . $est['label'];
+                    $stepDurationLabel = 'Menunggu ' . $runningWait . ' | Estimasi ' . $est['label'];
                     $stepEstimateBasis = (string) ($est['basis_text'] ?? '');
                     $remainingHours += (float) ($est['avg_hours'] ?? \App\Services\SigningDurationEstimator::DEFAULT_SLA_HOURS);
                     $remainingStepsCount++;
                 } elseif ($stStatus === 'revision') {
-                    $stepDurationLabel = 'Perlu revisi · Estimasi ulang ' . $est['label'];
+                    $stepDurationLabel = 'Perlu revisi | Estimasi ulang ' . $est['label'];
                     $stepEstimateBasis = (string) ($est['basis_text'] ?? '');
                     $remainingHours += (float) ($est['avg_hours'] ?? \App\Services\SigningDurationEstimator::DEFAULT_SLA_HOURS);
                     $remainingStepsCount++;
                 } else {
-                    $stepDurationLabel = 'Estimasi ' . $est['label'] . ' · ' . ($est['basis_text'] ?? 'Estimasi standar SLA prodi');
+                    $stepDurationLabel = 'Estimasi ' . $est['label'] . ' | ' . ($est['basis_text'] ?? 'Estimasi standar SLA prodi');
                     $stepEstimateBasis = (string) ($est['basis_text'] ?? '');
                     $remainingHours += (float) ($est['avg_hours'] ?? \App\Services\SigningDurationEstimator::DEFAULT_SLA_HOURS);
                     $remainingStepsCount++;
@@ -2255,9 +2308,11 @@ class Document
                     'duration_label' => $stepDurationLabel,
                     'estimate_basis' => $stepEstimateBasis,
                 ];
-                if ($isEarliestPendingStep && ($stStatus === 'active' || $stStatus === 'revision')) {
-                    $currentStage = (string) $st['stage_name'];
-                    $currentSigner = (string) $st['assigned_name'];
+                if (($isParallelFlow || $isEarliestPendingStep) && ($stStatus === 'active' || $stStatus === 'revision')) {
+                    if ($isEarliestPendingStep || $currentStage === '') {
+                        $currentStage = (string) $st['stage_name'];
+                        $currentSigner = (string) $st['assigned_name'];
+                    }
                     if ($stStatus === 'active') {
                         $activeParallelSigners[] = [
                             'stage' => (string) $st['stage_name'],
@@ -2266,13 +2321,14 @@ class Document
                     }
                     if ($stStatus === 'active' && $viewerUserId > 0 && $assignedUid === $viewerUserId && $ownerUserId !== $viewerUserId) {
                         $isActiveSigner = true;
-                        $isFinalStep = ($idx === ($totalSigningSteps - 1));
+                        $isFinalStep = $isParallelFlow
+                            ? ($uncompletedStepsCount <= 1)
+                            : ($idx === ($totalSigningSteps - 1));
                     }
                 }
             }
 
-            $docFlowMode = strtolower(trim((string) ($row['flow_mode'] ?? 'berjenjang')));
-            if ($docFlowMode === 'paralel' && $status !== 'SELESAI' && $status !== 'PERLU REVISI' && count($activeParallelSigners) > 1) {
+            if ($isParallelFlow && $status !== 'SELESAI' && $status !== 'PERLU REVISI' && count($activeParallelSigners) > 1) {
                 $currentStage = 'Paralel: ' . count($activeParallelSigners) . ' Menunggu';
                 $currentSigner = implode(', ', array_map(
                     static fn(array $s): string => $s['actor'],
@@ -2371,6 +2427,23 @@ class Document
                 $adminVerifiedDisplay = date('d-m-Y H:i', $avTs);
             }
 
+            $viewerHasSigned = false;
+            if ($viewerUserId > 0) {
+                foreach ($rawSteps as $sRowCheck) {
+                    if ((int) ($sRowCheck['assigned_user_id'] ?? 0) === $viewerUserId && (string) ($sRowCheck['status'] ?? '') === 'completed') {
+                        $viewerHasSigned = true;
+                        break;
+                    }
+                }
+            }
+
+            $displayStatus = $status;
+            if ($hasAdminVerCols && !$isAdminVerified && strtoupper($status) === 'MENUNGGU TTD') {
+                $displayStatus = 'MENUNGGU ACC ADMIN';
+                $currentStage = 'Verifikasi Admin';
+                $currentSigner = 'Menunggu ACC Admin';
+            }
+
             $results[] = [
                 'db_id'             => $dbId,
                 'id'                => $docCode,
@@ -2397,6 +2470,8 @@ class Document
                 'stage'                     => $currentStage,
                 'signer'                    => $currentSigner,
                 'status'                    => $status,
+                'display_status'            => $displayStatus,
+                'viewer_has_signed'         => $viewerHasSigned,
                 'admin_verified'            => $isAdminVerified,
                 'admin_verified_at'         => $adminVerifiedDisplay,
                 'admin_verified_by'         => $isAdminVerified && isset($row['admin_verified_by']) ? (int) $row['admin_verified_by'] : null,

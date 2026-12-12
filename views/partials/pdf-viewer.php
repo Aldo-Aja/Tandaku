@@ -113,7 +113,7 @@ $anchorJson = (string) json_encode($resolvedAnchor, JSON_UNESCAPED_SLASHES | JSO
                 <div class="signing-sig-placement-info">
                     <i class="fa-solid fa-up-down-left-right" aria-hidden="true"></i>
                     <span>
-                        Geser &amp; ubah ukuran kotak TTD pada dokumen &mdash;
+                        Geser &amp; ubah ukuran kotak TTD pada dokumen,
                         <strong id="sigPlacementPageBadge">Posisi: Halaman 1</strong>
                     </span>
                 </div>

@@ -39,6 +39,11 @@ class RevisionController extends Controller
                 $this->redirect('/revisi');
                 return;
             }
+            // Tandai otomatis notifikasi terkait dokumen revisi ini sebagai sudah dibaca
+            $currentUid = Auth::id();
+            if ($currentUid !== null && $currentUid > 0) {
+                \App\Models\Notification::markReadByDocument($currentUid, (string) ($matchedTarget['doc_id'] ?? ''), (int) ($matchedTarget['document_db_id'] ?? 0));
+            }
         } else {
             $matchedTarget = null;
         }

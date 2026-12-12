@@ -261,7 +261,7 @@ $initialNoteValue = (string) ($activeRev['student_note'] ?? '');
                                     >
                                     <span class="revision-upload-title" id="dropzoneEmptyTitle">Unggah Dokumen</span>
                                     <span class="revision-upload-hint <?= $isSelesai ? 'd-none' : '' ?>" id="dropzoneEmptyHint">
-                                        Klik atau seret berkas PDF perbaikan ke sini · Maksimal <?= e($uploadLimitLabel) ?>
+                                        Klik atau seret berkas PDF perbaikan ke sini | Maksimal <?= e($uploadLimitLabel) ?>
                                     </span>
                                 </div>
 

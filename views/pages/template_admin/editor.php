@@ -254,7 +254,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const metaLine = document.createElement('div');
             metaLine.className = 'text-muted font-mono tpl-field-meta';
             metaLine.style.fontSize = '11px';
-            metaLine.textContent = `x:${(f.x * 100).toFixed(1)}% y:${(f.y * 100).toFixed(1)}% · ${sizePt}pt`;
+            metaLine.textContent = `x:${(f.x * 100).toFixed(1)}% y:${(f.y * 100).toFixed(1)}% | ${sizePt}pt`;
 
             infoCol.appendChild(titleLine);
             infoCol.appendChild(metaLine);
@@ -289,7 +289,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 f.size = clampFontPt(raw);
                 jsonInput.value = JSON.stringify(fields);
                 if (metaLine) {
-                    metaLine.textContent = `x:${(f.x*100).toFixed(1)}% y:${(f.y*100).toFixed(1)}% · ${f.size}pt`;
+                    metaLine.textContent = `x:${(f.x*100).toFixed(1)}% y:${(f.y*100).toFixed(1)}% | ${f.size}pt`;
                 }
                 renderPins();
             });
@@ -560,7 +560,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             syncJson();
             setAutoMsg(`${detected.length} posisi token terdeteksi otomatis! Anda dapat menggeser atau menghapus token yang tidak diperlukan.`, true);
         } else {
-            setAutoMsg('Penanda/kolom kosong tidak ditemukan — silakan tambah & geser token secara manual.', false);
+            setAutoMsg('Penanda/kolom kosong tidak ditemukan, silakan tambah & geser token secara manual.', false);
         }
     });
 

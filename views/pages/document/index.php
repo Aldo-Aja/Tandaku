@@ -195,6 +195,11 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
         </div>
 
         <div class="doc-filter-actions">
+            <?php partial('filter-result-badge', [
+                'hasFilter' => !empty($hasFilters),
+                'total'     => (int) ($pag['total'] ?? count($documents ?? [])),
+                'unit'      => 'berkas',
+            ]); ?>
             <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
         </div>
 
@@ -241,7 +246,7 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                         <article class="mob-doc-item">
                             <div class="mob-doc-item-top">
                                 <span class="mob-doc-code font-mono"><?= e($docId) ?></span>
-                                <?php partial('status-badge', ['status' => $doc['status']]); ?>
+                                <?php partial('status-badge', ['status' => $doc['display_status'] ?? $doc['status']]); ?>
                             </div>
                             <a href="<?= e($trackingHref) ?>" class="mob-doc-title">
                                 <?= e($doc['title']) ?>
@@ -348,7 +353,7 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
                                 </td>
 
                                 <td class="text-center">
-                                    <?php partial('status-badge', ['status' => $doc['status']]); ?>
+                                    <?php partial('status-badge', ['status' => $doc['display_status'] ?? $doc['status']]); ?>
                                 </td>
 
                                 <td class="text-center">

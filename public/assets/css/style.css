@@ -2938,6 +2938,28 @@ table .role-status-badge {
 .doc-filter-actions {
   display: flex;
   align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.doc-filter-result-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 4px;
+  background-color: rgba(94, 74, 227, 0.08);
+  border: 1px solid var(--color-primary-border, #C7D2FE);
+  color: var(--color-primary, #5E4AE3);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.doc-filter-result-badge strong {
+  font-weight: 700;
 }
 
 .btn-doc-filter-reset {

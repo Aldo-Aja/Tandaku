@@ -176,6 +176,11 @@ $hasAnyFilter = !empty($preservedParams);
             </div>
 
             <div class="doc-filter-actions">
+                <?php partial('filter-result-badge', [
+                    'hasFilter' => !empty($preservedParams),
+                    'total'     => (int) ($pag['total'] ?? count($auditLogs ?? [])),
+                    'unit'      => 'log',
+                ]); ?>
                 <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
             </div>
         </form>
@@ -195,16 +200,15 @@ $hasAnyFilter = !empty($preservedParams);
                     <tbody>
                         <?php if (empty($auditLogs)): ?>
                             <tr>
-                                <td colspan="5" class="text-center py-5 text-muted">
-                                    <i class="fa-solid fa-link-slash fa-2x mb-2 text-muted" aria-hidden="true"></i>
-                                    <p class="mb-2">
-                                        <?= $hasAnyFilter
+                                <td colspan="5" class="document-empty-cell">
+                                    <?php partial('empty-state', [
+                                        'title'      => 'Belum Ada Catatan Audit',
+                                        'subtitle'   => $hasAnyFilter
                                             ? 'Tidak ada catatan audit yang sesuai dengan pencarian atau filter yang dipilih.'
-                                            : 'Belum ada riwayat catatan audit tercatat.' ?>
-                                    </p>
-                                    <?php if ($hasAnyFilter): ?>
-                                        <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang Filter</a>
-                                    <?php endif; ?>
+                                            : 'Belum ada riwayat catatan audit tercatat di sistem.',
+                                        'resetUrl'   => $hasAnyFilter ? $resetUrl : '',
+                                        'resetLabel' => 'Atur Ulang Filter',
+                                    ]); ?>
                                 </td>
                             </tr>
                         <?php else: ?>

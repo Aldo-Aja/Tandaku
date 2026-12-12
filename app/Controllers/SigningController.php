@@ -148,6 +148,12 @@ class SigningController extends Controller
             return;
         }
 
+        // Tandai otomatis notifikasi terkait dokumen ini sebagai sudah dibaca
+        $currentUid = Auth::id();
+        if ($currentUid !== null && $currentUid > 0) {
+            \App\Models\Notification::markReadByDocument($currentUid, (string) ($doc['id'] ?? ''), (int) ($doc['db_id'] ?? 0));
+        }
+
         $pinState = 'empty';
 
         $oldRejectForm = Session::get('_old_reject_form', []);
@@ -511,11 +517,14 @@ class SigningController extends Controller
                 $docStampBin = $docStampAsset['bin'];
                 $existingBatchStamps = Document::signatureStampsForDocument((int) ($docItem['db_id'] ?? 0));
                 $batchLockedWidth = $this->resolveLockedSignatureWidth($existingBatchStamps);
+                // Fallback zona aman: pojok kanan bawah halaman terakhir dokumen jika nama penandatangan tidak terdeteksi
+                $docRawBytes = $this->resolveSourcePdfBytes($docItem, $user);
+                $docTotalPages = max(1, count(\App\Services\HashMachine::extractDeterministicPages($docRawBytes)));
                 $docPlacement = [
                     'image' => $docStampAsset['data_uri'],
-                    'page'  => 1,
-                    'x'     => 0.62,
-                    'y'     => 0.74,
+                    'page'  => $docTotalPages,
+                    'x'     => 0.68,
+                    'y'     => 0.78,
                     'w'     => $batchLockedWidth ?? $this->computeNaturalSignatureWidth($docStampBin),
                 ];
 

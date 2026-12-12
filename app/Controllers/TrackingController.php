@@ -47,6 +47,12 @@ class TrackingController extends Controller
             return;
         }
 
+        // Tandai otomatis notifikasi terkait dokumen ini sebagai sudah dibaca
+        $currentUid = Auth::id();
+        if ($currentUid !== null && $currentUid > 0) {
+            \App\Models\Notification::markReadByDocument($currentUid, (string) ($document['id'] ?? ''), (int) ($document['db_id'] ?? 0));
+        }
+
         $document['author'] = $document['owner'] ?? $userName;
 
         $fromParam = is_string($_GET['from'] ?? null) ? trim($_GET['from']) : '';

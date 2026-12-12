@@ -90,7 +90,7 @@ $computeInitials = static function (string $name): string {
                         >
                         <div class="verif-dropzone-text-group">
                             <span class="verif-dropzone-primary">Klik atau seret dokumen ke sini</span>
-                            <span class="verif-dropzone-hint">Berkas PDF resmi Tandaku &middot; Maksimal 2 MB</span>
+                            <span class="verif-dropzone-hint">Berkas PDF resmi Tandaku | Maksimal 2 MB</span>
                         </div>
                     </div>
                     <div class="verif-selected-file d-none" id="verifSelectedFile">

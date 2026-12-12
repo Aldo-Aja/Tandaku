@@ -712,17 +712,33 @@ BEGIN
         RAISE EXCEPTION 'Dokumen tidak tersedia untuk disahkan atau belum diterima oleh Admin.';
     END IF;
 
-    SELECT *
-    INTO v_active_step
-    FROM signing_steps
-    WHERE document_id = v_doc.id
-      AND status <> 'completed'
-    ORDER BY step_order ASC
-    LIMIT 1
-    FOR UPDATE;
+    IF LOWER(TRIM(COALESCE(v_doc.flow_mode, 'berjenjang'))) = 'paralel' THEN
+        SELECT *
+        INTO v_active_step
+        FROM signing_steps
+        WHERE document_id = v_doc.id
+          AND assigned_user_id = p_signer_user_id
+          AND status = 'active'
+        ORDER BY step_order ASC
+        LIMIT 1
+        FOR UPDATE;
 
-    IF NOT FOUND OR v_active_step.status <> 'active' OR v_active_step.assigned_user_id <> p_signer_user_id THEN
-        RAISE EXCEPTION 'Belum giliran Anda. Penandatanganan wajib mengikuti urutan tahap yang ditentukan.';
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Tahap Anda sudah disahkan atau Anda tidak ditugaskan pada dokumen ini.';
+        END IF;
+    ELSE
+        SELECT *
+        INTO v_active_step
+        FROM signing_steps
+        WHERE document_id = v_doc.id
+          AND status <> 'completed'
+        ORDER BY step_order ASC
+        LIMIT 1
+        FOR UPDATE;
+
+        IF NOT FOUND OR v_active_step.status <> 'active' OR v_active_step.assigned_user_id <> p_signer_user_id THEN
+            RAISE EXCEPTION 'Belum giliran Anda. Penandatanganan wajib mengikuti urutan tahap yang ditentukan.';
+        END IF;
     END IF;
 
     -- Validasi jabatan aktif untuk Mahasiswa Berpangkat (AGENTS.md §6.4)

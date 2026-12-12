@@ -3,9 +3,7 @@ $topbarSearchValue = is_string($_GET['q'] ?? null) ? $_GET['q'] : '';
 $topbarSearchAction = (isset($searchAction) && is_string($searchAction) && $searchAction !== '')
     ? $searchAction
     : '/dokumen';
-$topbarSearchPlaceholder = (isset($searchPlaceholder) && is_string($searchPlaceholder) && $searchPlaceholder !== '')
-    ? $searchPlaceholder
-    : 'Cari dokumen, kode, atau hash...';
+$topbarSearchPlaceholder = 'Cari dokumen';
 $topbarHiddenParams = (isset($hiddenParams) && is_array($hiddenParams)) ? $hiddenParams : [];
 $hasActiveSearch = trim($topbarSearchValue) !== '';
 ?>

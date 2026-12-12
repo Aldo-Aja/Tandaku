@@ -253,8 +253,50 @@
             }
         }
 
+        const BULK_STORAGE_KEY = 'tandaku_bulk_selected_ids_v1';
+        function loadStoredBulkIds() {
+            try {
+                const raw = sessionStorage.getItem(BULK_STORAGE_KEY);
+                const arr = raw ? JSON.parse(raw) : [];
+                return new Set(Array.isArray(arr) ? arr.map(String).filter(Boolean) : []);
+            } catch (_e) {
+                return new Set();
+            }
+        }
+        function saveStoredBulkIds(idSet) {
+            try {
+                sessionStorage.setItem(BULK_STORAGE_KEY, JSON.stringify(Array.from(idSet)));
+            } catch (_e) {}
+        }
+        function clearStoredBulkIds() {
+            try {
+                sessionStorage.removeItem(BULK_STORAGE_KEY);
+            } catch (_e) {}
+        }
+
+        const selectedBulkIds = loadStoredBulkIds();
+        // Pulihkan centang lintas halaman bila masih dalam mode TTD Massal
+        if (isBulkMode) {
+            rowCheckboxes.forEach((cb) => {
+                if (selectedBulkIds.has(String(cb.value || ''))) {
+                    cb.checked = true;
+                } else if (cb.checked) {
+                    selectedBulkIds.add(String(cb.value || ''));
+                }
+                syncRowVisual(cb);
+            });
+            saveStoredBulkIds(selectedBulkIds);
+        } else {
+            clearStoredBulkIds();
+            selectedBulkIds.clear();
+        }
+
+        function getSelectedBulkCount() {
+            return selectedBulkIds.size;
+        }
+
         function syncBulkState() {
-            const checkedCount = rowCheckboxes.filter((cb) => Boolean(cb.checked)).length;
+            const checkedCount = getSelectedBulkCount();
             const hasSelection = isBulkMode && checkedCount > 0;
 
             antreanTable.classList.toggle('is-bulk-mode', isBulkMode);
@@ -307,7 +349,7 @@
         }
 
         function openBulkPinModal() {
-            const checkedCount = rowCheckboxes.filter((cb) => Boolean(cb.checked)).length;
+            const checkedCount = getSelectedBulkCount();
             if (checkedCount === 0) {
                 return;
             }
@@ -332,6 +374,15 @@
                 if (!isBulkMode) {
                     isBulkMode = true;
                 }
+                const docVal = String(cb.value || '');
+                if (docVal !== '') {
+                    if (cb.checked) {
+                        selectedBulkIds.add(docVal);
+                    } else {
+                        selectedBulkIds.delete(docVal);
+                    }
+                    saveStoredBulkIds(selectedBulkIds);
+                }
                 syncRowVisual(cb);
                 syncBulkState();
             });
@@ -339,7 +390,7 @@
 
         if (btnBulkSignToggle) {
             btnBulkSignToggle.addEventListener('click', () => {
-                const checkedCount = rowCheckboxes.filter((cb) => Boolean(cb.checked)).length;
+                const checkedCount = getSelectedBulkCount();
 
                 if (!isBulkMode) {
                     isBulkMode = true;
@@ -349,6 +400,8 @@
 
                 if (checkedCount === 0) {
                     isBulkMode = false;
+                    clearStoredBulkIds();
+                    selectedBulkIds.clear();
                     rowCheckboxes.forEach((cb) => {
                         cb.checked = false;
                         syncRowVisual(cb);
@@ -406,7 +459,7 @@
                 return;
             }
 
-            const checkedCount = rowCheckboxes.filter((cb) => Boolean(cb.checked)).length;
+            const checkedCount = getSelectedBulkCount();
             if (checkedCount === 0) {
                 e.preventDefault();
                 if (bulkPinController) {
@@ -414,6 +467,21 @@
                 }
                 return;
             }
+
+            // Sisipkan doc_ids[] dari halaman lain yang tersimpan di sessionStorage
+            bulkSignForm.querySelectorAll('input.bulk-cross-page-id').forEach((el) => el.remove());
+            const onPageChecked = new Set(rowCheckboxes.filter((cb) => cb.checked).map((cb) => String(cb.value || '')));
+            selectedBulkIds.forEach((id) => {
+                if (!onPageChecked.has(id)) {
+                    const hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = 'doc_ids[]';
+                    hidden.value = id;
+                    hidden.className = 'bulk-cross-page-id';
+                    bulkSignForm.appendChild(hidden);
+                }
+            });
+            clearStoredBulkIds();
 
             if (bulkPinController) {
                 bulkPinController.sync();
@@ -1523,7 +1591,7 @@
                 desc = `Otomatis pada kolom ${shortLabel} (Hal. ${box.page})`;
             }
             if (anchorCandidates.length > 1) {
-                desc += ` · Lokasi ${idx + 1}/${anchorCandidates.length}`;
+                desc += ` | Lokasi ${idx + 1}/${anchorCandidates.length}`;
             }
 
             updateAutoDetectStatusUI('matched', desc);
@@ -1549,8 +1617,8 @@
 
             const msg =
                 fallbackReason === 'scanned_pdf'
-                    ? `PDF hasil pindai (tanpa lapisan teks) — diletakkan di Hal. ${fb.page}, silakan geser manual`
-                    : `Nama/jabatan tidak terdeteksi — diletakkan di kanan bawah Hal. ${fb.page}, silakan sesuaikan`;
+                    ? `PDF hasil pindai (tanpa lapisan teks), diletakkan di Hal. ${fb.page}, silakan geser manual`
+                    : `Nama/jabatan tidak terdeteksi, diletakkan di kanan bawah Hal. ${fb.page}, silakan sesuaikan`;
             updateAutoDetectStatusUI('fallback', msg);
 
             if (currentPage !== fb.page) {
@@ -1740,7 +1808,7 @@
                 updatePdfControls(true);
             } catch (_err) {
                 isScanningAnchors = false;
-                if (canPlaceSignature) updateAutoDetectStatusUI('fallback', 'Pratinjau PDF gagal dimuat — posisi bawaan aktif');
+                if (canPlaceSignature) updateAutoDetectStatusUI('fallback', 'Pratinjau PDF gagal dimuat, posisi bawaan aktif');
                 if (pdfRenderStatus) {
                     pdfRenderStatus.classList.remove('d-none');
                     pdfRenderStatus.innerHTML = '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>Pratinjau PDF asli tidak dapat dimuat.</span>';

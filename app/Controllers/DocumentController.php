@@ -23,10 +23,12 @@ class DocumentController extends Controller
         'Kegiatan & Lomba',
         'Kemahasiswaan',
         'Penelitian',
+        'Lainnya',
     ];
 
     private const ALLOWED_FLOW_MODES = [
         'berjenjang' => 'Berjenjang (Sekuensial)',
+        'paralel'    => 'Paralel (Bersamaan)',
     ];
 
     // Halaman arsip dan daftar dokumen
@@ -230,10 +232,14 @@ class DocumentController extends Controller
         $safeSlug = preg_replace('/[^a-z0-9\-]+/', '-', strtolower($matched['slug']));
         $fileName = 'Template_' . trim((string) $safeSlug, '-') . '.pdf';
 
+        $isInline = ($this->scalarInput($_GET, 'inline') === '1');
+        $disposition = $isInline ? 'inline' : 'attachment';
+
         header('Content-Type: application/pdf');
-        header('Content-Disposition: attachment; filename="' . $fileName . '"');
+        header('Content-Disposition: ' . $disposition . '; filename="' . $fileName . '"');
         header('Content-Length: ' . strlen($pdfBytes));
         header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store, max-age=0');
         echo $pdfBytes;
         exit;
     }
@@ -301,11 +307,12 @@ class DocumentController extends Controller
             : max(1, (int) round($byteLen / 1024)) . ' KB';
 
         $doc = Document::recordSubmission($user, [
-            'title'       => $matchedTemplate['title'],
-            'category'    => $matchedTemplate['doc_category'],
-            'signers'     => $matchedTemplate['signer_ids'],
-            'size'        => $sizeLabel,
-            'stored_file' => $storedName,
+            'title'             => $matchedTemplate['title'],
+            'category'          => $matchedTemplate['doc_category'],
+            'signers'           => $matchedTemplate['signer_ids'],
+            'size'              => $sizeLabel,
+            'stored_file'       => $storedName,
+            'auto_verify_admin' => true,
         ]);
         $docId = $doc['id'];
 
@@ -419,9 +426,14 @@ class DocumentController extends Controller
 
         $title = $this->scalarInput($_POST, 'title');
         $rawCategory = $this->scalarInput($_POST, 'category');
-        $category = in_array($rawCategory, self::ALLOWED_SUBMISSION_CATEGORIES, true)
-            ? $rawCategory
-            : 'Administrasi Akademik';
+        $customCategory = trim($this->scalarInput($_POST, 'category_custom'));
+        if ($rawCategory === 'Lainnya') {
+            $category = $customCategory !== '' ? mb_substr($customCategory, 0, 80, 'UTF-8') : 'Lainnya';
+        } else {
+            $category = in_array($rawCategory, self::ALLOWED_SUBMISSION_CATEGORIES, true)
+                ? $rawCategory
+                : 'Administrasi Akademik';
+        }
         $rawFlowMode = $this->scalarInput($_POST, 'flow_mode');
         $flowMode = array_key_exists($rawFlowMode, self::ALLOWED_FLOW_MODES)
             ? $rawFlowMode
@@ -1016,21 +1028,14 @@ class DocumentController extends Controller
         return $enriched;
     }
 
-    // Pratinjau berkas PDF inline setelah otorisasi pemilik / penandatangan terverifikasi (GET /dokumen/pratinjau?id=...)
+    // Pratinjau berkas PDF inline setelah otorisasi pemilik / penandatangan / admin verifikator terverifikasi (GET /dokumen/pratinjau?id=...)
     public function preview(): void
     {
         Auth::requireAuth();
 
         $user = Auth::user();
         $userRole = $user['role'] ?? 'mahasiswa';
-
-        // Admin (Super Admin & Admin Prodi) hanya metadata & audit, tidak boleh melihat/mendekripsi isi dokumen
-        if (Document::isAdminRole($userRole)) {
-            http_response_code(403);
-            header('Content-Type: text/plain; charset=utf-8');
-            echo 'Akses ditolak: Admin hanya dapat melihat metadata dokumen, bukan isi berkas.';
-            exit;
-        }
+        $isAdmin = Document::isAdminRole($userRole);
 
         $docId = $this->scalarInput($_GET, 'id');
         $doc = Document::findForUser($docId, $user);
@@ -1043,7 +1048,8 @@ class DocumentController extends Controller
         }
 
         $requestedFile = $this->scalarInput($_GET, 'file');
-        $resolved = $this->resolveDocumentPdf($doc, $requestedFile);
+        // Admin hanya meninjau PDF pengajuan asli (tanpa mendekripsi berkas final .enc)
+        $resolved = $this->resolveDocumentPdf($doc, $requestedFile, !$isAdmin);
         if (!$resolved['ok']) {
             http_response_code(422);
             header('Content-Type: text/plain; charset=utf-8');
@@ -1280,7 +1286,7 @@ class DocumentController extends Controller
      *
      * @return array{ok: bool, bytes: string, filename: string, error: string}
      */
-    private function resolveDocumentPdf(array $doc, string $requestedFile = ''): array
+    private function resolveDocumentPdf(array $doc, string $requestedFile = '', bool $allowDecrypt = true): array
     {
         $selectedEntry = $doc['files'][0] ?? null;
         if ($requestedFile !== '') {
@@ -1302,7 +1308,8 @@ class DocumentController extends Controller
         }
 
         if (
-            !empty($doc['encrypted_file'])
+            $allowDecrypt
+            && !empty($doc['encrypted_file'])
             && !empty($doc['encrypted_key'])
             && !empty($doc['iv'])
             && !empty($doc['auth_tag'])

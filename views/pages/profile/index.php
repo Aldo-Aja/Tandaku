@@ -59,7 +59,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                 <i class="fa-solid fa-id-badge" aria-hidden="true"></i>
                 <span><?= e($roleLabel) ?></span>
                 <?php if ($positionText !== ''): ?>
-                    <span class="font-mono">· <?= e($positionText) ?></span>
+                    <span class="font-mono">| <?= e($positionText) ?></span>
                 <?php endif; ?>
             </div>
         </div>
@@ -200,6 +200,49 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                         </div>
                     <?php endif; ?>
                 </div>
+
+                <?php if (in_array($roleKey, ['dosen', 'mahasiswa_berpangkat'], true)):
+                    $curEstHours = $userRecord['signing_estimate_hours'] ?? null;
+                    $curEstVal = ($curEstHours !== null && is_numeric($curEstHours) && (float) $curEstHours > 0)
+                        ? (string) (float) $curEstHours
+                        : '';
+                    $curEstNote = (string) ($userRecord['signing_estimate_note'] ?? '');
+                    $estPresets = [
+                        ''   => 'Gunakan SLA Standar Prodi (3 Hari)',
+                        '1'  => '± 1 Jam',
+                        '3'  => '± 3 Jam',
+                        '6'  => '± 6 Jam',
+                        '12' => '± 12 Jam',
+                        '24' => '± 1 Hari (24 Jam)',
+                        '48' => '± 2 Hari (48 Jam)',
+                        '72' => '± 3 Hari (72 Jam)',
+                    ];
+                ?>
+                    <div class="account-form-group">
+                        <label for="profileSigningEstimate" class="account-form-label">
+                            Estimasi Waktu Tanda Tangan Anda
+                        </label>
+                        <select id="profileSigningEstimate" name="signing_estimate_hours" class="account-form-control">
+                            <?php foreach ($estPresets as $hVal => $hLabel):
+                                $hValStr = (string) $hVal;
+                            ?>
+                                <option value="<?= e($hValStr) ?>" <?= $curEstVal === $hValStr ? 'selected' : '' ?>><?= e($hLabel) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <input
+                            type="text"
+                            id="profileSigningEstimateNote"
+                            name="signing_estimate_note"
+                            class="account-form-control mt-2"
+                            maxlength="120"
+                            placeholder="Catatan ketersediaan (opsional, mis. TTD setiap hari kerja pukul 15.00)"
+                            value="<?= e($curEstNote) ?>"
+                        >
+                        <div class="form-text text-muted small mt-1">
+                            Estimasi ini ditampilkan langsung kepada mahasiswa saat memilih Anda sebagai penandatangan &amp; di halaman pelacakan.
+                        </div>
+                    </div>
+                <?php endif; ?>
 
                 <div class="account-form-footer">
                     <button type="submit" class="btn-account-primary" data-submit-loading="Menyimpan...">

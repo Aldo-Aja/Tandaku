@@ -74,7 +74,7 @@
         <section class="auth-login-card" aria-label="Formulir Masuk Tandaku">
             <div class="auth-login-card-head">
                 <h1 class="auth-title">Masuk ke Tandaku</h1>
-                <p class="auth-subtitle">Selamat Datang di Tandaku · Jurusan TIK PNJ</p>
+                <p class="auth-subtitle">Selamat Datang di Tandaku | Jurusan TIK PNJ</p>
             </div>
 
             <?php partial('alert'); ?>
@@ -283,6 +283,44 @@
                 });
                 </script>
             <?php endif; ?>
+
+            <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                var loginForm = document.getElementById('loginForm');
+                if (!loginForm) return;
+                loginForm.addEventListener('submit', function (e) {
+                    var mtInput = loginForm.querySelector('input[name="mtcaptcha-verifiedtoken"]');
+                    var recaptchaBox = loginForm.querySelector('.g-recaptcha');
+                    var captchaMissing = false;
+                    var msg = '';
+                    if (mtInput && mtInput.value.trim() === '') {
+                        captchaMissing = true;
+                        msg = 'Silakan selesaikan verifikasi kode CAPTCHA terlebih dahulu.';
+                    } else if (recaptchaBox && typeof grecaptcha !== 'undefined' && typeof grecaptcha.getResponse === 'function' && grecaptcha.getResponse() === '') {
+                        captchaMissing = true;
+                        msg = 'Silakan selesaikan verifikasi "Saya bukan robot" terlebih dahulu.';
+                    }
+                    if (captchaMissing) {
+                        e.preventDefault();
+                        var errEl = document.getElementById('loginCaptchaClientErr');
+                        if (!errEl) {
+                            errEl = document.createElement('div');
+                            errEl.id = 'loginCaptchaClientErr';
+                            errEl.className = 'alert alert-danger py-2 px-3 small mt-2 mb-2';
+                            errEl.setAttribute('role', 'alert');
+                            var captchaAnchor = loginForm.querySelector('.captcha-wrapper, .mtcaptcha, .g-recaptcha');
+                            if (captchaAnchor && captchaAnchor.parentNode) {
+                                captchaAnchor.parentNode.insertBefore(errEl, captchaAnchor.nextSibling);
+                            } else {
+                                loginForm.prepend(errEl);
+                            }
+                        }
+                        errEl.textContent = msg;
+                        errEl.classList.remove('d-none');
+                    }
+                });
+            });
+            </script>
 
             <div class="auth-footer-note">
                 <span>Ingin memeriksa keabsahan berkas?</span>

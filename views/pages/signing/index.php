@@ -172,6 +172,11 @@ if ($isAdmin):
             </div>
 
             <div class="doc-filter-actions">
+                <?php partial('filter-result-badge', [
+                    'hasFilter' => !empty($hasFilters),
+                    'total'     => (int) ($pag['total'] ?? count($adminDocs)),
+                    'unit'      => 'berkas',
+                ]); ?>
                 <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
             </div>
         </form>
@@ -229,7 +234,7 @@ if ($isAdmin):
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <?php partial('status-badge', ['status' => $doc['status']]); ?>
+                                    <?php partial('status-badge', ['status' => $doc['display_status'] ?? $doc['status']]); ?>
                                     <?php if (!empty($doc['days_waiting'])): ?>
                                         <div class="admin-sla-subtext <?= !empty($doc['sla_alert']) ? 'is-overdue' : '' ?>">
                                             <?= e($doc['days_waiting']) ?>
@@ -529,6 +534,11 @@ $statusOptions = [
             </div>
 
             <div class="doc-filter-actions">
+                <?php partial('filter-result-badge', [
+                    'hasFilter' => !empty($hasFilters),
+                    'total'     => (int) ($pag['total'] ?? count($docsList)),
+                    'unit'      => 'berkas',
+                ]); ?>
                 <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset" id="queueResetLink">Atur Ulang</a>
             </div>
         </form>
@@ -656,7 +666,12 @@ $statusOptions = [
                                     </td>
 
                                     <td class="text-center antrean-status-cell">
-                                        <?php partial('status-badge', ['status' => $doc['status']]); ?>
+                                        <?php partial('status-badge', ['status' => $doc['display_status'] ?? $doc['status']]); ?>
+                                        <?php if (!empty($doc['next_turn_label'])): ?>
+                                            <div class="text-muted mt-1" style="font-size: 11px; line-height: 1.3;">
+                                                <?= e($doc['next_turn_label']) ?>
+                                            </div>
+                                        <?php endif; ?>
                                     </td>
 
                                     <td class="text-center antrean-aksi-cell <?= $isBulkMode ? 'd-none' : '' ?>">

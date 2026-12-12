@@ -121,22 +121,29 @@ $sortOptions = [
             </div>
 
             <div class="doc-filter-actions">
+                <?php partial('filter-result-badge', [
+                    'hasFilter' => (($activeFilters['q'] ?? '') !== '' || ($activeFilters['prodi'] ?? '') !== ''),
+                    'total'     => (int) ($pag['total'] ?? count($signerDurations ?? [])),
+                    'unit'      => 'dosen',
+                ]); ?>
                 <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
             </div>
         </form>
 
         <div class="card-body p-0">
             <?php if (empty($signerDurations)): ?>
-                <div class="audit-signer-empty text-center">
-                    <i class="fa-regular fa-clock fa-2x mb-2 text-muted d-block" aria-hidden="true"></i>
-                    <p class="mb-2">
-                        <?= (($activeFilters['q'] ?? '') !== '' || ($activeFilters['prodi'] ?? '') !== '')
+                <div class="py-4">
+                    <?php
+                    $hasSignerFilter = (($activeFilters['q'] ?? '') !== '' || ($activeFilters['prodi'] ?? '') !== '');
+                    partial('empty-state', [
+                        'title'      => 'Belum Ada Data Penandatangan',
+                        'subtitle'   => $hasSignerFilter
                             ? 'Tidak ada dosen penandatangan yang sesuai dengan filter saat ini.'
-                            : 'Belum ada riwayat pengesahan selesai untuk menghitung rata-rata durasi TTD per dosen.' ?>
-                    </p>
-                    <?php if (($activeFilters['q'] ?? '') !== '' || ($activeFilters['prodi'] ?? '') !== ''): ?>
-                        <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang Filter</a>
-                    <?php endif; ?>
+                            : 'Belum ada riwayat pengesahan selesai untuk menghitung rata-rata durasi TTD per dosen.',
+                        'resetUrl'   => $hasSignerFilter ? $resetUrl : '',
+                        'resetLabel' => 'Atur Ulang Filter',
+                    ]);
+                    ?>
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
@@ -154,7 +161,7 @@ $sortOptions = [
                                 $signerProdi = trim((string) ($sd['prodi'] ?? ''));
                                 $signerPos = trim((string) ($sd['position'] ?? ''));
                                 $prodiPosParts = array_values(array_filter([$signerProdi, $signerPos], static fn(string $v): bool => $v !== ''));
-                                $prodiPosLabel = !empty($prodiPosParts) ? implode(' · ', $prodiPosParts) : 'Dosen Penandatangan';
+                                $prodiPosLabel = !empty($prodiPosParts) ? implode(' | ', $prodiPosParts) : 'Dosen Penandatangan';
                             ?>
                                 <tr>
                                     <td>

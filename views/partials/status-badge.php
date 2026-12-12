@@ -10,6 +10,18 @@ $badgeConfig = match ($statusText) {
         'icon'  => 'fa-solid fa-circle-check',
         'label' => 'SELESAI',
     ],
+    'SUDAH DITANDATANGANI' => [
+        'bg'    => 'bg-status-success',
+        'color' => 'text-status-success',
+        'icon'  => 'fa-solid fa-circle-check',
+        'label' => 'SUDAH DITANDATANGANI',
+    ],
+    'MENUNGGU ACC ADMIN' => [
+        'bg'    => 'bg-status-warning',
+        'color' => 'text-status-warning',
+        'icon'  => 'fa-solid fa-user-clock',
+        'label' => 'MENUNGGU ACC ADMIN',
+    ],
     'PERLU REVISI' => [
         'bg'    => 'bg-status-warning',
         'color' => 'text-status-warning',

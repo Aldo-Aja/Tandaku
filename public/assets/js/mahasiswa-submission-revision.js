@@ -365,7 +365,7 @@
                 if (badgeEl && selectEl) {
                     const selectedOpt = selectEl.options[selectEl.selectedIndex];
                     if (selectEl.value !== '' && selectedOpt) {
-                        const badgeText = selectedOpt.dataset.badgeText || `Estimasi ${selectedOpt.dataset.estimateLabel || '± 3,0 Hari'} · SLA Prodi`;
+                        const badgeText = selectedOpt.dataset.badgeText || `Estimasi ${selectedOpt.dataset.estimateLabel || '± 3,0 Hari'} | SLA Prodi`;
                         if (badgeTextEl) {
                             badgeTextEl.textContent = badgeText;
                         }
@@ -744,6 +744,10 @@
             if (formTemplateSlug) {
                 formTemplateSlug.value = template.slug || '';
             }
+            const pdfFrame = document.getElementById('templatePdfPreviewFrame');
+            if (pdfFrame && template.slug) {
+                pdfFrame.src = '/ajukan/unduh?template=' + encodeURIComponent(template.slug) + '&inline=1#view=FitH';
+            }
             if (formTemplateTitle) {
                 formTemplateTitle.value = template.title || '';
             }
@@ -979,7 +983,7 @@
                 selectedFileName.title = file.name;
             }
             if (selectedFileMeta) {
-                selectedFileMeta.textContent = `${formatSizeLabel(file.size)} · Klik atau seret berkas baru untuk mengganti PDF`;
+                selectedFileMeta.textContent = `${formatSizeLabel(file.size)} | Klik atau seret berkas baru untuk mengganti PDF`;
             }
             if (emptyState) {
                 emptyState.classList.add('d-none');

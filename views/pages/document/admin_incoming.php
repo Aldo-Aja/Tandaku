@@ -175,6 +175,11 @@ $previewPayloads = [];
             </div>
 
             <div class="doc-filter-actions">
+                <?php partial('filter-result-badge', [
+                    'hasFilter' => !empty($hasFilters),
+                    'total'     => (int) ($pag['total'] ?? count($docsList)),
+                    'unit'      => 'berkas',
+                ]); ?>
                 <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
             </div>
         </form>
@@ -214,7 +219,7 @@ $previewPayloads = [];
                                 <?php elseif ($isVerified): ?>
                                     <span class="status-badge bg-status-success text-status-success"><span class="status-badge-text">DITERIMA</span></span>
                                 <?php else: ?>
-                                    <span class="status-badge bg-status-warning text-status-warning"><span class="status-badge-text">MENUNGGU BERKAS</span></span>
+                                    <span class="status-badge bg-status-warning text-status-warning"><span class="status-badge-text">MENUNGGU ACC ADMIN</span></span>
                                 <?php endif; ?>
                             </div>
                             <a href="<?= e($detailUrl) ?>" class="mob-doc-title"><?= e($doc['title']) ?></a>
@@ -376,7 +381,7 @@ $previewPayloads = [];
                                     <?php else: ?>
                                         <span class="status-badge bg-status-warning text-status-warning">
                                             <i class="fa-solid fa-clock status-badge-icon" aria-hidden="true"></i>
-                                            <span class="status-badge-text">MENUNGGU BERKAS</span>
+                                            <span class="status-badge-text">MENUNGGU ACC ADMIN</span>
                                         </span>
                                         <?php if (!empty($doc['days_waiting'])): ?>
                                             <div class="admin-sla-subtext <?= !empty($doc['sla_alert']) ? 'is-overdue' : '' ?>">
@@ -455,47 +460,35 @@ $previewPayloads = [];
             </div>
 
             <div class="modal-body admin-preview-modal-body">
-                <div class="admin-preview-sheet" role="document">
-                    <div class="admin-sheet-top">
-                        <h3 class="admin-sheet-doc-title" id="previewSheetTitle">MEMUAT JUDUL DOKUMEN...</h3>
-                        <p class="admin-sheet-doc-meta font-mono" id="previewSheetMeta">DOC-2026-00000</p>
+                <!-- Ringkasan Metadata Singkat -->
+                <div class="w-100 mb-3 p-3 rounded-3 border" style="background: var(--color-surface, #FFFFFF); border-color: var(--color-primary-border, #C7D2FE) !important;">
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
+                        <div>
+                            <h3 class="fs-6 fw-bold mb-1" id="previewSheetTitle">MEMUAT JUDUL DOKUMEN...</h3>
+                            <div class="small text-muted font-mono" id="previewSheetMeta">DOC-2026-00000</div>
+                            <div class="small mt-1">
+                                <strong id="previewSheetOwner">-</strong>
+                                <span class="text-muted" id="previewSheetOwnerDetail"></span>
+                                <span class="text-muted mx-1">|</span>
+                                <span class="text-muted" id="previewSheetCategory">Kategori: Administrasi Akademik</span>
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <span class="admin-sheet-status-pill" id="previewSheetAdminStatus">MENUNGGU ACC ADMIN</span>
+                            <span class="admin-sheet-status-pill is-secondary" id="previewSheetWorkflowStatus">MENUNGGU TTD</span>
+                        </div>
                     </div>
+                    <ul class="admin-sheet-signers-list d-none" id="previewSheetSigners"></ul>
+                </div>
 
-                    <div class="admin-sheet-crest">
-                        <img src="/assets/images/Logo_Tandaku.svg" alt="Lambang Tandaku PNJ" width="56" height="56" class="admin-sheet-logo">
-                        <div class="admin-sheet-inst-title">POLITEKNIK NEGERI JAKARTA</div>
-                        <div class="admin-sheet-inst-sub">SISTEM TANDA TANGAN DIGITAL JURUSAN TIK</div>
-                    </div>
-
-                    <div class="admin-sheet-section">
-                        <p class="admin-sheet-caption" id="previewSheetCategory">Kategori: Administrasi Akademik</p>
-                        <p class="admin-sheet-desc">
-                            Lembar sampul metadata pengajuan ini digunakan oleh Admin Jurusan TIK untuk memverifikasi kelengkapan administratif berkas tanpa membuka isi PDF terenkripsi.
-                        </p>
-                    </div>
-
-                    <div class="admin-sheet-block">
-                        <div class="admin-sheet-label">Diajukan oleh:</div>
-                        <div class="admin-sheet-value fw-bold" id="previewSheetOwner">-</div>
-                        <div class="admin-sheet-subvalue" id="previewSheetOwnerDetail">-</div>
-                    </div>
-
-                    <div class="admin-sheet-block">
-                        <div class="admin-sheet-label">Tahap &amp; Penandatangan Berjenjang:</div>
-                        <ul class="admin-sheet-signers-list" id="previewSheetSigners"></ul>
-                    </div>
-
-                    <div class="admin-sheet-status-row">
-                        <span class="admin-sheet-status-pill" id="previewSheetAdminStatus">MENUNGGU BERKAS</span>
-                        <span class="admin-sheet-status-pill is-secondary" id="previewSheetWorkflowStatus">MENUNGGU TTD</span>
-                    </div>
-
-                    <div class="admin-sheet-footer">
-                        <div>PROGRAM STUDI JURUSAN TIK</div>
-                        <div>JURUSAN TEKNIK INFORMATIKA DAN KOMPUTER</div>
-                        <div>POLITEKNIK NEGERI JAKARTA</div>
-                        <div class="mt-1">TAHUN <?= date('Y') ?></div>
-                    </div>
+                <!-- Pratinjau PDF Asli Dokumen Pengajuan -->
+                <div class="w-100" style="background: var(--color-surface, #FFFFFF); border: 1px solid var(--color-primary-border, #C7D2FE); border-radius: 10px; overflow: hidden;">
+                    <iframe
+                        id="adminPreviewPdfFrame"
+                        title="Pratinjau PDF Dokumen Pengajuan"
+                        src="about:blank"
+                        style="width: 100%; height: 540px; border: 0; display: block;"
+                    ></iframe>
                 </div>
             </div>
 

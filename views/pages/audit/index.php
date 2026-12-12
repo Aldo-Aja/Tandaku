@@ -47,7 +47,7 @@ $auditPreservedParams = array_filter([
 $auditAuthUser = \App\Helpers\Auth::user() ?? [];
 $auditProdiScope = \App\Models\Document::resolveAdminProdiScope($auditAuthUser);
 $auditEyebrow = ($auditProdiScope !== null && $auditProdiScope !== '')
-    ? 'ADMIN PRODI · ' . strtoupper($auditProdiScope)
+    ? 'ADMIN PRODI | ' . strtoupper($auditProdiScope)
     : 'SUPER ADMIN JURUSAN TIK';
 $auditSubtitle = ($auditProdiScope !== null && $auditProdiScope !== '')
     ? 'Pelacakan integritas rantai kriptografi berkas digital dan metrik waktu proses Program Studi ' . $auditProdiScope
@@ -185,7 +185,7 @@ $auditSubtitle = ($auditProdiScope !== null && $auditProdiScope !== '')
                                 $signerProdi = trim((string) ($sd['prodi'] ?? ''));
                                 $signerPos = trim((string) ($sd['position'] ?? ''));
                                 $prodiPosParts = array_values(array_filter([$signerProdi, $signerPos], static fn(string $v): bool => $v !== ''));
-                                $prodiPosLabel = !empty($prodiPosParts) ? implode(' · ', $prodiPosParts) : 'Dosen Penandatangan';
+                                $prodiPosLabel = !empty($prodiPosParts) ? implode(' | ', $prodiPosParts) : 'Dosen Penandatangan';
                             ?>
                                 <tr>
                                     <td>

@@ -138,6 +138,55 @@ class Notification
     }
 
     /**
+     * Tandai otomatis semua notifikasi terkait dokumen tertentu milik pengguna sebagai sudah dibaca.
+     */
+    public static function markReadByDocument(int $userId, ?string $docCode = null, ?int $documentId = null): int
+    {
+        if ($userId <= 0) {
+            return 0;
+        }
+
+        $cleanCode = is_string($docCode) ? trim($docCode) : '';
+        $docIdInt = ($documentId !== null && $documentId > 0) ? $documentId : 0;
+        if ($cleanCode === '' && $docIdInt <= 0) {
+            return 0;
+        }
+
+        $db = Database::getConnection();
+        if (!$db) {
+            return 0;
+        }
+
+        try {
+            if ($docIdInt > 0) {
+                $stmt = $db->prepare("
+                    UPDATE notifications
+                    SET is_read = TRUE
+                    WHERE user_id = :user_id
+                      AND document_id = :doc_id
+                      AND is_read = FALSE
+                ");
+                $stmt->execute([':user_id' => $userId, ':doc_id' => $docIdInt]);
+                return $stmt->rowCount();
+            }
+
+            $stmt = $db->prepare("
+                UPDATE notifications n
+                SET is_read = TRUE
+                FROM documents d
+                WHERE n.document_id = d.id
+                  AND n.user_id = :user_id
+                  AND UPPER(d.doc_code) = UPPER(:doc_code)
+                  AND n.is_read = FALSE
+            ");
+            $stmt->execute([':user_id' => $userId, ':doc_code' => $cleanCode]);
+            return $stmt->rowCount();
+        } catch (Throwable) {
+            return 0;
+        }
+    }
+
+    /**
      * Tandai seluruh notifikasi belum dibaca milik pengguna sebagai sudah dibaca.
      */
     public static function markAllRead(int $userId): int

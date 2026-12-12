@@ -2675,6 +2675,41 @@ class User
      *
      * @return array{ok: bool, errors: array<string, string>, user: ?array}
      */
+    /**
+     * Perbarui estimasi waktu tanda tangan langsung oleh Dosen / Mahasiswa Berpangkat.
+     */
+    public static function updateSigningEstimate(int $userId, ?float $hours, string $note = ''): bool
+    {
+        if ($userId <= 0) {
+            return false;
+        }
+        $db = Database::getConnection();
+        if (!$db) {
+            return false;
+        }
+        $cleanHours = ($hours !== null && is_finite($hours) && $hours > 0)
+            ? round(min(720.0, max(0.5, $hours)), 2)
+            : null;
+        $cleanNote = mb_substr(trim($note), 0, 120, 'UTF-8');
+        try {
+            $stmt = $db->prepare("
+                UPDATE users
+                SET signing_estimate_hours = :hours,
+                    signing_estimate_note = :note,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = :uid
+            ");
+            $stmt->execute([
+                ':hours' => $cleanHours,
+                ':note'  => $cleanNote !== '' ? $cleanNote : null,
+                ':uid'   => $userId,
+            ]);
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     public static function updateProfile(int $userId, string $name, string $prodi): array
     {
         $cleanName = trim($name);

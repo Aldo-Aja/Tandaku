@@ -102,15 +102,55 @@ $bulkLockFormatted = sprintf('%02d:%02d', (int) floor($bulkLockSeconds / 60), $b
                     </div>
                 </div>
 
+                <div class="alert alert-light border py-2 px-3 mb-3 small text-muted" role="note" style="font-size: 12px;">
+                    <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+                    <strong>Posisi Otomatis TTD Massal:</strong> Jika nama penandatangan tidak terdeteksi di isi PDF, stempel otomatis ditempatkan di <strong>zona aman pojok kanan bawah halaman terakhir</strong> dengan ukuran seragam.
+                </div>
+
+                <?php
+                $bulkUserRecord = \App\Helpers\Auth::user();
+                $bulkSigState = $bulkUserRecord ? \App\Models\User::getSignatureState($bulkUserRecord) : [];
+                $bulkHasSig = !empty($bulkSigState['active_cert']);
+                ?>
+                <?php if (!$bulkHasSig): ?>
+                    <div class="alert alert-warning py-2 px-3 mb-3 small" role="alert" id="bulkMissingSigBanner" style="font-size: 12.5px;">
+                        <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>
+                        <strong>Master TTD belum tersedia.</strong> Silakan atur di <a href="/master-ttd" class="fw-semibold text-decoration-underline" style="color: inherit;">Master TTD &amp; PIN</a> atau pilih mode <em>Kode QR Saja</em>.
+                    </div>
+                <?php endif; ?>
+
                 <button
                     type="submit"
                     form="bulkSignForm"
                     class="btn-confirm-ttd w-100"
                     id="btnConfirmBulkSign"
-                    <?= $isBulkPinLocked ? 'disabled aria-disabled="true"' : '' ?>
+                    data-has-sig="<?= $bulkHasSig ? '1' : '0' ?>"
+                    data-pin-locked="<?= $isBulkPinLocked ? '1' : '0' ?>"
+                    <?= ($isBulkPinLocked || !$bulkHasSig) ? 'disabled aria-disabled="true"' : '' ?>
                 >
                     Konfirmasi TTD
                 </button>
+                <script>
+                (function () {
+                    var sel = document.getElementById('bulkVisualMode');
+                    var warn = document.getElementById('bulkMissingSigBanner');
+                    var btn = document.getElementById('btnConfirmBulkSign');
+                    if (!sel || !btn) return;
+                    var hasSig = btn.getAttribute('data-has-sig') === '1';
+                    var locked = btn.getAttribute('data-pin-locked') === '1';
+                    function syncBulkQrMode() {
+                        var isQrOnly = sel.value === 'qr_only';
+                        var needSig = !hasSig && !isQrOnly;
+                        if (warn) warn.classList.toggle('d-none', !needSig);
+                        if (!locked) {
+                            btn.disabled = needSig;
+                            btn.setAttribute('aria-disabled', needSig ? 'true' : 'false');
+                        }
+                    }
+                    sel.addEventListener('change', syncBulkQrMode);
+                    syncBulkQrMode();
+                })();
+                </script>
             </div>
         </div>
     </div>

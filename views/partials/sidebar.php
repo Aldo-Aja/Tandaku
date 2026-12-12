@@ -195,7 +195,7 @@ $initials = (count($nameParts) >= 2)
 
 $authSidebarUser = Auth::user();
 $sidebarProdi = trim((string) ($userProdi ?? ($authSidebarUser['prodi'] ?? Session::get('user_prodi', ''))));
-$adminProdiLabel = $sidebarProdi !== '' ? ('ADMIN PRODI · ' . strtoupper($sidebarProdi)) : 'ADMIN PRODI|PNJ';
+$adminProdiLabel = $sidebarProdi !== '' ? ('ADMIN PRODI | ' . strtoupper($sidebarProdi)) : 'ADMIN PRODI | PNJ';
 
 $roleDepartmentLabels = [
     'super_admin'          => 'SUPER ADMIN|PNJ',

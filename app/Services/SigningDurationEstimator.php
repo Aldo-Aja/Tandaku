@@ -92,12 +92,9 @@ class SigningDurationEstimator
             return $fallbackMap;
         }
 
-        $userStats = [];
-        $stageStats = [];
+        $manualEstimates = [];
 
         try {
-            $startExpr = self::stepStartSqlExpression($db);
-
             $userPlaceholders = [];
             $userParams = [];
             foreach ($cleanIds as $idx => $uid) {
@@ -107,113 +104,42 @@ class SigningDurationEstimator
             }
             $userInSql = implode(', ', $userPlaceholders);
 
-            $userStmt = $db->prepare("
-                SELECT
-                    ss.assigned_user_id AS user_id,
-                    AVG(GREATEST(0, EXTRACT(EPOCH FROM (ss.acted_at - {$startExpr})) / 3600.0)) AS avg_hours,
-                    COUNT(*) AS sample_count
-                FROM signing_steps ss
-                JOIN documents d ON d.id = ss.document_id
-                WHERE ss.status = 'completed'
-                  AND ss.acted_at IS NOT NULL
-                  AND ss.assigned_user_id IN ({$userInSql})
-                GROUP BY ss.assigned_user_id
+            $manualStmt = $db->prepare("
+                SELECT id AS user_id, signing_estimate_hours, signing_estimate_note
+                FROM users
+                WHERE id IN ({$userInSql})
             ");
             foreach ($userParams as $ph => $uid) {
-                $userStmt->bindValue($ph, $uid, PDO::PARAM_INT);
+                $manualStmt->bindValue($ph, $uid, PDO::PARAM_INT);
             }
-            $userStmt->execute();
-            foreach ($userStmt->fetchAll() as $row) {
+            $manualStmt->execute();
+            foreach ($manualStmt->fetchAll() as $row) {
                 $uid = (int) ($row['user_id'] ?? 0);
-                if ($uid > 0) {
-                    $userStats[$uid] = [
-                        'avg_hours'    => max(0.0, (float) ($row['avg_hours'] ?? 0.0)),
-                        'sample_count' => max(0, (int) ($row['sample_count'] ?? 0)),
+                $rawH = $row['signing_estimate_hours'] ?? null;
+                if ($uid > 0 && $rawH !== null && is_numeric($rawH) && (float) $rawH > 0) {
+                    $manualEstimates[$uid] = [
+                        'hours' => round((float) $rawH, 2),
+                        'note'  => trim((string) ($row['signing_estimate_note'] ?? '')),
                     ];
                 }
             }
-
-            // Kumpulkan stage_name yang perlu fallback (user tanpa riwayat selesai)
-            $neededStages = [];
-            foreach ($cleanIds as $uid) {
-                $hasUserHistory = isset($userStats[$uid]) && $userStats[$uid]['sample_count'] >= 1;
-                if (!$hasUserHistory && isset($normalizedStages[$uid])) {
-                    $stageKey = mb_strtolower($normalizedStages[$uid], 'UTF-8');
-                    $neededStages[$stageKey] = $stageKey;
-                }
-            }
-
-            if (!empty($neededStages)) {
-                $stagePlaceholders = [];
-                $stageParams = [];
-                $sIdx = 0;
-                foreach ($neededStages as $stageKey) {
-                    $ph = ':stage_' . $sIdx++;
-                    $stagePlaceholders[] = $ph;
-                    $stageParams[$ph] = $stageKey;
-                }
-                $stageInSql = implode(', ', $stagePlaceholders);
-
-                $stageStmt = $db->prepare("
-                    SELECT
-                        LOWER(TRIM(ss.stage_name)) AS stage_key,
-                        AVG(GREATEST(0, EXTRACT(EPOCH FROM (ss.acted_at - {$startExpr})) / 3600.0)) AS avg_hours,
-                        COUNT(*) AS sample_count
-                    FROM signing_steps ss
-                    JOIN documents d ON d.id = ss.document_id
-                    WHERE ss.status = 'completed'
-                      AND ss.acted_at IS NOT NULL
-                      AND LOWER(TRIM(ss.stage_name)) IN ({$stageInSql})
-                    GROUP BY LOWER(TRIM(ss.stage_name))
-                ");
-                foreach ($stageParams as $ph => $val) {
-                    $stageStmt->bindValue($ph, $val, PDO::PARAM_STR);
-                }
-                $stageStmt->execute();
-                foreach ($stageStmt->fetchAll() as $row) {
-                    $sKey = (string) ($row['stage_key'] ?? '');
-                    if ($sKey !== '') {
-                        $stageStats[$sKey] = [
-                            'avg_hours'    => max(0.0, (float) ($row['avg_hours'] ?? 0.0)),
-                            'sample_count' => max(0, (int) ($row['sample_count'] ?? 0)),
-                        ];
-                    }
-                }
-            }
         } catch (Throwable) {
-            // Gunakan fallback default SLA bila query gagal
+            // Kolom estimasi manual belum ada atau query gagal; gunakan fallback
         }
 
         $result = [];
         foreach ($cleanIds as $uid) {
-            if (isset($userStats[$uid]) && $userStats[$uid]['sample_count'] >= 1) {
-                $avgHours = round($userStats[$uid]['avg_hours'], 2);
-                $sampleCount = $userStats[$uid]['sample_count'];
+            if (isset($manualEstimates[$uid])) {
+                $estHours = $manualEstimates[$uid]['hours'];
+                $estNote = $manualEstimates[$uid]['note'];
                 $result[$uid] = [
-                    'avg_hours'    => $avgHours,
-                    'avg_days'     => round($avgHours / 24.0, 2),
-                    'sample_count' => $sampleCount,
-                    'source'       => 'user_history',
-                    'label'        => self::formatDuration($avgHours, true),
-                    'short_label'  => self::formatShort($avgHours),
-                    'basis_text'   => "Berdasarkan {$sampleCount} riwayat TTD selesai",
-                ];
-                continue;
-            }
-
-            $rawStage = $normalizedStages[$uid] ?? '';
-            $stageKey = $rawStage !== '' ? mb_strtolower($rawStage, 'UTF-8') : '';
-            if ($stageKey !== '' && isset($stageStats[$stageKey]) && $stageStats[$stageKey]['sample_count'] >= 1) {
-                $avgHours = round($stageStats[$stageKey]['avg_hours'], 2);
-                $sampleCount = $stageStats[$stageKey]['sample_count'];
-                $result[$uid] = [
-                    'avg_hours'    => $avgHours,
-                    'avg_days'     => round($avgHours / 24.0, 2),
-                    'sample_count' => $sampleCount,
-                    'source'       => 'stage_history',
-                    'label'        => self::formatDuration($avgHours, true),
-                    'short_label'  => self::formatShort($avgHours),
-                    'basis_text'   => "Berdasarkan {$sampleCount} riwayat tahap {$rawStage}",
+                    'avg_hours'    => $estHours,
+                    'avg_days'     => round($estHours / 24.0, 2),
+                    'sample_count' => 1,
+                    'source'       => 'dosen_manual',
+                    'label'        => self::formatDuration($estHours, true),
+                    'short_label'  => self::formatShort($estHours),
+                    'basis_text'   => $estNote !== '' ? $estNote : 'Estimasi diatur langsung oleh penandatangan',
                 ];
                 continue;
             }

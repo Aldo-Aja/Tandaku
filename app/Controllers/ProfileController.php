@@ -107,6 +107,15 @@ class ProfileController extends Controller
             return;
         }
 
+        // Simpan estimasi waktu TTD langsung dari Dosen / Mahasiswa Berpangkat
+        $roleLower = strtolower(trim((string) ($user['role'] ?? '')));
+        if (in_array($roleLower, ['dosen', 'mahasiswa_berpangkat'], true) && array_key_exists('signing_estimate_hours', $_POST)) {
+            $rawEstHours = $this->scalarInput($_POST, 'signing_estimate_hours');
+            $estHours = is_numeric($rawEstHours) && (float) $rawEstHours > 0 ? (float) $rawEstHours : null;
+            $estNote = $this->scalarInput($_POST, 'signing_estimate_note');
+            User::updateSigningEstimate((int) ($user['id'] ?? 0), $estHours, $estNote);
+        }
+
         Auth::clearUserCache();
         $updatedName = (string) ($result['user']['name'] ?? $name);
         Session::set('user_name', $updatedName);

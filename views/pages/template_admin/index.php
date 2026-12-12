@@ -166,7 +166,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
                                     <tr>
                                         <td>
                                             <div class="doc-title-cell"><?= e($tpl['title']) ?></div>
-                                            <div class="doc-sub-cell"><?= e($tpl['category']) ?> &middot; <?= e($tpl['updated_display'] ?: $tpl['updated_at']) ?></div>
+                                            <div class="doc-sub-cell"><?= e($tpl['category']) ?> | <?= e($tpl['updated_display'] ?: $tpl['updated_at']) ?></div>
                                         </td>
                                         <td>
                                             <span class="font-mono small text-muted"><?= count($tpl['fields'] ?? []) ?> token</span>
@@ -442,7 +442,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (countEl) countEl.textContent = `${selectedOrder.length} dipilih`;
         if (dropdownLabel) {
             dropdownLabel.textContent = selectedOrder.length > 0
-                ? `${selectedOrder.length} dosen dipilih — klik untuk ubah`
+                ? `${selectedOrder.length} dosen dipilih, klik untuk ubah`
                 : 'Pilih dosen penandatangan...';
             dropdownLabel.classList.toggle('is-placeholder', selectedOrder.length === 0);
         }

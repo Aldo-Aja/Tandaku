@@ -198,11 +198,11 @@ $roleCountLabel = $superAdminView ? '3 Peran Sistem' : '2 Peran Sistem';
                         <?php foreach ($matrix as $row): ?>
                             <tr>
                                 <td class="fw-semibold text-body"><?= e($row['task']) ?></td>
-                                <td class="text-center font-mono"><?php if (!empty($row['mahasiswa'])): ?><span class="matrix-check" title="Diizinkan">✓</span><?php else: ?><span class="matrix-dash" title="Tidak Diizinkan">—</span><?php endif; ?></td>
-                                <td class="text-center font-mono"><?php if (!empty($row['dosen'])): ?><span class="matrix-check" title="Diizinkan">✓</span><?php else: ?><span class="matrix-dash" title="Tidak Diizinkan">—</span><?php endif; ?></td>
-                                <td class="text-center font-mono"><?php if (!empty($row['admin_prodi'])): ?><span class="matrix-check" title="Diizinkan">✓</span><?php else: ?><span class="matrix-dash" title="Tidak Diizinkan">—</span><?php endif; ?></td>
+                                <td class="text-center font-mono"><?php if (!empty($row['mahasiswa'])): ?><span class="matrix-check" title="Diizinkan">✓</span><?php else: ?><span class="matrix-dash" title="Tidak Diizinkan">-</span><?php endif; ?></td>
+                                <td class="text-center font-mono"><?php if (!empty($row['dosen'])): ?><span class="matrix-check" title="Diizinkan">✓</span><?php else: ?><span class="matrix-dash" title="Tidak Diizinkan">-</span><?php endif; ?></td>
+                                <td class="text-center font-mono"><?php if (!empty($row['admin_prodi'])): ?><span class="matrix-check" title="Diizinkan">✓</span><?php else: ?><span class="matrix-dash" title="Tidak Diizinkan">-</span><?php endif; ?></td>
                                 <?php if ($superAdminView): ?>
-                                    <td class="text-center font-mono"><?php if (!empty($row['admin'])): ?><span class="matrix-check" title="Diizinkan">✓</span><?php else: ?><span class="matrix-dash" title="Tidak Diizinkan">—</span><?php endif; ?></td>
+                                    <td class="text-center font-mono"><?php if (!empty($row['admin'])): ?><span class="matrix-check" title="Diizinkan">✓</span><?php else: ?><span class="matrix-dash" title="Tidak Diizinkan">-</span><?php endif; ?></td>
                                 <?php endif; ?>
                             </tr>
                         <?php endforeach; ?>

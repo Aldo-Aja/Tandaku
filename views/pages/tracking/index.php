@@ -32,9 +32,11 @@
                     <tbody>
                         <?php if (empty($documents)): ?>
                             <tr>
-                                <td colspan="5" class="text-center py-5 text-muted">
-                                    <i class="fa-solid fa-folder-open fa-2x mb-2 text-muted"></i>
-                                    <p class="mb-0">Belum ada berkas yang diajukan.</p>
+                                <td colspan="5" class="document-empty-cell">
+                                    <?php partial('empty-state', [
+                                        'title'    => 'Belum Ada Berkas',
+                                        'subtitle' => 'Belum ada berkas yang diajukan untuk dilacak saat ini.',
+                                    ]); ?>
                                 </td>
                             </tr>
                         <?php else: ?>

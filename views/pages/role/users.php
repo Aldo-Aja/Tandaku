@@ -160,7 +160,12 @@ $formatDisplayDate = static function (string $iso): string {
                     </div>
                 <?php endif; ?>
 
-                <div class="role-filter-actions">
+                <div class="role-filter-actions d-flex align-items-end gap-2 flex-wrap">
+                    <?php partial('filter-result-badge', [
+                        'hasFilter' => !empty($preservedParams),
+                        'total'     => (int) ($pag['total'] ?? count($users ?? [])),
+                        'unit'      => 'pengguna',
+                    ]); ?>
                     <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
                 </div>
             </form>
@@ -191,7 +196,7 @@ $formatDisplayDate = static function (string $iso): string {
                     ?>
                         <article class="mob-doc-item">
                             <div class="mob-doc-item-top">
-                                <span class="mob-doc-code font-mono"><?= e($cfg['idLabel']) ?>: <?= e(($u['nim_nip'] ?? '') !== '' ? $u['nim_nip'] : '—') ?></span>
+                                <span class="mob-doc-code font-mono"><?= e($cfg['idLabel']) ?>: <?= e(($u['nim_nip'] ?? '') !== '' ? $u['nim_nip'] : '-') ?></span>
                                 <?php if ($isActive): ?>
                                     <span class="role-status-badge is-active"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> <span>Aktif</span></span>
                                 <?php else: ?>
@@ -203,7 +208,7 @@ $formatDisplayDate = static function (string $iso): string {
                                 <span class="font-mono"><?= e($u['email']) ?></span>
                             </div>
                             <div class="mob-doc-meta-row">
-                                <span><?= e(($u['prodi'] ?? '') !== '' ? $u['prodi'] : '—') ?><?= (!empty($cfg['showKelasColumn']) && ($u['kelas'] ?? '') !== '') ? ' | ' . e($u['kelas']) : '' ?></span>
+                                <span><?= e(($u['prodi'] ?? '') !== '' ? $u['prodi'] : '-') ?><?= (!empty($cfg['showKelasColumn']) && ($u['kelas'] ?? '') !== '') ? ' | ' . e($u['kelas']) : '' ?></span>
                                 <?php if (!empty($cfg['showRoleColumn'])): ?>
                                     <span><?= e($u['role_label']) ?></span>
                                 <?php endif; ?>
@@ -297,7 +302,7 @@ $formatDisplayDate = static function (string $iso): string {
                                 <td>
                                     <div class="role-user-name"><?= e($u['name']) ?></div>
                                     <div class="role-user-meta font-mono">
-                                        <?= e($cfg['idLabel']) ?>: <?= e(($u['nim_nip'] ?? '') !== '' ? $u['nim_nip'] : '—') ?> &middot; <?= e($u['email']) ?>
+                                        <?= e($cfg['idLabel']) ?>: <?= e(($u['nim_nip'] ?? '') !== '' ? $u['nim_nip'] : '-') ?> | <?= e($u['email']) ?>
                                     </div>
                                     <?php if ($hasPosition): ?>
                                         <div class="role-user-position">
@@ -312,12 +317,12 @@ $formatDisplayDate = static function (string $iso): string {
                                 </td>
 
                                 <td class="role-cell-text">
-                                    <?= e(($u['prodi'] ?? '') !== '' ? $u['prodi'] : '—') ?>
+                                    <?= e(($u['prodi'] ?? '') !== '' ? $u['prodi'] : '-') ?>
                                 </td>
 
                                 <?php if (!empty($cfg['showKelasColumn'])): ?>
                                     <td class="role-cell-text font-mono">
-                                        <?= e(($u['kelas'] ?? '') !== '' ? $u['kelas'] : '—') ?>
+                                        <?= e(($u['kelas'] ?? '') !== '' ? $u['kelas'] : '-') ?>
                                     </td>
                                 <?php endif; ?>
 

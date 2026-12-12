@@ -146,6 +146,11 @@ if (!empty($searchCarryParams)) {
         </div>
 
         <div class="doc-filter-actions">
+            <?php partial('filter-result-badge', [
+                'hasFilter' => !empty($hasActiveFilters),
+                'total'     => count($templatesList),
+                'unit'      => 'template',
+            ]); ?>
             <a href="/ajukan" class="btn-doc-filter-reset">Atur Ulang</a>
         </div>
     </form>
@@ -212,7 +217,7 @@ if (!empty($searchCarryParams)) {
                                             : ($isFirst ? 'is-stage-start' : 'is-stage-middle');
                                         $stageDetail = $signersDetail[$fIdx] ?? null;
                                         $stageTooltip = is_array($stageDetail)
-                                            ? ((string) ($stageDetail['name'] ?? $step)) . ' · Estimasi ' . ((string) ($stageDetail['estimate_label'] ?? '± 3,0 Hari'))
+                                            ? ((string) ($stageDetail['name'] ?? $step)) . ' | Estimasi ' . ((string) ($stageDetail['estimate_label'] ?? '± 3,0 Hari'))
                                             : '';
                                     ?>
                                         <span class="template-flow-step">
@@ -306,8 +311,18 @@ if (!empty($searchCarryParams)) {
             <div class="template-modal-divider" aria-hidden="true"></div>
 
             <div class="modal-body template-preview-modal-body">
-                <!-- Lembar Surat A4 Resmi PNJ -->
-                <div class="document-sheet-a4">
+                <!-- Pratinjau PDF Asli Template Terisi -->
+                <div class="w-100 mb-2" style="background: var(--color-surface); border: 1px solid var(--color-primary-border); border-radius: 10px; overflow: hidden;">
+                    <iframe
+                        id="templatePdfPreviewFrame"
+                        title="Pratinjau PDF Template Dokumen"
+                        src="<?= !empty($defaultPreviewTemplate['slug']) ? '/ajukan/unduh?template=' . e(rawurlencode((string) $defaultPreviewTemplate['slug'])) . '&inline=1#view=FitH' : 'about:blank' ?>"
+                        style="width: 100%; height: 520px; border: 0; display: block;"
+                    ></iframe>
+                </div>
+
+                <!-- Lembar Surat A4 (Fallback tersembunyi untuk kompatibilitas elemen JS) -->
+                <div class="document-sheet-a4 d-none">
                     <!-- Kop Surat Resmi -->
                     <div class="kop-surat-header">
                         <p class="kop-instansi-1">KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI</p>

@@ -49,6 +49,10 @@ class AuthController extends Controller
             return;
         }
 
+        $email = trim($_POST['email'] ?? '');
+        $password = (string)($_POST['password'] ?? '');
+        Session::setFlash('old_email', $email);
+
         // Validasi Captcha (reCAPTCHA v2/v3 atau MTCaptcha) bila diaktifkan di konfigurasi
         $captchaEnabled = filter_var(Env::get('RECAPTCHA_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN);
         if ($captchaEnabled) {
@@ -69,11 +73,6 @@ class AuthController extends Controller
                 return;
             }
         }
-
-        $email = trim($_POST['email'] ?? '');
-        $password = (string)($_POST['password'] ?? '');
-
-        Session::setFlash('old_email', $email);
 
         // Validasi input
         if (empty($email) || empty($password)) {

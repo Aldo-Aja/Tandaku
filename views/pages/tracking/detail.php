@@ -118,7 +118,7 @@ if ($allCompleted) {
 
                 <div class="d-flex align-items-center gap-2 mb-2">
                     <span class="doc-id-text font-mono"><?= e($doc['id']) ?></span>
-                    <?php partial('status-badge', ['status' => $doc['status']]); ?>
+                    <?php partial('status-badge', ['status' => $doc['display_status'] ?? $doc['status']]); ?>
                 </div>
 
                 <h1 class="page-title mb-1"><?= e($doc['title']) ?></h1>

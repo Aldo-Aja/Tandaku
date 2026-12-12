@@ -149,7 +149,7 @@ $emptySubtitle = $isDosenBranch
                     <article class="mob-doc-item">
                         <div class="mob-doc-item-top">
                             <span class="mob-doc-code font-mono"><?= e($doc['id']) ?> | <?= e($doc['version']) ?></span>
-                            <?php partial('status-badge', ['status' => $doc['status']]); ?>
+                            <?php partial('status-badge', ['status' => $doc['display_status'] ?? $doc['status']]); ?>
                         </div>
                         <a href="/pelacakan/detail?id=<?= e(rawurlencode((string) $doc['id'])) ?>" class="mob-doc-title">
                             <?= e($doc['title']) ?>
@@ -313,7 +313,7 @@ $emptySubtitle = $isDosenBranch
                                 </td>
 
                                 <td class="text-center">
-                                    <?php partial('status-badge', ['status' => $doc['status']]); ?>
+                                    <?php partial('status-badge', ['status' => $doc['display_status'] ?? $doc['status']]); ?>
                                 </td>
 
                                 <td class="text-center">

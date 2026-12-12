@@ -83,7 +83,7 @@ $pinLockFormatted = sprintf('%02d:%02d', $pinLockMm, $pinLockSs);
 
                 <h1 class="signing-page-title">Pengesahan PDF</h1>
                 <p class="signing-page-subtitle mb-0">
-                    <?= e($currentDoc['title']) ?> &mdash; Pengaju: <?= e($currentDoc['owner'] ?? 'Mahasiswa') ?> | <?= e($currentDoc['department'] ?? 'Jurusan Teknik Informatika & Komputer PNJ') ?>
+                    <?= e($currentDoc['title']) ?>, Pengaju: <?= e($currentDoc['owner'] ?? 'Mahasiswa') ?> | <?= e($currentDoc['department'] ?? 'Jurusan Teknik Informatika & Komputer PNJ') ?>
                 </p>
             </div>
 
@@ -200,10 +200,37 @@ $pinLockFormatted = sprintf('%02d:%02d', $pinLockMm, $pinLockSs);
                     </div>
 
                     <div class="signing-pin-submit-wrap">
-                        <button type="submit" class="btn-confirm-ttd" id="btnConfirmTtd" <?= ($isPinLocked || $missingMasterTtd) ? 'disabled aria-disabled="true"' : '' ?>>
+                        <button type="submit" class="btn-confirm-ttd" id="btnConfirmTtd" data-pin-locked="<?= $isPinLocked ? '1' : '0' ?>" <?= ($isPinLocked || $missingMasterTtd) ? 'disabled aria-disabled="true"' : '' ?>>
                             Konfirmasi TTD
                         </button>
                     </div>
+                    <script>
+                    (function () {
+                        var modeSel = document.getElementById('detailVisualMode');
+                        var banner = document.getElementById('missingMasterTtdBanner');
+                        var submitBtn = document.getElementById('btnConfirmTtd');
+                        if (!modeSel) return;
+                        var hasActiveSig = modeSel.getAttribute('data-has-active-signature') === '1';
+                        var pinLocked = submitBtn && submitBtn.getAttribute('data-pin-locked') === '1';
+                        function syncQrOnlyNotice() {
+                            var isQrOnly = modeSel.value === 'qr_only';
+                            var shouldWarn = !hasActiveSig && !isQrOnly;
+                            if (banner) {
+                                banner.classList.toggle('d-none', !shouldWarn);
+                            }
+                            var viewerNotice = document.getElementById('pdfViewerMissingSigNotice');
+                            if (viewerNotice) {
+                                viewerNotice.classList.toggle('d-none', !shouldWarn);
+                            }
+                            if (submitBtn && !pinLocked) {
+                                submitBtn.disabled = shouldWarn;
+                                submitBtn.setAttribute('aria-disabled', shouldWarn ? 'true' : 'false');
+                            }
+                        }
+                        modeSel.addEventListener('change', syncQrOnlyNotice);
+                        syncQrOnlyNotice();
+                    })();
+                    </script>
                 </form>
             </section>
 

@@ -443,7 +443,7 @@
                 }
                 ownerDetailEl.textContent =
                     detailParts.length > 0
-                        ? detailParts.join(' \u00B7 ')
+                        ? detailParts.join(' | ')
                         : String(
                               item.department ||
                                   'Jurusan Teknik Informatika & Komputer PNJ'
@@ -458,7 +458,7 @@
                 if (steps.length === 0) {
                     var emptyLi = document.createElement('li');
                     emptyLi.textContent =
-                        (item.stage || 'Pengesahan') + ' \u2014 ' + (item.signer || '-');
+                        (item.stage || 'Pengesahan') + ', ' + (item.signer || '-');
                     signersListEl.appendChild(emptyLi);
                 } else {
                     steps.forEach(function (st) {
@@ -480,7 +480,7 @@
 
             var isVerified = Boolean(item.admin_verified);
             var canAccept = typeof item.can_accept === 'boolean' ? item.can_accept : !isVerified;
-            var incomingStatus = String(item.incoming_status || (isVerified ? 'DITERIMA' : 'MENUNGGU BERKAS'));
+            var incomingStatus = String(item.incoming_status || (isVerified ? 'DITERIMA' : 'MENUNGGU ACC ADMIN'));
             if (adminStatusEl) {
                 if (incomingStatus === 'PERLU REVISI') {
                     adminStatusEl.textContent = 'PERLU REVISI';
@@ -491,13 +491,18 @@
                         'BERKAS DITERIMA' +
                         (item.admin_verified_at ? ' (' + item.admin_verified_at + ')' : '');
                 } else {
-                    adminStatusEl.textContent = 'MENUNGGU BERKAS';
+                    adminStatusEl.textContent = 'MENUNGGU ACC ADMIN';
                 }
                 adminStatusEl.classList.toggle('is-verified', isVerified || incomingStatus === 'SELESAI');
             }
             if (workflowStatusEl) {
                 workflowStatusEl.textContent =
                     'Status TTD: ' + String(item.workflow_status || 'MENUNGGU TTD');
+            }
+
+            var pdfFrame = document.getElementById('adminPreviewPdfFrame');
+            if (pdfFrame) {
+                pdfFrame.src = '/dokumen/pratinjau?id=' + encodeURIComponent(docCode) + '#view=FitH';
             }
 
             if (acceptDocInput) {
@@ -530,6 +535,13 @@
             var docCode = related.getAttribute('data-doc-code') || '';
             if (docCode) {
                 populatePreview(docCode);
+            }
+        });
+
+        modalEl.addEventListener('hidden.bs.modal', function () {
+            var pdfFrame = document.getElementById('adminPreviewPdfFrame');
+            if (pdfFrame) {
+                pdfFrame.src = 'about:blank';
             }
         });
     }

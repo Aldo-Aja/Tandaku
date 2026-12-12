@@ -49,12 +49,12 @@ $formatSignerBadge = static function (array $signer): string {
     $samples = (int) ($signer['sample_count'] ?? 0);
     $source = (string) ($signer['estimate_source'] ?? 'default_sla');
     if ($samples >= 1 && $source === 'user_history') {
-        return "Estimasi {$estLabel} · Histori {$samples} berkas";
+        return "Estimasi {$estLabel} | Histori {$samples} berkas";
     }
     if ($samples >= 1 && $source === 'stage_history') {
-        return "Estimasi {$estLabel} · Histori tahap ({$samples} berkas)";
+        return "Estimasi {$estLabel} | Histori tahap ({$samples} berkas)";
     }
-    return "Estimasi {$estLabel} · SLA Prodi";
+    return "Estimasi {$estLabel} | SLA Prodi";
 };
 
 $renderSignerOptions = static function (string $selectedId = '') use ($signersList, $formatSignerBadge): void {
@@ -80,7 +80,7 @@ $renderSignerOptions = static function (string $selectedId = '') use ($signersLi
             data-badge-text="<?= e($badgeText) ?>"
             <?= $selectedId !== '' && $selectedId === $sid ? 'selected' : '' ?>
         >
-            <?= e((string) ($signer['name'] ?? '')) ?> (<?= e($roleLabel) ?> · Estimasi <?= e($estLabel) ?>)
+            <?= e((string) ($signer['name'] ?? '')) ?> (<?= e($roleLabel) ?> | Estimasi <?= e($estLabel) ?>)
         </option>
         <?php
     }
@@ -234,6 +234,33 @@ $renderSignerStep = static function (
                                 aria-hidden="true"
                             >
                         </div>
+                        <div id="customCategoryWrap" class="mt-2 <?= $selectedCategory === 'Lainnya' ? '' : 'd-none' ?>">
+                            <label for="docCategoryCustom" class="visually-hidden">Masukkan kategori dokumen lainnya</label>
+                            <input
+                                type="text"
+                                name="category_custom"
+                                id="docCategoryCustom"
+                                class="form-control submission-text-input"
+                                maxlength="80"
+                                placeholder="Ketik kategori dokumen Anda..."
+                                value="<?= e(is_string($oldCategoryCustom ?? null) ? $oldCategoryCustom : '') ?>"
+                            >
+                        </div>
+                        <script>
+                        (function () {
+                            var sel = document.getElementById('docCategory');
+                            var wrap = document.getElementById('customCategoryWrap');
+                            var inp = document.getElementById('docCategoryCustom');
+                            if (!sel || !wrap || !inp) return;
+                            function toggleCustomCat() {
+                                var isOther = sel.value === 'Lainnya';
+                                wrap.classList.toggle('d-none', !isOther);
+                                inp.required = isOther;
+                                if (isOther) inp.focus();
+                            }
+                            sel.addEventListener('change', toggleCustomCat);
+                        })();
+                        </script>
                     </div>
 
                     <div class="submission-field-group">
@@ -290,7 +317,7 @@ $renderSignerStep = static function (
                             aria-hidden="true"
                         >
                         <span class="submission-upload-title">Unggah Dokumen</span>
-                        <span class="submission-upload-hint">Klik atau seret berkas PDF ke sini · Maksimal <?= e($uploadLimitLabel) ?></span>
+                        <span class="submission-upload-hint">Klik atau seret berkas PDF ke sini | Maksimal <?= e($uploadLimitLabel) ?></span>
                         <span class="submission-upload-badge">Format Wajib: PDF (%PDF-)</span>
                     </div>
 
@@ -322,7 +349,7 @@ $renderSignerStep = static function (
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 pt-2 border-top">
                             <span class="submission-review-status-text">
                                 <i class="fa-solid fa-circle-check text-success me-1" aria-hidden="true"></i>
-                                Berkas siap diajukan · Tinjau sebelum mengirim.
+                                Berkas siap diajukan | Tinjau sebelum mengirim.
                             </span>
                             <span class="badge bg-success-soft border small font-mono flex-shrink-0">
                                 Mode Tinjauan Aktif
