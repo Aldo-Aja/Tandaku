@@ -2978,6 +2978,8 @@ table .role-status-badge {
   align-items: flex-end;
   gap: 8px;
   flex-wrap: wrap;
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .doc-filter-result-badge {

@@ -435,7 +435,16 @@
             setStoredBulkMode(isBulkMode);
             syncBulkNavigationLinks(isBulkMode);
             if (bulkActionBar) {
-                bulkActionBar.classList.toggle('d-none', !hasSelection);
+                bulkActionBar.classList.toggle('d-none', !isBulkMode);
+            }
+            if (btnOpenBulkPinModal) {
+                const disableConfirm = isBulkPinLocked || checkedCount === 0;
+                btnOpenBulkPinModal.disabled = disableConfirm;
+                if (disableConfirm) {
+                    btnOpenBulkPinModal.setAttribute('aria-disabled', 'true');
+                } else {
+                    btnOpenBulkPinModal.removeAttribute('aria-disabled');
+                }
             }
             if (!hasSelection && bulkPinController) {
                 bulkPinController.hideError();
@@ -484,27 +493,21 @@
 
         if (btnBulkSignToggle) {
             btnBulkSignToggle.addEventListener('click', () => {
-                const checkedCount = getSelectedBulkCount();
-
                 if (!isBulkMode) {
                     isBulkMode = true;
                     syncBulkState();
                     return;
                 }
 
-                if (checkedCount === 0) {
-                    isBulkMode = false;
-                    clearStoredBulkIds();
-                    selectedBulkIds.clear();
-                    rowCheckboxes.forEach((cb) => {
-                        cb.checked = false;
-                        syncRowVisual(cb);
-                    });
-                    syncBulkState();
-                    return;
-                }
-
-                openBulkPinModal();
+                // Klik ulang TTD Massal di kanan atas selalu kembali ke mode normal (konfirmasi lewat Konfirmasi TTD Massal)
+                isBulkMode = false;
+                clearStoredBulkIds();
+                selectedBulkIds.clear();
+                rowCheckboxes.forEach((cb) => {
+                    cb.checked = false;
+                    syncRowVisual(cb);
+                });
+                syncBulkState();
             });
         }
 

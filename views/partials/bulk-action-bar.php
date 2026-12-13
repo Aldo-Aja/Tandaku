@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Partial Komponen Bulk Action Bar & Modal Konfirmasi PIN 6-Digit (Figma 61:5449 & 61:5939).
  */
 $selectedCount = isset($checkedCount) ? max(0, (int) $checkedCount) : 0;
-$isVisible = ($selectedCount > 0);
+$isVisible = !empty($isBulkMode) || ($selectedCount > 0);
 $pinLockInfo = isset($pinLock) && is_array($pinLock) ? $pinLock : [];
 $isBulkPinLocked = !empty($pinLockInfo['locked']);
 $bulkLockSeconds = max(0, (int) ($pinLockInfo['remaining_seconds'] ?? 0));
@@ -36,7 +36,7 @@ $bulkLockFormatted = sprintf('%02d:%02d', (int) floor($bulkLockSeconds / 60), $b
             type="button"
             class="btn-open-bulk-pin-modal"
             id="btnOpenBulkPinModal"
-            <?= $isBulkPinLocked ? 'disabled aria-disabled="true"' : '' ?>
+            <?= ($isBulkPinLocked || $selectedCount === 0) ? 'disabled aria-disabled="true"' : '' ?>
         >
             <img
                 src="/assets/images/icon_bulk_sign.svg"

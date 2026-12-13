@@ -431,7 +431,7 @@ $statusOptions = [
                     class="btn-bulk-sign-header dosen-bulk-pill-btn <?= e($bulkBtnModeClass) ?>"
                     aria-pressed="<?= $isBulkMode ? 'true' : 'false' ?>"
                     <?= $bulkBtnDisabled ? 'disabled aria-disabled="true"' : '' ?>
-                    title="<?= $bulkBtnDisabled ? 'Belum ada berkas menunggu TTD untuk TTD Massal' : 'Aktifkan atau konfirmasi penandatanganan massal (TTD Massal)' ?>"
+                    title="<?= $bulkBtnDisabled ? 'Belum ada berkas menunggu TTD untuk TTD Massal' : ($isBulkMode ? 'Keluar dari mode TTD Massal' : 'Aktifkan mode penandatanganan massal (TTD Massal)') ?>"
                 >
                     <img
                         src="/assets/images/icon_bulk_sign.svg"
@@ -570,7 +570,7 @@ $statusOptions = [
             <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 5) ?>">
             <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
 
-            <?php partial('bulk-action-bar', ['checkedCount' => count($checkedIds), 'pinLock' => $pinLock ?? null]); ?>
+            <?php partial('bulk-action-bar', ['checkedCount' => count($checkedIds), 'isBulkMode' => $isBulkMode, 'pinLock' => $pinLock ?? null]); ?>
 
             <?php if (empty($docsList)): ?>
                 <div class="empty-state-slot">

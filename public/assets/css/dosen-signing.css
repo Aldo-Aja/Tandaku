@@ -174,6 +174,11 @@
   background-color: var(--color-primary-strong);
 }
 
+.btn-open-bulk-pin-modal:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
 /* Modal Masukkan PIN 6-Digit (Figma 61:5939) */
 .dosen-pin-modal-dialog {
   max-width: 468px;

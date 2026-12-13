@@ -268,22 +268,29 @@
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
   box-shadow: none;
-  padding: 20px 22px;
+  padding: 0;
+  overflow: hidden;
 }
 
 .master-ttd-history-card .dashboard-table-header {
-  padding: 0 0 14px 0;
+  padding: 16px 24px 12px 24px;
   border-bottom: none;
 }
 
 .master-ttd-filter-bar {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 14px;
-  padding: 0 0 18px 0;
-  background-color: transparent;
+  padding: 2px 24px 18px 24px;
+  background-color: var(--color-surface);
   border-bottom: none;
+}
+
+@media (min-width: 1200px) {
+  .master-ttd-filter-bar {
+    flex-wrap: nowrap;
+  }
 }
 
 .master-ttd-filter-bar .doc-filter-group {
