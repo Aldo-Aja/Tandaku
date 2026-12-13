@@ -1052,6 +1052,37 @@ select.role-field-control {
   border-color: var(--color-danger);
 }
 
+.role-kelas-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.role-kelas-group-select {
+  flex: 0 0 132px;
+  width: 132px;
+}
+
+.role-kelas-year-select {
+  flex: 1 1 0;
+  min-width: 168px;
+}
+
+@media (max-width: 575.98px) {
+  .role-kelas-row {
+    flex-wrap: wrap;
+  }
+
+  .role-kelas-group-select {
+    flex: 1 1 120px;
+    width: auto;
+  }
+
+  .role-kelas-year-select {
+    flex: 1 0 100%;
+  }
+}
+
 .role-readonly-pill {
   min-height: 42px;
   padding: 8px 14px;

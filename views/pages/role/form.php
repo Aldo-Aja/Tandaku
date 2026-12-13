@@ -189,19 +189,48 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                     <?php if ($currentGroup === 'mahasiswa'):
                         $effectiveProdiForKelas = $isProdiLocked ? $scopedProdi : $val('prodi');
                         $kelasPrefixInit = \App\Models\User::classPrefixForProdi($effectiveProdiForKelas);
-                        $parsedKelasInit = \App\Models\User::parseStructuredKelas($val('kelas'));
-                        $selectedSemester = $parsedKelasInit['semester'] ?? '';
-                        $selectedKelasGroup = $parsedKelasInit['group'] ?? '';
+                        $rawKelasInit = $val('kelas');
+                        $parsedKelasInit = \App\Models\User::parseStructuredKelas($rawKelasInit);
+                        if ($parsedKelasInit === null && preg_match('/^([A-Z]{2,5})-([1-8])([A-F]|CCIT|MSU|LZPU)$/', strtoupper(trim($rawKelasInit)), $legacyKm) === 1) {
+                            $parsedKelasInit = ['prefix' => $legacyKm[1], 'semester' => $legacyKm[2], 'group' => $legacyKm[3]];
+                        }
+                        $selectedKelasGroup = strtoupper($val('kelas_group'));
+                        if ($selectedKelasGroup === '' && $parsedKelasInit !== null) {
+                            $selectedKelasGroup = $parsedKelasInit['group'];
+                        }
                         if ($kelasPrefixInit === '' && $parsedKelasInit !== null) {
                             $kelasPrefixInit = $parsedKelasInit['prefix'];
                         }
-                        $composedKelasInit = ($kelasPrefixInit !== '' && $selectedSemester !== '' && $selectedKelasGroup !== '')
-                            ? "{$kelasPrefixInit}-{$selectedSemester}{$selectedKelasGroup}"
-                            : $val('kelas');
+                        $rawTanggalMasuk = \App\Models\User::normalizeDateInputToIso($val('tanggal_masuk'));
+                        $rawTahunMasuk = trim($val('tahun_masuk'));
+                        if ($rawTahunMasuk === '' && $rawTanggalMasuk !== '') {
+                            $rawTahunMasuk = substr($rawTanggalMasuk, 0, 4);
+                        }
+                        $selectedTahunMasuk = preg_match('/^\d{4}$/', $rawTahunMasuk) === 1 ? $rawTahunMasuk : '';
+                        $effectiveEntryIso = $selectedTahunMasuk !== '' ? ($selectedTahunMasuk . '-08-18') : $rawTanggalMasuk;
+                        $displayTaMasuk = $selectedTahunMasuk !== ''
+                            ? ($selectedTahunMasuk . '/' . ((int) $selectedTahunMasuk + 1))
+                            : '';
+                        $computedSemInit = $effectiveEntryIso !== ''
+                            ? (string) \App\Models\User::calculateSemesterFromEntryDate($effectiveEntryIso)
+                            : ($parsedKelasInit['semester'] ?? '');
+                        $composedKelasInit = ($kelasPrefixInit !== '' && $computedSemInit !== '' && $selectedKelasGroup !== '')
+                            ? "{$kelasPrefixInit}-{$computedSemInit}{$selectedKelasGroup}"
+                            : $rawKelasInit;
+                        $currentCalYear = (int) date('Y');
+                        $entryYearOptions = [];
+                        for ($y = $currentCalYear; $y >= $currentCalYear - 7; $y--) {
+                            $entryYearOptions[(string) $y] = $y . '/' . ($y + 1);
+                        }
+                        if ($selectedTahunMasuk !== '' && !isset($entryYearOptions[$selectedTahunMasuk])) {
+                            $yrInt = (int) $selectedTahunMasuk;
+                            $entryYearOptions[$selectedTahunMasuk] = $yrInt . '/' . ($yrInt + 1);
+                            krsort($entryYearOptions, SORT_NUMERIC);
+                        }
                     ?>
                         <div class="role-form-field">
-                            <label for="userKelasSemester" class="role-field-label">
-                                Kelas <span class="text-danger" aria-hidden="true">*</span>
+                            <label for="userKelasGroup" class="role-field-label">
+                                Kelas &amp; Tahun Ajaran Masuk <span class="text-danger" aria-hidden="true">*</span>
                             </label>
                             <input
                                 type="hidden"
@@ -209,8 +238,15 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                 id="userKelas"
                                 value="<?= e($composedKelasInit) ?>"
                                 data-locked-prodi="<?= e($isProdiLocked ? $scopedProdi : '') ?>"
+                                data-legacy-semester="<?= e($effectiveEntryIso === '' ? ($parsedKelasInit['semester'] ?? '') : '') ?>"
                             >
-                            <div class="d-flex align-items-center gap-2">
+                            <input
+                                type="hidden"
+                                name="tanggal_masuk"
+                                id="userTanggalMasuk"
+                                value="<?= e($effectiveEntryIso) ?>"
+                            >
+                            <div class="role-kelas-row">
                                 <span
                                     id="kelasPrefixBadge"
                                     class="role-readonly-pill font-mono flex-shrink-0 px-3"
@@ -218,24 +254,9 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                     title="Kode kelas otomatis mengikuti Program Studi"
                                 ><?= e($kelasPrefixInit !== '' ? $kelasPrefixInit : '--') ?></span>
                                 <select
-                                    name="kelas_semester"
-                                    id="userKelasSemester"
-                                    class="form-select role-field-control <?= $err('kelas') !== '' ? 'is-invalid' : '' ?>"
-                                    aria-label="Semester kelas"
-                                    required
-                                    <?= $err('kelas') !== '' ? 'aria-invalid="true" aria-describedby="err_kelas"' : '' ?>
-                                >
-                                    <option value="">Semester</option>
-                                    <?php foreach (\App\Models\User::ALLOWED_SEMESTERS as $sem): ?>
-                                        <option value="<?= e($sem) ?>" <?= $selectedSemester === $sem ? 'selected' : '' ?>>
-                                            Sem <?= e($sem) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <select
                                     name="kelas_group"
                                     id="userKelasGroup"
-                                    class="form-select role-field-control <?= $err('kelas') !== '' ? 'is-invalid' : '' ?>"
+                                    class="form-select role-field-control role-kelas-group-select <?= $err('kelas') !== '' ? 'is-invalid' : '' ?>"
                                     aria-label="Kode Kelas"
                                     required
                                     <?= $err('kelas') !== '' ? 'aria-invalid="true" aria-describedby="err_kelas"' : '' ?>
@@ -247,15 +268,32 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
+                                <select
+                                    name="tahun_masuk"
+                                    id="userTahunMasuk"
+                                    class="form-select role-field-control role-kelas-year-select <?= $err('kelas') !== '' ? 'is-invalid' : '' ?>"
+                                    aria-label="Tahun Ajaran Masuk"
+                                    required
+                                    <?= $err('kelas') !== '' ? 'aria-invalid="true" aria-describedby="err_kelas"' : '' ?>
+                                >
+                                    <option value="">Tahun Ajaran Masuk</option>
+                                    <?php foreach ($entryYearOptions as $yrVal => $taLabel): ?>
+                                        <option value="<?= e($yrVal) ?>" <?= $selectedTahunMasuk === (string) $yrVal ? 'selected' : '' ?>>
+                                            TA <?= e($taLabel) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
                             </div>
                             <?php if ($err('kelas') !== ''): ?>
                                 <div id="err_kelas" class="role-field-error" role="alert"><?= e($err('kelas')) ?></div>
                             <?php endif; ?>
                             <div class="role-field-hint <?= $err('kelas') !== '' ? 'd-none' : '' ?>" id="kelasPreviewHint">
-                                <?php if ($composedKelasInit !== '' && $kelasPrefixInit !== '' && $selectedSemester !== '' && $selectedKelasGroup !== ''): ?>
-                                    Kode kelas otomatis: <code class="font-mono"><?= e($composedKelasInit) ?></code>
+                                <?php if ($composedKelasInit !== '' && $kelasPrefixInit !== '' && $computedSemInit !== '' && $selectedKelasGroup !== '' && $displayTaMasuk !== ''): ?>
+                                    Kelas otomatis: <code class="font-mono"><?= e($composedKelasInit) ?></code> (Semester <?= e($computedSemInit) ?> &middot; Masuk TA <?= e($displayTaMasuk) ?>, dihitung tiap 6 bulan)
+                                <?php elseif ($composedKelasInit !== '' && $kelasPrefixInit !== '' && $computedSemInit !== '' && $selectedKelasGroup !== ''): ?>
+                                    Kelas saat ini: <code class="font-mono"><?= e($composedKelasInit) ?></code> &mdash; pilih Tahun Ajaran Masuk agar semester otomatis dihitung tiap 6 bulan.
                                 <?php else: ?>
-                                    Kode prodi otomatis mengikuti Program Studi (mis. TI-3A, TMJ-5B, RKS-1A).
+                                    Pilih Kode Kelas (A&ndash;F, CCIT, MSU, LZPU) dan Tahun Ajaran Masuk; semester otomatis dihitung per 6 bulan (mis. TI-3A / TI-3CCIT).
                                 <?php endif; ?>
                             </div>
                         </div>

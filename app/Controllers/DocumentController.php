@@ -1612,18 +1612,41 @@ class DocumentController extends Controller
             $prodi = $role === 'dosen' ? 'Dosen Jurusan TIK' : 'D4 Teknik Informatika';
         }
 
+        $entryDate = trim((string) ($user['tanggal_masuk'] ?? ''));
+        $effectiveKelas = \App\Models\User::resolveEffectiveKelas(
+            (string) ($user['kelas'] ?? 'TI-3A'),
+            $entryDate,
+            $prodi
+        );
+        if ($effectiveKelas === '') {
+            $effectiveKelas = 'TI-3A';
+        }
+        $semNum = $entryDate !== ''
+            ? \App\Models\User::calculateSemesterFromEntryDate($entryDate)
+            : (($parsedK = \App\Models\User::parseStructuredKelas($effectiveKelas)) !== null ? (int) $parsedK['semester'] : 3);
+        $romanSem = [
+            1 => 'Semester I (Satu)',
+            2 => 'Semester II (Dua)',
+            3 => 'Semester III (Tiga)',
+            4 => 'Semester IV (Empat)',
+            5 => 'Semester V (Lima)',
+            6 => 'Semester VI (Enam)',
+            7 => 'Semester VII (Tujuh)',
+            8 => 'Semester VIII (Delapan)',
+        ];
+
         return [
             'role'        => $role,
             'name'        => $userName,
             'nim'         => $nim,
             'prodi'       => $prodi,
-            'kelas'       => trim((string) ($user['kelas'] ?? 'TI-3A')),
+            'kelas'       => $effectiveKelas,
             'email'       => $email,
             'jurusan'     => 'Jurusan Teknik Informatika & Komputer (TIK)',
             'institution' => 'Politeknik Negeri Jakarta',
             'semester'    => $role === 'dosen'
                 ? 'Dosen Pengajar'
-                : ($email === 'kahim@stu.pnj.ac.id' ? 'Semester V (Lima)' : 'Semester VII (Tujuh)'),
+                : ($romanSem[$semNum] ?? ('Semester ' . $semNum)),
             'date'        => date('d-m-Y'),
         ];
     }

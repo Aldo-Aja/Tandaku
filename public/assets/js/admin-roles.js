@@ -190,8 +190,9 @@ document.addEventListener('DOMContentLoaded', function () {
   var prodiInput = document.getElementById('userProdi');
   var kelasInput = document.getElementById('userKelas');
   var kelasPrefixBadge = document.getElementById('kelasPrefixBadge');
-  var kelasSemesterSelect = document.getElementById('userKelasSemester');
   var kelasGroupSelect = document.getElementById('userKelasGroup');
+  var tahunMasukSelect = document.getElementById('userTahunMasuk');
+  var tanggalMasukInput = document.getElementById('userTanggalMasuk');
   var kelasPreviewHint = document.getElementById('kelasPreviewHint');
   var adminRoleSelect = document.getElementById('userAdminRoleSelect');
   var statusSelect = document.getElementById('userStatus');
@@ -371,45 +372,106 @@ document.addEventListener('DOMContentLoaded', function () {
       return PRODI_PREFIX_MAP[prodiVal] || '';
     };
 
+    var calculateSemesterFromEntryDate = function (isoDate) {
+      var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
+      if (!match) {
+        return null;
+      }
+      var ey = parseInt(match[1], 10);
+      var em = parseInt(match[2], 10);
+      var ed = parseInt(match[3], 10);
+      var checkEntry = new Date(ey, em - 1, ed);
+      if (checkEntry.getFullYear() !== ey || checkEntry.getMonth() !== (em - 1) || checkEntry.getDate() !== ed) {
+        return null;
+      }
+      var now = new Date();
+      var ty = now.getFullYear();
+      var tm = now.getMonth() + 1;
+      var td = now.getDate();
+
+      var months = (ty - ey) * 12 + (tm - em);
+      if (td < ed) {
+        months -= 1;
+      }
+      if (months < 0) {
+        months = 0;
+      }
+      return Math.min(8, Math.max(1, Math.floor(months / 6) + 1));
+    };
+
+    var resolveSelectedEntryIso = function () {
+      var yearVal = tahunMasukSelect ? (tahunMasukSelect.value || '').trim() : '';
+      if (/^\d{4}$/.test(yearVal)) {
+        return yearVal + '-08-18';
+      }
+      return tanggalMasukInput ? (tanggalMasukInput.value || '').trim() : '';
+    };
+
+    var formatTaLabel = function (isoDate) {
+      var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
+      if (!match) {
+        return '';
+      }
+      var y = parseInt(match[1], 10);
+      return 'TA ' + y + '/' + (y + 1);
+    };
+
     var syncStructuredKelas = function () {
       if (!kelasInput || userGroup !== 'mahasiswa') {
         return;
       }
       var prefix = resolveKelasPrefix();
-      var sem = kelasSemesterSelect ? (kelasSemesterSelect.value || '').trim() : '';
       var grp = kelasGroupSelect ? (kelasGroupSelect.value || '').trim().toUpperCase() : '';
+      var entryIso = resolveSelectedEntryIso();
+      if (tanggalMasukInput && tahunMasukSelect) {
+        tanggalMasukInput.value = entryIso;
+      }
+      var legacySem = (kelasInput.getAttribute('data-legacy-semester') || '').trim();
+      var computedSem = entryIso ? calculateSemesterFromEntryDate(entryIso) : null;
+      var activeSem = computedSem !== null ? String(computedSem) : (isEdit && /^[1-8]$/.test(legacySem) ? legacySem : '');
 
       if (kelasPrefixBadge) {
         kelasPrefixBadge.textContent = prefix || '--';
       }
 
-      var combined = (prefix && sem && grp) ? (prefix + '-' + sem + grp) : '';
+      var combined = (prefix && activeSem && grp) ? (prefix + '-' + activeSem + grp) : '';
       kelasInput.value = combined;
 
       if (kelasPreviewHint) {
         kelasPreviewHint.textContent = '';
-        if (combined) {
+        if (combined && computedSem !== null && entryIso) {
           var lbl = document.createElement('span');
-          lbl.textContent = 'Kode kelas otomatis: ';
+          lbl.textContent = 'Kelas otomatis: ';
           var code = document.createElement('code');
           code.className = 'font-mono';
           code.textContent = combined;
+          var info = document.createElement('span');
+          info.textContent = ' (Semester ' + computedSem + ' \u00b7 Masuk ' + formatTaLabel(entryIso) + ', dihitung tiap 6 bulan)';
           kelasPreviewHint.appendChild(lbl);
           kelasPreviewHint.appendChild(code);
+          kelasPreviewHint.appendChild(info);
+        } else if (combined && isEdit && /^[1-8]$/.test(legacySem)) {
+          var lblLeg = document.createElement('span');
+          lblLeg.textContent = 'Kelas saat ini: ';
+          var codeLeg = document.createElement('code');
+          codeLeg.className = 'font-mono';
+          codeLeg.textContent = combined;
+          var infoLeg = document.createElement('span');
+          infoLeg.textContent = ' \u2014 pilih Tahun Ajaran Masuk agar semester otomatis dihitung tiap 6 bulan.';
+          kelasPreviewHint.appendChild(lblLeg);
+          kelasPreviewHint.appendChild(codeLeg);
+          kelasPreviewHint.appendChild(infoLeg);
         } else {
-          kelasPreviewHint.textContent = 'Kode prodi otomatis mengikuti Program Studi (mis. TI-3A, TMJ-5B, RKS-1A).';
+          kelasPreviewHint.textContent = 'Pilih Kode Kelas (A\u2013F, CCIT, MSU, LZPU) dan Tahun Ajaran Masuk; semester otomatis dihitung per 6 bulan (mis. TI-3A).';
         }
       }
     };
 
     if (userGroup === 'mahasiswa' && kelasInput) {
       if (prodiInput) {
-        prodiInput.addEventListener('change', syncStructuredKelas);
-      }
-      if (kelasSemesterSelect) {
-        kelasSemesterSelect.addEventListener('change', function () {
+        prodiInput.addEventListener('change', function () {
           syncStructuredKelas();
-          if (kelasSemesterSelect.classList.contains('is-invalid') || (kelasGroupSelect && kelasGroupSelect.classList.contains('is-invalid'))) {
+          if ((kelasGroupSelect && kelasGroupSelect.classList.contains('is-invalid')) || (tahunMasukSelect && tahunMasukSelect.classList.contains('is-invalid'))) {
             validateKelas();
           }
         });
@@ -417,7 +479,15 @@ document.addEventListener('DOMContentLoaded', function () {
       if (kelasGroupSelect) {
         kelasGroupSelect.addEventListener('change', function () {
           syncStructuredKelas();
-          if (kelasGroupSelect.classList.contains('is-invalid') || (kelasSemesterSelect && kelasSemesterSelect.classList.contains('is-invalid'))) {
+          if (kelasGroupSelect.classList.contains('is-invalid') || (tahunMasukSelect && tahunMasukSelect.classList.contains('is-invalid'))) {
+            validateKelas();
+          }
+        });
+      }
+      if (tahunMasukSelect) {
+        tahunMasukSelect.addEventListener('change', function () {
+          syncStructuredKelas();
+          if (tahunMasukSelect.classList.contains('is-invalid') || (kelasGroupSelect && kelasGroupSelect.classList.contains('is-invalid'))) {
             validateKelas();
           }
         });
@@ -431,23 +501,37 @@ document.addEventListener('DOMContentLoaded', function () {
       }
       syncStructuredKelas();
       var prefix = resolveKelasPrefix();
-      var sem = kelasSemesterSelect ? (kelasSemesterSelect.value || '').trim() : '';
       var grp = kelasGroupSelect ? (kelasGroupSelect.value || '').trim().toUpperCase() : '';
-      var anchorEl = (!sem && kelasSemesterSelect) ? kelasSemesterSelect : (kelasGroupSelect || kelasSemesterSelect || kelasInput);
+      var entryIso = resolveSelectedEntryIso();
+      var legacySem = (kelasInput.getAttribute('data-legacy-semester') || '').trim();
+      var grpValid = /^([A-F]|CCIT|MSU|LZPU)$/.test(grp);
+      var entrySem = entryIso ? calculateSemesterFromEntryDate(entryIso) : null;
+      var hasLegacyFallback = isEdit && entryIso === '' && /^[1-8]$/.test(legacySem);
+      var anchorEl = (!grpValid && kelasGroupSelect)
+        ? kelasGroupSelect
+        : (tahunMasukSelect || kelasGroupSelect || kelasInput);
 
       if (!prefix) {
         setFieldError(anchorEl, 'Pilih Program Studi terlebih dahulu agar kode kelas dapat ditentukan.');
         return false;
       }
-      if (!/^[1-8]$/.test(sem) || !/^[A-F]$/.test(grp)) {
-        if (kelasSemesterSelect) kelasSemesterSelect.classList.toggle('is-invalid', !/^[1-8]$/.test(sem));
-        if (kelasGroupSelect) kelasGroupSelect.classList.toggle('is-invalid', !/^[A-F]$/.test(grp));
-        setFieldError(anchorEl, 'Pilih Semester (1–8) dan Kode Kelas (A–F) untuk kelas mahasiswa.');
+      if (!grpValid) {
+        if (kelasGroupSelect) kelasGroupSelect.classList.add('is-invalid');
+        if (tahunMasukSelect) tahunMasukSelect.classList.toggle('is-invalid', entrySem === null && !hasLegacyFallback);
+        setFieldError(kelasGroupSelect || anchorEl, 'Pilih Kode Kelas (A\u2013F, CCIT, MSU, LZPU) dan Tahun Ajaran Masuk mahasiswa.');
         return false;
       }
-      if (kelasSemesterSelect) kelasSemesterSelect.classList.remove('is-invalid');
+      if (entrySem === null && !hasLegacyFallback) {
+        if (kelasGroupSelect) kelasGroupSelect.classList.remove('is-invalid');
+        if (tahunMasukSelect) tahunMasukSelect.classList.add('is-invalid');
+        setFieldError(tahunMasukSelect || anchorEl, 'Pilih Tahun Ajaran Masuk mahasiswa (semester dihitung per 6 bulan).');
+        return false;
+      }
       if (kelasGroupSelect) kelasGroupSelect.classList.remove('is-invalid');
+      if (tahunMasukSelect) tahunMasukSelect.classList.remove('is-invalid');
       clearFieldError(anchorEl);
+      clearFieldError(kelasGroupSelect);
+      clearFieldError(tahunMasukSelect);
       return true;
     };
 
@@ -800,7 +884,7 @@ document.addEventListener('DOMContentLoaded', function () {
         [emailInput, validateEmail()],
         [nameInput, validateName()],
         [prodiInput, validateProdi()],
-        [kelasInput, validateKelas()],
+        [kelasGroupSelect && kelasGroupSelect.classList.contains('is-invalid') ? kelasGroupSelect : (tahunMasukSelect || kelasGroupSelect || kelasInput), validateKelas()],
         [roleSelect || adminRoleSelect, validateRole()],
         [statusSelect, validateStatus()]
       ];

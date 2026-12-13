@@ -543,6 +543,8 @@ class RoleController extends Controller
             'nim_nip'       => (string) ($targetUser['nim_nip'] ?? ''),
             'prodi'         => $defaultProdi,
             'kelas'         => (string) ($targetUser['kelas'] ?? ''),
+            'tanggal_masuk' => (string) ($targetUser['tanggal_masuk'] ?? ''),
+            'tahun_masuk'   => !empty($targetUser['tanggal_masuk']) ? substr((string) $targetUser['tanggal_masuk'], 0, 4) : '',
             'role'          => (string) ($targetUser['role'] ?? $defaultRole),
             'status'        => (string) ($targetUser['status'] ?? 'active'),
             'position_name' => (string) ($targetUser['position_name'] ?? ''),
@@ -552,7 +554,7 @@ class RoleController extends Controller
         ];
 
         if (is_array($oldInput)) {
-            foreach (['name', 'email', 'nim_nip', 'prodi', 'kelas', 'role', 'status', 'position_name', 'valid_from', 'valid_until'] as $field) {
+            foreach (['name', 'email', 'nim_nip', 'prodi', 'kelas', 'kelas_group', 'tanggal_masuk', 'tahun_masuk', 'role', 'status', 'position_name', 'valid_from', 'valid_until'] as $field) {
                 if ($field === 'prodi' && $prodiScope !== null) {
                     continue;
                 }
@@ -695,7 +697,7 @@ class RoleController extends Controller
     {
         // Jangan pernah menyimpan kata sandi atau PIN ke dalam sesi
         $safeOld = [];
-        foreach (['name', 'email', 'nim_nip', 'prodi', 'kelas', 'role', 'status', 'position_name', 'valid_from', 'valid_until'] as $field) {
+        foreach (['name', 'email', 'nim_nip', 'prodi', 'kelas', 'kelas_group', 'tanggal_masuk', 'tahun_masuk', 'role', 'status', 'position_name', 'valid_from', 'valid_until'] as $field) {
             if (isset($input[$field]) && is_scalar($input[$field])) {
                 $safeOld[$field] = trim((string) $input[$field]);
             }

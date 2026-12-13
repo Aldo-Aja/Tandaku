@@ -41,6 +41,10 @@ $kelasValue = trim((string) ($userRecord['kelas'] ?? ''));
 if ($kelasValue === '') {
     $kelasValue = '-';
 }
+$entryDateRaw = trim((string) ($userRecord['tanggal_masuk'] ?? ''));
+$entryTaFmt = ($entryDateRaw !== '' && preg_match('/^(\d{4})-\d{2}-\d{2}$/', $entryDateRaw, $taPrM) === 1)
+    ? ($taPrM[1] . '/' . ((int) $taPrM[1] + 1))
+    : '';
 
 $positionText = '';
 if ($posRecord !== null && !empty($posRecord['position_name'])) {
@@ -192,7 +196,11 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                             aria-readonly="true"
                         >
                         <div class="account-field-hint">
-                            Kelas hanya dapat diubah oleh Administrator melalui Manajemen Peran.
+                            <?php if ($entryTaFmt !== ''): ?>
+                                Masuk TA <?= e($entryTaFmt) ?> &middot; semester dihitung otomatis setiap 6 bulan. Perubahan hanya melalui Administrator.
+                            <?php else: ?>
+                                Kelas hanya dapat diubah oleh Administrator melalui Manajemen Peran.
+                            <?php endif; ?>
                         </div>
                     </div>
                 <?php endif; ?>

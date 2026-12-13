@@ -208,7 +208,7 @@ $formatDisplayDate = static function (string $iso): string {
                                 <span class="font-mono"><?= e($u['email']) ?></span>
                             </div>
                             <div class="mob-doc-meta-row">
-                                <span><?= e(($u['prodi'] ?? '') !== '' ? $u['prodi'] : '-') ?><?= (!empty($cfg['showKelasColumn']) && ($u['kelas'] ?? '') !== '') ? ' | ' . e($u['kelas']) : '' ?></span>
+                                <span><?= e(($u['prodi'] ?? '') !== '' ? $u['prodi'] : '-') ?><?= (!empty($cfg['showKelasColumn']) && ($u['kelas'] ?? '') !== '') ? ' | ' . e($u['kelas']) : '' ?><?= (!empty($cfg['showKelasColumn']) && ($u['tanggal_masuk'] ?? '') !== '' && preg_match('/^(\d{4})/', (string) $u['tanggal_masuk'], $taMobM) === 1) ? ' (TA ' . e($taMobM[1] . '/' . ((int) $taMobM[1] + 1)) . ')' : '' ?></span>
                                 <?php if (!empty($cfg['showRoleColumn'])): ?>
                                     <span><?= e($u['role_label']) ?></span>
                                 <?php endif; ?>
@@ -321,8 +321,11 @@ $formatDisplayDate = static function (string $iso): string {
                                 </td>
 
                                 <?php if (!empty($cfg['showKelasColumn'])): ?>
-                                    <td class="role-cell-text font-mono">
-                                        <?= e(($u['kelas'] ?? '') !== '' ? $u['kelas'] : '-') ?>
+                                    <td class="role-cell-text">
+                                        <div class="font-mono fw-semibold"><?= e(($u['kelas'] ?? '') !== '' ? $u['kelas'] : '-') ?></div>
+                                        <?php if (($u['tanggal_masuk'] ?? '') !== '' && preg_match('/^(\d{4})/', (string) $u['tanggal_masuk'], $taTblM) === 1): ?>
+                                            <div class="small text-muted font-mono">TA <?= e($taTblM[1] . '/' . ((int) $taTblM[1] + 1)) ?></div>
+                                        <?php endif; ?>
                                     </td>
                                 <?php endif; ?>
 

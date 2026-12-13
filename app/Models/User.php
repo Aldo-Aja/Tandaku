@@ -35,7 +35,7 @@ class User
         'Rekayasa Keamanan Siber'    => 'RKS',
     ];
     public const ALLOWED_SEMESTERS = ['1', '2', '3', '4', '5', '6', '7', '8'];
-    public const ALLOWED_CLASS_GROUPS = ['A', 'B', 'C', 'D', 'E', 'F'];
+    public const ALLOWED_CLASS_GROUPS = ['A', 'B', 'C', 'D', 'E', 'F', 'CCIT', 'MSU', 'LZPU'];
 
     /**
      * Normalisasi nama jabatan dosen (termasuk kompatibilitas data seed lama).
@@ -103,6 +103,124 @@ class User
         return self::PRODI_CLASS_PREFIX[$normalized] ?? '';
     }
 
+    private static ?bool $hasTanggalMasukColCache = null;
+
+    /**
+     * Cek ketersediaan kolom tanggal_masuk pada tabel users secara aman & ter-cache.
+     */
+    public static function hasTanggalMasukColumn(PDO $db): bool
+    {
+        if (self::$hasTanggalMasukColCache !== null) {
+            return self::$hasTanggalMasukColCache;
+        }
+        try {
+            $stmt = $db->query("
+                SELECT 1
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'users'
+                  AND column_name = 'tanggal_masuk'
+                LIMIT 1
+            ");
+            self::$hasTanggalMasukColCache = (bool) $stmt->fetchColumn();
+        } catch (Throwable) {
+            self::$hasTanggalMasukColCache = false;
+        }
+        return self::$hasTanggalMasukColCache;
+    }
+
+    /**
+     * Normalisasi string tanggal (YYYY-MM-DD, DD-MM-YYYY, atau DD/MM/YYYY) menjadi ISO YYYY-MM-DD.
+     */
+    public static function normalizeDateInputToIso(string $raw): string
+    {
+        $clean = trim($raw);
+        if ($clean === '') {
+            return '';
+        }
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $clean) === 1) {
+            return self::parseIsoDate($clean) !== null ? $clean : '';
+        }
+        if (preg_match('/^(\d{2})[-\/](\d{2})[-\/](\d{4})$/', $clean, $m) === 1) {
+            $iso = "{$m[3]}-{$m[2]}-{$m[1]}";
+            return self::parseIsoDate($iso) !== null ? $iso : '';
+        }
+        return '';
+    }
+
+    /**
+     * Hitung semester mahasiswa (1–8) otomatis setiap 6 bulan kalender sejak tanggal masuk pertama kali.
+     */
+    public static function calculateSemesterFromEntryDate(string $entryDateIso, ?DateTimeImmutable $asOf = null): int
+    {
+        $cleanIso = self::normalizeDateInputToIso($entryDateIso);
+        if ($cleanIso === '') {
+            return 1;
+        }
+        $tz = new \DateTimeZone('Asia/Jakarta');
+        $entryDt = DateTimeImmutable::createFromFormat('!Y-m-d', $cleanIso, $tz);
+        if (!$entryDt) {
+            return 1;
+        }
+        $refDt = ($asOf ?? new DateTimeImmutable('today', $tz))->setTimezone($tz)->setTime(0, 0);
+        if ($refDt <= $entryDt) {
+            return 1;
+        }
+        $diff = $entryDt->diff($refDt);
+        $monthsElapsed = ($diff->y * 12) + $diff->m;
+        return max(1, min(8, intdiv($monthsElapsed, 6) + 1));
+    }
+
+    /**
+     * Hitung kode kelas efektif (mis. "TI-3A") berdasarkan tanggal masuk (per 6 bulan) bila tersedia.
+     */
+    public static function resolveEffectiveKelas(?string $storedKelas, ?string $entryDateIso, ?string $prodi = null): string
+    {
+        $cleanKelas = strtoupper(trim((string) ($storedKelas ?? '')));
+        $cleanEntry = self::normalizeDateInputToIso((string) ($entryDateIso ?? ''));
+        if ($cleanEntry === '') {
+            return $cleanKelas;
+        }
+
+        $prefix = '';
+        $group = '';
+        if (preg_match('/^([A-Z]{2,5})-([1-8])([A-F]|CCIT|MSU|LZPU)$/', $cleanKelas, $m) === 1) {
+            $prefix = $m[1];
+            $group = $m[3];
+        } elseif ($prodi !== null && trim($prodi) !== '') {
+            $prefix = self::classPrefixForProdi($prodi);
+            if (preg_match('/^([A-F]|CCIT|MSU|LZPU)$/', $cleanKelas, $gm) === 1) {
+                $group = $gm[1];
+            }
+        }
+
+        if ($prefix === '' || $group === '') {
+            return $cleanKelas;
+        }
+
+        $semester = self::calculateSemesterFromEntryDate($cleanEntry);
+        return "{$prefix}-{$semester}{$group}";
+    }
+
+    /**
+     * Ekspresi SQL PostgreSQL untuk menghitung kode kelas efektif secara dinamis dari tanggal_masuk.
+     */
+    private static function effectiveKelasSqlExpr(string $alias = 'u'): string
+    {
+        return "CASE
+            WHEN {$alias}.tanggal_masuk IS NOT NULL AND {$alias}.kelas ~ '^[A-Z]{2,5}-[1-8]([A-F]|CCIT|MSU|LZPU)$' THEN
+                regexp_replace(
+                    {$alias}.kelas,
+                    '^([A-Z]+)-[0-9]+([A-F]|CCIT|MSU|LZPU)$',
+                    '\\1-' || LEAST(8, GREATEST(1,
+                        (GREATEST(0, EXTRACT(YEAR FROM age(CURRENT_DATE, {$alias}.tanggal_masuk))::int * 12
+                                     + EXTRACT(MONTH FROM age(CURRENT_DATE, {$alias}.tanggal_masuk))::int) / 6) + 1
+                    ))::text || '\\2'
+                )
+            ELSE {$alias}.kelas
+        END";
+    }
+
     /**
      * Urai kode kelas terstruktur (mis. "TI-3A") menjadi komponen prefix, semester, dan rombel.
      *
@@ -111,7 +229,7 @@ class User
     public static function parseStructuredKelas(string $kelas): ?array
     {
         $clean = strtoupper(trim($kelas));
-        if (preg_match('/^(TI|TMJ|TMD|RKS)-([1-8])([A-F])$/', $clean, $m) !== 1) {
+        if (preg_match('/^(TI|TMJ|TMD|RKS)-([1-8])([A-F]|CCIT|MSU|LZPU)$/', $clean, $m) !== 1) {
             return null;
         }
         return [
@@ -119,6 +237,18 @@ class User
             'semester' => $m[2],
             'group'    => $m[3],
         ];
+    }
+
+    private static function hydrateEffectiveKelasOnUser(array $user): array
+    {
+        $rawEntry = !empty($user['tanggal_masuk']) ? substr((string) $user['tanggal_masuk'], 0, 10) : '';
+        $user['tanggal_masuk'] = $rawEntry;
+        $user['kelas'] = self::resolveEffectiveKelas(
+            (string) ($user['kelas'] ?? ''),
+            $rawEntry,
+            (string) ($user['prodi'] ?? '')
+        );
+        return $user;
     }
 
     public static function findByEmail(string $email): ?array
@@ -132,7 +262,7 @@ class User
         $stmt->execute([':email' => $email]);
         $user = $stmt->fetch();
 
-        return $user ?: null;
+        return $user ? self::hydrateEffectiveKelasOnUser($user) : null;
     }
 
     public static function findById(int|string $id): ?array
@@ -146,7 +276,7 @@ class User
         $stmt->execute([':id' => $id]);
         $user = $stmt->fetch();
 
-        return $user ?: null;
+        return $user ? self::hydrateEffectiveKelasOnUser($user) : null;
     }
 
     // Ambil jabatan aktif pengguna
@@ -1325,16 +1455,20 @@ class User
                 $prodiOptions = [trim($prodiScope)];
             }
 
+            $hasTanggalMasuk = self::hasTanggalMasukColumn($db);
+            $effectiveKelasExpr = $hasTanggalMasuk ? self::effectiveKelasSqlExpr('u') : 'u.kelas';
+            $tanggalMasukCol = $hasTanggalMasuk ? 'u.tanggal_masuk' : 'NULL::date AS tanggal_masuk';
+
             $kelasOptions = [];
             if ($normalizedGroup === 'mahasiswa') {
                 $kelasStmt = $db->prepare("
-                    SELECT DISTINCT kelas
-                    FROM users
-                    WHERE role IN ({$roleInSql})
-                      {$scopeClause}
-                      AND kelas IS NOT NULL
-                      AND TRIM(kelas) <> ''
-                    ORDER BY kelas ASC
+                    SELECT DISTINCT {$effectiveKelasExpr} AS effective_kelas
+                    FROM users u
+                    WHERE u.role IN ({$roleInSql})
+                      " . ($isScoped ? 'AND u.prodi = :scope_prodi' : '') . "
+                      AND u.kelas IS NOT NULL
+                      AND TRIM(u.kelas) <> ''
+                    ORDER BY effective_kelas ASC
                 ");
                 $kelasStmt->execute($baseParams);
                 $kelasOptions = array_values(array_map('strval', $kelasStmt->fetchAll(PDO::FETCH_COLUMN)));
@@ -1351,7 +1485,7 @@ class User
             }
 
             if ($normalizedGroup === 'mahasiswa' && $kelas !== '') {
-                $where[] = 'u.kelas = :kelas';
+                $where[] = "{$effectiveKelasExpr} = :kelas";
                 $filterParams[':kelas'] = $kelas;
             }
 
@@ -1362,7 +1496,7 @@ class User
                     OR u.email ILIKE :q ESCAPE '!'
                     OR COALESCE(u.nim_nip, '') ILIKE :q ESCAPE '!'
                     OR COALESCE(u.prodi, '') ILIKE :q ESCAPE '!'
-                    OR COALESCE(u.kelas, '') ILIKE :q ESCAPE '!'
+                    OR COALESCE({$effectiveKelasExpr}, '') ILIKE :q ESCAPE '!'
                     OR COALESCE(pos.position_name, '') ILIKE :q ESCAPE '!'
                 )";
                 $filterParams[':q'] = '%' . $escapedQ . '%';
@@ -1403,6 +1537,7 @@ class User
                        u.nim_nip,
                        u.prodi,
                        u.kelas,
+                       {$tanggalMasukCol},
                        COALESCE(u.status, 'active') AS status,
                        u.created_at,
                        u.updated_at,
@@ -1465,6 +1600,7 @@ class User
         }
 
         try {
+            $tanggalMasukCol = self::hasTanggalMasukColumn($db) ? 'u.tanggal_masuk' : 'NULL::date AS tanggal_masuk';
             $stmt = $db->prepare("
                 SELECT u.id,
                        u.name,
@@ -1473,6 +1609,7 @@ class User
                        u.nim_nip,
                        u.prodi,
                        u.kelas,
+                       {$tanggalMasukCol},
                        COALESCE(u.status, 'active') AS status,
                        u.created_at,
                        u.updated_at,
@@ -1608,21 +1745,41 @@ class User
         try {
             $db->beginTransaction();
 
-            $insUser = $db->prepare("
-                INSERT INTO users (name, email, password_hash, role, nim_nip, prodi, kelas, status, created_at, updated_at)
-                VALUES (:name, :email, :password_hash, :role, :nim_nip, :prodi, :kelas, :status, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-                RETURNING id
-            ");
-            $insUser->execute([
-                ':name'          => $data['name'],
-                ':email'         => $data['email'],
-                ':password_hash' => $passwordHash,
-                ':role'          => $data['role'],
-                ':nim_nip'       => $data['nim_nip'],
-                ':prodi'         => $data['prodi'],
-                ':kelas'         => $data['kelas'],
-                ':status'        => $data['status'],
-            ]);
+            $hasTanggalMasuk = self::hasTanggalMasukColumn($db);
+            if ($hasTanggalMasuk) {
+                $insUser = $db->prepare("
+                    INSERT INTO users (name, email, password_hash, role, nim_nip, prodi, kelas, tanggal_masuk, status, created_at, updated_at)
+                    VALUES (:name, :email, :password_hash, :role, :nim_nip, :prodi, :kelas, :tanggal_masuk, :status, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                    RETURNING id
+                ");
+                $insUser->execute([
+                    ':name'          => $data['name'],
+                    ':email'         => $data['email'],
+                    ':password_hash' => $passwordHash,
+                    ':role'          => $data['role'],
+                    ':nim_nip'       => $data['nim_nip'],
+                    ':prodi'         => $data['prodi'],
+                    ':kelas'         => $data['kelas'],
+                    ':tanggal_masuk' => $data['tanggal_masuk'],
+                    ':status'        => $data['status'],
+                ]);
+            } else {
+                $insUser = $db->prepare("
+                    INSERT INTO users (name, email, password_hash, role, nim_nip, prodi, kelas, status, created_at, updated_at)
+                    VALUES (:name, :email, :password_hash, :role, :nim_nip, :prodi, :kelas, :status, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                    RETURNING id
+                ");
+                $insUser->execute([
+                    ':name'          => $data['name'],
+                    ':email'         => $data['email'],
+                    ':password_hash' => $passwordHash,
+                    ':role'          => $data['role'],
+                    ':nim_nip'       => $data['nim_nip'],
+                    ':prodi'         => $data['prodi'],
+                    ':kelas'         => $data['kelas'],
+                    ':status'        => $data['status'],
+                ]);
+            }
             $newUserId = (int) $insUser->fetchColumn();
 
             if ($data['pin'] !== '') {
@@ -1642,7 +1799,7 @@ class User
                 ? "{$data['position_name']} ({$data['valid_from']}..{$data['valid_until']})"
                 : '-';
             $activity = sprintf(
-                'Manajemen Pengguna: %s menambahkan akun %s (%s) [role: - -> %s; status: - -> %s; nim_nip: %s; prodi: %s; kelas: %s; jabatan: - -> %s%s]',
+                'Manajemen Pengguna: %s menambahkan akun %s (%s) [role: - -> %s; status: - -> %s; nim_nip: %s; prodi: %s; kelas: %s%s; jabatan: - -> %s%s]',
                 (string) ($actorUser['name'] ?? 'Admin Jurusan TIK'),
                 $data['name'],
                 $data['email'],
@@ -1651,6 +1808,7 @@ class User
                 $data['nim_nip'],
                 $data['prodi'],
                 $data['kelas'] ?? '-',
+                !empty($data['tanggal_masuk']) ? '; tanggal_masuk: ' . $data['tanggal_masuk'] : '',
                 $posAudit,
                 $data['pin'] !== '' ? '; pin_diatur' : ''
             );
@@ -1817,6 +1975,9 @@ class User
                 ];
             }
 
+            $hasTanggalMasuk = self::hasTanggalMasukColumn($db);
+            $tanggalMasukColSql = $hasTanggalMasuk ? ",\n                        tanggal_masuk = :tanggal_masuk" : '';
+
             if ($data['password'] !== '') {
                 $updStmt = $db->prepare("
                     UPDATE users
@@ -1826,12 +1987,12 @@ class User
                         role = :role,
                         nim_nip = :nim_nip,
                         prodi = :prodi,
-                        kelas = :kelas,
+                        kelas = :kelas{$tanggalMasukColSql},
                         status = :status,
                         updated_at = CURRENT_TIMESTAMP
                     WHERE id = :id
                 ");
-                $updStmt->execute([
+                $updParams = [
                     ':name'          => $data['name'],
                     ':email'         => $data['email'],
                     ':password_hash' => password_hash($data['password'], PASSWORD_DEFAULT),
@@ -1841,7 +2002,11 @@ class User
                     ':kelas'         => $data['kelas'],
                     ':status'        => $data['status'],
                     ':id'            => $targetUserId,
-                ]);
+                ];
+                if ($hasTanggalMasuk) {
+                    $updParams[':tanggal_masuk'] = $data['tanggal_masuk'];
+                }
+                $updStmt->execute($updParams);
             } else {
                 $updStmt = $db->prepare("
                     UPDATE users
@@ -1850,12 +2015,12 @@ class User
                         role = :role,
                         nim_nip = :nim_nip,
                         prodi = :prodi,
-                        kelas = :kelas,
+                        kelas = :kelas{$tanggalMasukColSql},
                         status = :status,
                         updated_at = CURRENT_TIMESTAMP
                     WHERE id = :id
                 ");
-                $updStmt->execute([
+                $updParams = [
                     ':name'    => $data['name'],
                     ':email'   => $data['email'],
                     ':role'    => $data['role'],
@@ -1864,7 +2029,11 @@ class User
                     ':kelas'   => $data['kelas'],
                     ':status'  => $data['status'],
                     ':id'      => $targetUserId,
-                ]);
+                ];
+                if ($hasTanggalMasuk) {
+                    $updParams[':tanggal_masuk'] = $data['tanggal_masuk'];
+                }
+                $updStmt->execute($updParams);
             }
 
             if ($data['pin'] !== '') {
@@ -1885,13 +2054,14 @@ class User
 
             $changes = [];
             $compareFields = [
-                'name'    => [(string) $oldUser['name'], $data['name']],
-                'email'   => [(string) $oldUser['email'], $data['email']],
-                'role'    => [(string) $oldUser['role'], $data['role']],
-                'nim_nip' => [(string) ($oldUser['nim_nip'] ?? '-'), $data['nim_nip']],
-                'prodi'   => [(string) ($oldUser['prodi'] ?? '-'), $data['prodi']],
-                'kelas'   => [(string) ($oldUser['kelas'] ?? '-'), (string) ($data['kelas'] ?? '-')],
-                'status'  => [(string) ($oldUser['status'] ?? 'active'), $data['status']],
+                'name'          => [(string) $oldUser['name'], $data['name']],
+                'email'         => [(string) $oldUser['email'], $data['email']],
+                'role'          => [(string) $oldUser['role'], $data['role']],
+                'nim_nip'       => [(string) ($oldUser['nim_nip'] ?? '-'), $data['nim_nip']],
+                'prodi'         => [(string) ($oldUser['prodi'] ?? '-'), $data['prodi']],
+                'kelas'         => [(string) ($oldUser['kelas'] ?? '-'), (string) ($data['kelas'] ?? '-')],
+                'tanggal_masuk' => [(string) (($oldUser['tanggal_masuk'] ?? '') !== '' ? $oldUser['tanggal_masuk'] : '-'), (string) ($data['tanggal_masuk'] ?? '-')],
+                'status'        => [(string) ($oldUser['status'] ?? 'active'), $data['status']],
             ];
             foreach ($compareFields as $fName => [$oldVal, $newVal]) {
                 if ($oldVal !== $newVal) {
@@ -2431,6 +2601,9 @@ class User
         };
 
         $posActive = (bool) ($row['position_is_active'] ?? false);
+        $entryDateIso = !empty($row['tanggal_masuk']) ? substr((string) $row['tanggal_masuk'], 0, 10) : '';
+        $prodiStr = (string) ($row['prodi'] ?? '');
+        $effectiveKelas = self::resolveEffectiveKelas((string) ($row['kelas'] ?? ''), $entryDateIso, $prodiStr);
 
         return [
             'id'                 => (int) ($row['id'] ?? 0),
@@ -2439,8 +2612,9 @@ class User
             'role'               => $role,
             'role_label'         => $roleLabel,
             'nim_nip'            => (string) ($row['nim_nip'] ?? ''),
-            'prodi'              => (string) ($row['prodi'] ?? ''),
-            'kelas'              => (string) ($row['kelas'] ?? ''),
+            'prodi'              => $prodiStr,
+            'kelas'              => $effectiveKelas,
+            'tanggal_masuk'      => $entryDateIso,
             'status'             => $status,
             'status_label'       => $status === 'active' ? 'Aktif' : 'Nonaktif',
             'position_name'      => (string) ($row['position_name'] ?? ''),
@@ -2528,25 +2702,83 @@ class User
             $errors['prodi'] = 'Program studi wajib dipilih dari daftar yang tersedia.';
         }
 
+        $tanggalMasuk = null;
         if ($group === 'mahasiswa') {
             $expectedPrefix = self::classPrefixForProdi($prodi);
-            $kelasSemester = self::scalarInput($input, 'kelas_semester');
             $kelasGroup = strtoupper(self::scalarInput($input, 'kelas_group'));
+            $rawTahunMasuk = self::scalarInput($input, 'tahun_masuk');
+            $rawTanggalMasuk = self::scalarInput($input, 'tanggal_masuk');
+            $normalizedTanggalMasuk = '';
+            $hasEntryInput = false;
 
-            if ($kelas === '' && $expectedPrefix !== '' && $kelasSemester !== '' && $kelasGroup !== '') {
-                $kelas = "{$expectedPrefix}-{$kelasSemester}{$kelasGroup}";
+            if ($rawTahunMasuk !== '') {
+                $hasEntryInput = true;
+                if (preg_match('/^\d{4}$/', $rawTahunMasuk) === 1) {
+                    // Semua mahasiswa satu angkatan masuk serentak pada awal tahun ajaran (18 Agustus)
+                    $normalizedTanggalMasuk = $rawTahunMasuk . '-08-18';
+                }
+            } elseif ($rawTanggalMasuk !== '') {
+                $hasEntryInput = true;
+                $normalizedTanggalMasuk = self::normalizeDateInputToIso($rawTanggalMasuk);
             }
 
-            $parsedKelas = self::parseStructuredKelas($kelas);
-            if ($parsedKelas === null) {
-                $errors['kelas'] = 'Kelas mahasiswa wajib dipilih (Semester 1–8 dan Kode Kelas A–F).';
-            } elseif ($expectedPrefix !== '' && $parsedKelas['prefix'] !== $expectedPrefix) {
-                $errors['kelas'] = "Kode kelas harus sesuai Program Studi (mis. {$expectedPrefix}-3A).";
+            if ($kelasGroup === '' && $kelas !== '') {
+                $parsedFallback = self::parseStructuredKelas($kelas);
+                if ($parsedFallback !== null) {
+                    $kelasGroup = $parsedFallback['group'];
+                } elseif (preg_match('/^[A-Z]{2,5}-([1-8])([A-F]|CCIT|MSU|LZPU)$/', strtoupper($kelas), $legacyMatch) === 1) {
+                    $kelasGroup = $legacyMatch[2];
+                }
+            }
+
+            if ($expectedPrefix === '') {
+                $errors['kelas'] = 'Pilih Program Studi terlebih dahulu agar kode kelas dapat ditentukan.';
+            } elseif (!in_array($kelasGroup, self::ALLOWED_CLASS_GROUPS, true)) {
+                $errors['kelas'] = 'Kode Kelas wajib dipilih (A–F, CCIT, MSU, atau LZPU).';
+            } elseif ($hasEntryInput) {
+                if ($normalizedTanggalMasuk === '') {
+                    $errors['kelas'] = 'Tahun Ajaran Masuk tidak valid.';
+                } else {
+                    $entryYear = (int) substr($normalizedTanggalMasuk, 0, 4);
+                    $maxYear = (int) date('Y') + 1;
+                    if ($entryYear < 1990 || $entryYear > $maxYear) {
+                        $errors['kelas'] = "Tahun Ajaran Masuk harus di antara 1990 dan {$maxYear}.";
+                    } else {
+                        $tanggalMasuk = $normalizedTanggalMasuk;
+                        $computedSem = (string) self::calculateSemesterFromEntryDate($tanggalMasuk);
+                        $kelas = "{$expectedPrefix}-{$computedSem}{$kelasGroup}";
+                    }
+                }
             } else {
-                $kelas = "{$parsedKelas['prefix']}-{$parsedKelas['semester']}{$parsedKelas['group']}";
+                // Izinkan data warisan yang belum memiliki tanggal_masuk tetap tersimpan saat edit non-kelas
+                $legacySemester = '';
+                if ($editingUserId !== null) {
+                    $existingStmt = $db->prepare(
+                        self::hasTanggalMasukColumn($db)
+                            ? 'SELECT kelas, tanggal_masuk FROM users WHERE id = :id LIMIT 1'
+                            : 'SELECT kelas, NULL::date AS tanggal_masuk FROM users WHERE id = :id LIMIT 1'
+                    );
+                    $existingStmt->execute([':id' => $editingUserId]);
+                    $existingRow = $existingStmt->fetch();
+                    $existingEntry = is_array($existingRow) && !empty($existingRow['tanggal_masuk'])
+                        ? substr((string) $existingRow['tanggal_masuk'], 0, 10)
+                        : '';
+                    if ($existingEntry === '' && is_array($existingRow)) {
+                        $existingKelasStr = strtoupper(trim((string) ($existingRow['kelas'] ?? '')));
+                        if (preg_match('/^[A-Z]{2,5}-([1-8])(?:[A-F]|CCIT|MSU|LZPU)$/', $existingKelasStr, $exMatch) === 1) {
+                            $legacySemester = $exMatch[1];
+                        }
+                    }
+                }
+                if ($legacySemester !== '') {
+                    $kelas = "{$expectedPrefix}-{$legacySemester}{$kelasGroup}";
+                } else {
+                    $errors['kelas'] = 'Pilih Kode Kelas (A–F, CCIT, MSU, LZPU) dan Tahun Ajaran Masuk mahasiswa.';
+                }
             }
         } else {
             $kelas = null;
+            $tanggalMasuk = null;
         }
 
         if (!in_array($status, ['active', 'inactive'], true)) {
@@ -2652,6 +2884,7 @@ class User
                 'nim_nip'       => $nimNip,
                 'prodi'         => $prodi,
                 'kelas'         => $kelas,
+                'tanggal_masuk' => $tanggalMasuk,
                 'status'        => $status,
                 'password'            => $password,
                 'pin'                 => $pin,

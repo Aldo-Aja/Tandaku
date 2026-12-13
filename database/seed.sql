@@ -56,12 +56,18 @@ WHERE email IN (
 )
 ON CONFLICT (user_id) DO NOTHING;
 
--- Lengkapi profil akademik (NIM/NIP, prodi, kelas, status) secara idempoten
-UPDATE users SET nim_nip = '2207411028', prodi = 'Teknik Informatika', kelas = 'TI-3A', status = 'active'
+-- Lengkapi profil akademik (NIM/NIP, prodi, kelas, tanggal_masuk, status) secara idempoten
+UPDATE users SET nim_nip = '2207411028', prodi = 'Teknik Informatika', kelas = 'TI-3A', tanggal_masuk = COALESCE(tanggal_masuk, '2025-08-18'), status = 'active'
 WHERE email = 'mahasiswa@stu.pnj.ac.id' AND prodi IS NULL;
 
-UPDATE users SET nim_nip = '2207411015', prodi = 'Teknik Informatika', kelas = 'TI-5B', status = 'active'
+UPDATE users SET nim_nip = '2207411015', prodi = 'Teknik Informatika', kelas = 'TI-5B', tanggal_masuk = COALESCE(tanggal_masuk, '2024-08-18'), status = 'active'
 WHERE email = 'kahim@stu.pnj.ac.id' AND prodi IS NULL;
+
+UPDATE users SET tanggal_masuk = '2025-08-18'
+WHERE email = 'mahasiswa@stu.pnj.ac.id' AND tanggal_masuk IS NULL;
+
+UPDATE users SET tanggal_masuk = '2024-08-18'
+WHERE email = 'kahim@stu.pnj.ac.id' AND tanggal_masuk IS NULL;
 
 UPDATE users SET nim_nip = '197805122003121002', prodi = 'Teknik Informatika', kelas = NULL, status = 'active'
 WHERE email = 'dosen@stu.pnj.ac.id' AND prodi IS NULL;

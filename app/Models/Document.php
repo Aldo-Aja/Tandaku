@@ -263,8 +263,10 @@ class Document
 
         if (self::isAdminRole($role)) {
             $hasProfileCols = self::hasUserProfileColumns($db);
+            $hasEntryDateCol = $hasProfileCols && \App\Models\User::hasTanggalMasukColumn($db);
             $profileCols = $hasProfileCols
                 ? ', u.nim_nip AS owner_nim_nip, u.prodi AS owner_prodi, u.kelas AS owner_kelas'
+                    . ($hasEntryDateCol ? ', u.tanggal_masuk AS owner_tanggal_masuk' : ', NULL::date AS owner_tanggal_masuk')
                 : '';
             $prodiScope = self::resolveAdminProdiScope($user);
 
@@ -2513,7 +2515,11 @@ class Document
                 'owner_role'        => $ownerRole,
                 'owner_nim_nip'     => (string) ($row['owner_nim_nip'] ?? ''),
                 'owner_prodi'       => (string) ($row['owner_prodi'] ?? ''),
-                'owner_kelas'       => (string) ($row['owner_kelas'] ?? ''),
+                'owner_kelas'       => \App\Models\User::resolveEffectiveKelas(
+                    (string) ($row['owner_kelas'] ?? ''),
+                    !empty($row['owner_tanggal_masuk']) ? substr((string) $row['owner_tanggal_masuk'], 0, 10) : '',
+                    (string) ($row['owner_prodi'] ?? '')
+                ),
                 'signer_emails'     => $signerEmails,
                 'department'        => (string) $row['department'],
                 'submitted_at'              => $submittedDisplay,
