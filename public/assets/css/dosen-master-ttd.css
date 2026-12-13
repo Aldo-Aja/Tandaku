@@ -395,9 +395,17 @@
 }
 
 .dosen-datepicker-icon {
-  color: var(--color-text);
-  font-size: 14px;
+  color: var(--color-primary, #5E4AE3);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+}
+
+.dosen-datepicker-icon::before {
+  font-size: 1em;
 }
 
 .dosen-datepicker-popover {
@@ -425,13 +433,34 @@
   margin-bottom: 10px;
 }
 
-.dosen-dp-month-title {
+.dosen-dp-title-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  color: #FFFFFF;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   text-align: center;
-  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.dosen-dp-title-btn:hover:not(:disabled),
+.dosen-dp-title-btn:focus-visible {
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+.dosen-dp-title-btn:disabled {
+  cursor: default;
 }
 
 .dosen-dp-nav-btn {
@@ -506,11 +535,53 @@
   color: #FFFFFF;
 }
 
-.dosen-dp-day.is-outside,
+.dosen-dp-day.is-outside {
+  color: var(--color-text-muted);
+  opacity: 0.72;
+}
+
 .dosen-dp-day:disabled {
   color: var(--color-text-muted);
-  opacity: 0.45;
-  cursor: default;
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dosen-dp-subgrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px 0;
+}
+
+.dosen-dp-subcell {
+  height: 36px;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.dosen-dp-subcell:hover:not(:disabled) {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-text);
+}
+
+.dosen-dp-subcell.is-selected {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.dosen-dp-subcell:disabled {
+  color: var(--color-text-muted);
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .dosen-dp-footer {

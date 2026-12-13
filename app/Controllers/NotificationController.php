@@ -144,6 +144,44 @@ class NotificationController extends Controller
     }
 
     /**
+     * Tandai notifikasi sebagai sudah dibaca lalu arahkan ke halaman tujuan (POST /notifikasi/buka).
+     */
+    public function open(): void
+    {
+        Auth::requireAuth();
+
+        $userId = (int) (Auth::id() ?? 0);
+        $csrfToken = $this->scalarInput($_POST, '_csrf_token');
+        if (!Csrf::validate($csrfToken)) {
+            Session::setFlash('danger', 'Sesi formulir kedaluwarsa. Silakan muat ulang halaman.');
+            $this->redirect('/notifikasi');
+            return;
+        }
+
+        $notificationId = (int) $this->scalarInput($_POST, 'notification_id');
+        if ($notificationId <= 0 || $userId <= 0) {
+            Session::setFlash('danger', 'Identitas notifikasi tidak valid.');
+            $this->redirect('/notifikasi');
+            return;
+        }
+
+        $notif = Notification::findForUser($notificationId, $userId);
+        if ($notif === null) {
+            Session::setFlash('danger', 'Notifikasi tidak ditemukan atau Anda tidak memiliki akses.');
+            $this->redirect('/notifikasi');
+            return;
+        }
+
+        Notification::markRead($notificationId, $userId);
+
+        $targetUrl = (string) ($notif['target_url'] ?? '');
+        if ($targetUrl === '' || !str_starts_with($targetUrl, '/') || str_starts_with($targetUrl, '//')) {
+            $targetUrl = '/notifikasi';
+        }
+        $this->redirect($targetUrl);
+    }
+
+    /**
      * Tandai seluruh notifikasi milik pengguna sebagai sudah dibaca (POST /notifikasi/baca-semua).
      */
     public function markAllRead(): void

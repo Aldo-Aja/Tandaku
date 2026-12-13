@@ -112,109 +112,113 @@ $dateToDisplay = $formatIsoToDisplay((string) ($activeFilters['date_to'] ?? ''))
         <?php endif; ?>
     </div>
 
-    <!-- Bar Filter Status, Kategori, Datepicker Kalender (61:8304), & Reset langsung di bawah garis header (Figma 61:2418) -->
-    <form method="get" action="/dokumen" class="document-filter-bar mhs-doc-filter-bar" aria-label="Filter daftar dokumen">
-        <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
-        <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 5) ?>">
-        <?php if (($activeFilters['q'] ?? '') !== ''): ?>
-            <input type="hidden" name="q" value="<?= e($activeFilters['q']) ?>">
-        <?php endif; ?>
-
-        <div class="doc-filter-group">
-            <label for="filterStatus" class="doc-filter-label">Status</label>
-            <select name="status" id="filterStatus" class="doc-filter-select" onchange="this.form.submit()">
-                <option value="">Semua Status</option>
-                <?php foreach ($statusOptions as $val => $label): ?>
-                    <option value="<?= e($val) ?>" <?= ($activeFilters['status'] ?? '') === $val ? 'selected' : '' ?>>
-                        <?= e($label) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-
-        <div class="doc-filter-group">
-            <label for="filterCategory" class="doc-filter-label">Kategori</label>
-            <select name="category" id="filterCategory" class="doc-filter-select doc-filter-select-wide" onchange="this.form.submit()">
-                <option value="">Semua Kategori</option>
-                <?php foreach ($categories ?? [] as $cat): ?>
-                    <option value="<?= e($cat) ?>" <?= ($activeFilters['category'] ?? '') === $cat ? 'selected' : '' ?>>
-                        <?= e($cat) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-
-        <div class="doc-filter-group mhs-datepicker-wrap" data-mhs-datepicker>
-            <label for="filterDateFromTrigger" class="doc-filter-label">Dari Tanggal</label>
-            <input
-                type="hidden"
-                name="date_from"
-                id="filterDateFrom"
-                data-dp-input
-                value="<?= e($activeFilters['date_from'] ?? '') ?>"
-            >
-            <button
-                type="button"
-                id="filterDateFromTrigger"
-                class="mhs-datepicker-trigger"
-                data-dp-trigger
-                aria-haspopup="dialog"
-                aria-expanded="false"
-            >
-                <span class="mhs-datepicker-value <?= $dateFromDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
-                    <?= $dateFromDisplay !== '' ? e($dateFromDisplay) : 'dd/mm/yyyy' ?>
-                </span>
-                <i class="fa-regular fa-calendar mhs-datepicker-icon" aria-hidden="true"></i>
-            </button>
-            <div class="mhs-datepicker-popover d-none" data-dp-popover role="dialog" aria-label="Pilih tanggal awal"></div>
-        </div>
-
-        <div class="doc-filter-group mhs-datepicker-wrap" data-mhs-datepicker>
-            <label for="filterDateToTrigger" class="doc-filter-label">Sampai Tanggal</label>
-            <input
-                type="hidden"
-                name="date_to"
-                id="filterDateTo"
-                data-dp-input
-                value="<?= e($activeFilters['date_to'] ?? '') ?>"
-            >
-            <button
-                type="button"
-                id="filterDateToTrigger"
-                class="mhs-datepicker-trigger"
-                data-dp-trigger
-                aria-haspopup="dialog"
-                aria-expanded="false"
-            >
-                <span class="mhs-datepicker-value <?= $dateToDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
-                    <?= $dateToDisplay !== '' ? e($dateToDisplay) : 'dd/mm/yyyy' ?>
-                </span>
-                <i class="fa-regular fa-calendar mhs-datepicker-icon" aria-hidden="true"></i>
-            </button>
-            <div class="mhs-datepicker-popover d-none" data-dp-popover role="dialog" aria-label="Pilih tanggal akhir"></div>
-        </div>
-
-        <div class="doc-filter-actions">
-            <?php partial('filter-result-badge', [
-                'hasFilter' => !empty($hasFilters),
-                'total'     => (int) ($pag['total'] ?? count($documents ?? [])),
-                'unit'      => 'berkas',
-            ]); ?>
-            <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
-        </div>
-
-        <?php if (($activeFilters['q'] ?? '') !== ''): ?>
-            <div class="doc-filter-search-chip-wrap">
-                <a href="<?= e($clearSearchUrl) ?>" class="doc-search-chip" title="Hapus kata kunci pencarian">
-                    <span>Pencarian: &ldquo;<?= e($activeFilters['q']) ?>&rdquo;</span>
-                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                </a>
-            </div>
-        <?php endif; ?>
-    </form>
-
-    <!-- Card Tabel & Paginasi Dokumen (Figma 61:2476) -->
+    <!-- Card Tabel & Paginasi Dokumen (Filter di dalam card Semua Dokumen Terdaftar) -->
     <div class="dashboard-table-card document-list-card">
+        <div class="dashboard-table-header document-table-header">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <h2 class="section-card-title mb-0">Semua Dokumen Terdaftar</h2>
+                <?php if (($activeFilters['q'] ?? '') !== ''): ?>
+                    <a href="<?= e($clearSearchUrl) ?>" class="doc-search-chip" title="Hapus kata kunci pencarian">
+                        <span>Pencarian: &ldquo;<?= e($activeFilters['q']) ?>&rdquo;</span>
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </a>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <!-- Bar Filter Status, Kategori, Datepicker Kalender (61:8304), & Reset -->
+        <form method="get" action="/dokumen" class="document-filter-bar mhs-doc-filter-bar" aria-label="Filter daftar dokumen">
+            <input type="hidden" name="sort" value="<?= e((string) ($pag['sort'] ?? 'desc')) ?>">
+            <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 5) ?>">
+            <?php if (($activeFilters['q'] ?? '') !== ''): ?>
+                <input type="hidden" name="q" value="<?= e($activeFilters['q']) ?>">
+            <?php endif; ?>
+
+            <div class="doc-filter-group">
+                <label for="filterStatus" class="doc-filter-label">Status</label>
+                <select name="status" id="filterStatus" class="doc-filter-select" onchange="this.form.submit()">
+                    <option value="">Semua Status</option>
+                    <?php foreach ($statusOptions as $val => $label): ?>
+                        <option value="<?= e($val) ?>" <?= ($activeFilters['status'] ?? '') === $val ? 'selected' : '' ?>>
+                            <?= e($label) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="doc-filter-group">
+                <label for="filterCategory" class="doc-filter-label">Kategori</label>
+                <select name="category" id="filterCategory" class="doc-filter-select doc-filter-select-wide" onchange="this.form.submit()">
+                    <option value="">Semua Kategori</option>
+                    <?php foreach ($categories ?? [] as $cat): ?>
+                        <option value="<?= e($cat) ?>" <?= ($activeFilters['category'] ?? '') === $cat ? 'selected' : '' ?>>
+                            <?= e($cat) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="doc-filter-group mhs-datepicker-wrap" data-mhs-datepicker>
+                <label for="filterDateFromTrigger" class="doc-filter-label">Dari Tanggal</label>
+                <input
+                    type="hidden"
+                    name="date_from"
+                    id="filterDateFrom"
+                    data-dp-input
+                    value="<?= e($activeFilters['date_from'] ?? '') ?>"
+                >
+                <button
+                    type="button"
+                    id="filterDateFromTrigger"
+                    class="mhs-datepicker-trigger"
+                    data-dp-trigger
+                    aria-haspopup="dialog"
+                    aria-expanded="false"
+                >
+                    <span class="mhs-datepicker-value <?= $dateFromDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
+                        <?= $dateFromDisplay !== '' ? e($dateFromDisplay) : 'dd/mm/yyyy' ?>
+                    </span>
+                    <i class="fa-regular fa-calendar mhs-datepicker-icon" aria-hidden="true"></i>
+                </button>
+                <div class="mhs-datepicker-popover d-none" data-dp-popover role="dialog" aria-label="Pilih tanggal awal"></div>
+            </div>
+
+            <div class="doc-filter-group mhs-datepicker-wrap" data-mhs-datepicker>
+                <label for="filterDateToTrigger" class="doc-filter-label">Sampai Tanggal</label>
+                <input
+                    type="hidden"
+                    name="date_to"
+                    id="filterDateTo"
+                    data-dp-input
+                    value="<?= e($activeFilters['date_to'] ?? '') ?>"
+                >
+                <button
+                    type="button"
+                    id="filterDateToTrigger"
+                    class="mhs-datepicker-trigger"
+                    data-dp-trigger
+                    aria-haspopup="dialog"
+                    aria-expanded="false"
+                >
+                    <span class="mhs-datepicker-value <?= $dateToDisplay === '' ? 'is-placeholder' : '' ?>" data-dp-value>
+                        <?= $dateToDisplay !== '' ? e($dateToDisplay) : 'dd/mm/yyyy' ?>
+                    </span>
+                    <i class="fa-regular fa-calendar mhs-datepicker-icon" aria-hidden="true"></i>
+                </button>
+                <div class="mhs-datepicker-popover d-none" data-dp-popover role="dialog" aria-label="Pilih tanggal akhir"></div>
+            </div>
+
+            <div class="doc-filter-actions">
+                <?php partial('filter-result-badge', [
+                    'hasFilter' => !empty($hasFilters),
+                    'total'     => (int) ($pag['total'] ?? count($documents ?? [])),
+                    'unit'      => 'berkas',
+                ]); ?>
+                <?php if (!empty($hasFilters)): ?>
+                    <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
+                <?php endif; ?>
+            </div>
+        </form>
         <!-- Tampilan Kartu Khusus Mobile (d-md-none) -->
         <div class="d-md-none mob-doc-page-list">
             <?php if (empty($documents)): ?>

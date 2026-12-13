@@ -10,6 +10,10 @@ document.addEventListener('DOMContentLoaded', function () {
     'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI',
     'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'
   ];
+  var MONTHS_SHORT_ID = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+  ];
   var WEEKDAYS_ID = ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'];
 
   function pad2(n) {
@@ -76,6 +80,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var initialDate = parseIsoDate(selectedIso) || new Date();
     var viewYear = initialDate.getFullYear();
     var viewMonth = initialDate.getMonth();
+    var viewMode = 'days';
 
     function applySelectedIso(nextIso) {
       hiddenInput.value = nextIso;
@@ -108,18 +113,38 @@ document.addEventListener('DOMContentLoaded', function () {
       var effectiveMinIso = minIso !== '' && pairedMinIso !== '' ? (minIso > pairedMinIso ? minIso : pairedMinIso) : (minIso || pairedMinIso);
       var effectiveMaxIso = maxIso !== '' && pairedMaxIso !== '' ? (maxIso < pairedMaxIso ? maxIso : pairedMaxIso) : (maxIso || pairedMaxIso);
 
-      var prevMonthLastD = new Date(viewYear, viewMonth, 0);
-      var prevMonthLastIso = prevMonthLastD.getFullYear() + '-' + pad2(prevMonthLastD.getMonth() + 1) + '-' + pad2(prevMonthLastD.getDate());
-      var nextMonthFirstD = new Date(viewYear, viewMonth + 1, 1);
-      var nextMonthFirstIso = nextMonthFirstD.getFullYear() + '-' + pad2(nextMonthFirstD.getMonth() + 1) + '-' + pad2(nextMonthFirstD.getDate());
-      var prevDisabled = effectiveMinIso !== '' && prevMonthLastIso < effectiveMinIso;
-      var nextDisabled = effectiveMaxIso !== '' && nextMonthFirstIso > effectiveMaxIso;
+      var minYearBound = effectiveMinIso !== '' ? parseInt(effectiveMinIso.slice(0, 4), 10) : null;
+      var maxYearBound = effectiveMaxIso !== '' ? parseInt(effectiveMaxIso.slice(0, 4), 10) : null;
+      var yearStart = Math.floor(viewYear / 12) * 12;
+
+      var prevDisabled = false;
+      var nextDisabled = false;
+      var prevLabel = 'Bulan sebelumnya';
+      var nextLabel = 'Bulan berikutnya';
+      if (viewMode === 'days') {
+        var prevMonthLastD = new Date(viewYear, viewMonth, 0);
+        var prevMonthLastIso = prevMonthLastD.getFullYear() + '-' + pad2(prevMonthLastD.getMonth() + 1) + '-' + pad2(prevMonthLastD.getDate());
+        var nextMonthFirstD = new Date(viewYear, viewMonth + 1, 1);
+        var nextMonthFirstIso = nextMonthFirstD.getFullYear() + '-' + pad2(nextMonthFirstD.getMonth() + 1) + '-' + pad2(nextMonthFirstD.getDate());
+        prevDisabled = effectiveMinIso !== '' && prevMonthLastIso < effectiveMinIso;
+        nextDisabled = effectiveMaxIso !== '' && nextMonthFirstIso > effectiveMaxIso;
+      } else if (viewMode === 'months') {
+        prevLabel = 'Tahun sebelumnya';
+        nextLabel = 'Tahun berikutnya';
+        prevDisabled = minYearBound !== null && (viewYear - 1) < minYearBound;
+        nextDisabled = maxYearBound !== null && (viewYear + 1) > maxYearBound;
+      } else {
+        prevLabel = 'Rentang tahun sebelumnya';
+        nextLabel = 'Rentang tahun berikutnya';
+        prevDisabled = minYearBound !== null && (yearStart - 1) < minYearBound;
+        nextDisabled = maxYearBound !== null && (yearStart + 12) > maxYearBound;
+      }
 
       var prevBtn = document.createElement('button');
       prevBtn.type = 'button';
       prevBtn.className = 'dosen-dp-nav-btn';
-      prevBtn.setAttribute('aria-label', 'Bulan sebelumnya');
-      prevBtn.innerHTML = '<i class="fa-solid fa-chevron-left" aria-hidden="true"></i>';
+      prevBtn.setAttribute('aria-label', prevLabel);
+      prevBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true" style="display:block"><path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       if (prevDisabled) {
         prevBtn.disabled = true;
         prevBtn.style.opacity = '0.35';
@@ -128,23 +153,47 @@ document.addEventListener('DOMContentLoaded', function () {
       prevBtn.addEventListener('click', function (e) {
         e.stopPropagation();
         if (prevDisabled) return;
-        viewMonth -= 1;
-        if (viewMonth < 0) {
-          viewMonth = 11;
+        if (viewMode === 'days') {
+          viewMonth -= 1;
+          if (viewMonth < 0) {
+            viewMonth = 11;
+            viewYear -= 1;
+          }
+        } else if (viewMode === 'months') {
           viewYear -= 1;
+        } else {
+          viewYear -= 12;
         }
         buildPopover();
       });
 
-      var title = document.createElement('span');
-      title.className = 'dosen-dp-month-title';
-      title.textContent = MONTHS_ID[viewMonth] + ' ' + String(viewYear);
+      var titleBtn = document.createElement('button');
+      titleBtn.type = 'button';
+      titleBtn.className = 'dosen-dp-title-btn';
+      if (viewMode === 'days') {
+        titleBtn.textContent = MONTHS_ID[viewMonth] + ' ' + String(viewYear);
+        titleBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          viewMode = 'months';
+          buildPopover();
+        });
+      } else if (viewMode === 'months') {
+        titleBtn.textContent = String(viewYear);
+        titleBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          viewMode = 'years';
+          buildPopover();
+        });
+      } else {
+        titleBtn.textContent = yearStart + ' - ' + (yearStart + 11);
+        titleBtn.disabled = true;
+      }
 
       var nextBtn = document.createElement('button');
       nextBtn.type = 'button';
       nextBtn.className = 'dosen-dp-nav-btn';
-      nextBtn.setAttribute('aria-label', 'Bulan berikutnya');
-      nextBtn.innerHTML = '<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>';
+      nextBtn.setAttribute('aria-label', nextLabel);
+      nextBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true" style="display:block"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       if (nextDisabled) {
         nextBtn.disabled = true;
         nextBtn.style.opacity = '0.35';
@@ -153,60 +202,104 @@ document.addEventListener('DOMContentLoaded', function () {
       nextBtn.addEventListener('click', function (e) {
         e.stopPropagation();
         if (nextDisabled) return;
-        viewMonth += 1;
-        if (viewMonth > 11) {
-          viewMonth = 0;
+        if (viewMode === 'days') {
+          viewMonth += 1;
+          if (viewMonth > 11) {
+            viewMonth = 0;
+            viewYear += 1;
+          }
+        } else if (viewMode === 'months') {
           viewYear += 1;
+        } else {
+          viewYear += 12;
         }
         buildPopover();
       });
 
       header.appendChild(prevBtn);
-      header.appendChild(title);
+      header.appendChild(titleBtn);
       header.appendChild(nextBtn);
       popover.appendChild(header);
 
-      var weekdaysRow = document.createElement('div');
-      weekdaysRow.className = 'dosen-dp-weekdays';
-      WEEKDAYS_ID.forEach(function (wd) {
-        var wdEl = document.createElement('span');
-        wdEl.className = 'dosen-dp-weekday';
-        wdEl.textContent = wd;
-        weekdaysRow.appendChild(wdEl);
-      });
-      popover.appendChild(weekdaysRow);
-
-      var grid = document.createElement('div');
-      grid.className = 'dosen-dp-grid';
-
-      var firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay();
-      var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-      var prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
       var today = new Date();
       var todayIso = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
       var currentSelected = hiddenInput.value || '';
 
-      for (var i = 0; i < firstDayOfMonth; i++) {
-        var prevDayBtn = document.createElement('button');
-        prevDayBtn.type = 'button';
-        prevDayBtn.className = 'dosen-dp-day is-outside';
-        prevDayBtn.disabled = true;
-        prevDayBtn.tabIndex = -1;
-        prevDayBtn.textContent = String(prevMonthDays - firstDayOfMonth + 1 + i);
-        grid.appendChild(prevDayBtn);
-      }
+      if (viewMode === 'months') {
+        var monthGrid = document.createElement('div');
+        monthGrid.className = 'dosen-dp-subgrid';
+        MONTHS_SHORT_ID.forEach(function (shortName, mIdx) {
+          var mBtn = document.createElement('button');
+          mBtn.type = 'button';
+          mBtn.className = 'dosen-dp-subcell';
+          mBtn.textContent = shortName;
 
-      for (var day = 1; day <= daysInMonth; day++) {
-        (function (dNum) {
-          var iso = viewYear + '-' + pad2(viewMonth + 1) + '-' + pad2(dNum);
+          var mStartIso = viewYear + '-' + pad2(mIdx + 1) + '-01';
+          var mEndD = new Date(viewYear, mIdx + 1, 0);
+          var mEndIso = mEndD.getFullYear() + '-' + pad2(mEndD.getMonth() + 1) + '-' + pad2(mEndD.getDate());
+          var monthDisabled = (effectiveMinIso !== '' && mEndIso < effectiveMinIso) || (effectiveMaxIso !== '' && mStartIso > effectiveMaxIso);
+          if (monthDisabled) mBtn.disabled = true;
+          if (mIdx === viewMonth) mBtn.classList.add('is-selected');
+          mBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (monthDisabled) return;
+            viewMonth = mIdx;
+            viewMode = 'days';
+            buildPopover();
+          });
+          monthGrid.appendChild(mBtn);
+        });
+        popover.appendChild(monthGrid);
+      } else if (viewMode === 'years') {
+        var yearGrid = document.createElement('div');
+        yearGrid.className = 'dosen-dp-subgrid';
+        for (var yr = yearStart; yr < yearStart + 12; yr++) {
+          (function (targetYear) {
+            var yBtn = document.createElement('button');
+            yBtn.type = 'button';
+            yBtn.className = 'dosen-dp-subcell';
+            yBtn.textContent = String(targetYear);
+            var yDisabled = (minYearBound !== null && targetYear < minYearBound) || (maxYearBound !== null && targetYear > maxYearBound);
+            if (yDisabled) yBtn.disabled = true;
+            if (targetYear === viewYear) yBtn.classList.add('is-selected');
+            yBtn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              if (yDisabled) return;
+              viewYear = targetYear;
+              viewMode = 'months';
+              buildPopover();
+            });
+            yearGrid.appendChild(yBtn);
+          })(yr);
+        }
+        popover.appendChild(yearGrid);
+      } else {
+        var weekdaysRow = document.createElement('div');
+        weekdaysRow.className = 'dosen-dp-weekdays';
+        WEEKDAYS_ID.forEach(function (wd) {
+          var wdEl = document.createElement('span');
+          wdEl.className = 'dosen-dp-weekday';
+          wdEl.textContent = wd;
+          weekdaysRow.appendChild(wdEl);
+        });
+        popover.appendChild(weekdaysRow);
+
+        var grid = document.createElement('div');
+        grid.className = 'dosen-dp-grid';
+
+        var firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay();
+        var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+        var prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+
+        var appendDayCell = function (cellDate, isOutside) {
+          var iso = cellDate.getFullYear() + '-' + pad2(cellDate.getMonth() + 1) + '-' + pad2(cellDate.getDate());
           var btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'dosen-dp-day';
-          btn.textContent = String(dNum);
+          btn.className = 'dosen-dp-day' + (isOutside ? ' is-outside' : '');
+          btn.textContent = String(cellDate.getDate());
           var outOfRange = (effectiveMinIso !== '' && iso < effectiveMinIso) || (effectiveMaxIso !== '' && iso > effectiveMaxIso);
           if (outOfRange) {
             btn.disabled = true;
-            btn.classList.add('is-outside');
           }
           if (iso === todayIso) {
             btn.classList.add('is-today');
@@ -217,26 +310,28 @@ document.addEventListener('DOMContentLoaded', function () {
           btn.addEventListener('click', function (e) {
             e.stopPropagation();
             if (!outOfRange) {
+              viewYear = cellDate.getFullYear();
+              viewMonth = cellDate.getMonth();
               applySelectedIso(iso);
             }
           });
           grid.appendChild(btn);
-        })(day);
-      }
+        };
 
-      var totalCells = firstDayOfMonth + daysInMonth;
-      var trailing = (7 - (totalCells % 7)) % 7;
-      for (var j = 1; j <= trailing; j++) {
-        var nextDayBtn = document.createElement('button');
-        nextDayBtn.type = 'button';
-        nextDayBtn.className = 'dosen-dp-day is-outside';
-        nextDayBtn.disabled = true;
-        nextDayBtn.tabIndex = -1;
-        nextDayBtn.textContent = String(j);
-        grid.appendChild(nextDayBtn);
-      }
+        for (var i = firstDayOfMonth - 1; i >= 0; i--) {
+          appendDayCell(new Date(viewYear, viewMonth - 1, prevMonthDays - i), true);
+        }
+        for (var day = 1; day <= daysInMonth; day++) {
+          appendDayCell(new Date(viewYear, viewMonth, day), false);
+        }
+        var totalCells = firstDayOfMonth + daysInMonth;
+        var trailing = (7 - (totalCells % 7)) % 7;
+        for (var j = 1; j <= trailing; j++) {
+          appendDayCell(new Date(viewYear, viewMonth + 1, j), true);
+        }
 
-      popover.appendChild(grid);
+        popover.appendChild(grid);
+      }
 
       var footer = document.createElement('div');
       footer.className = 'dosen-dp-footer';
@@ -281,6 +376,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var parsed = parseIsoDate(hiddenInput.value || '') || new Date();
         viewYear = parsed.getFullYear();
         viewMonth = parsed.getMonth();
+        viewMode = 'days';
         buildPopover();
         popover.classList.remove('d-none');
         trigger.setAttribute('aria-expanded', 'true');

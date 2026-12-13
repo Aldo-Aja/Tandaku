@@ -9,6 +9,10 @@ document.addEventListener('DOMContentLoaded', () => {
     'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI',
     'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER',
   ];
+  const MONTHS_SHORT_ID = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  ];
   const WEEKDAYS_ID = ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'];
 
   const pad2 = (n) => (n < 10 ? `0${n}` : String(n));
@@ -65,6 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const initialDate = parseIsoDate(selectedIso) || new Date();
     let viewYear = initialDate.getFullYear();
     let viewMonth = initialDate.getMonth();
+    let viewMode = 'days';
 
     const buildPopover = () => {
       popover.replaceChildren();
@@ -90,14 +95,35 @@ document.addEventListener('DOMContentLoaded', () => {
       const effectiveMinIso = attrMinIso !== '' && pairedMinIso !== '' ? (attrMinIso > pairedMinIso ? attrMinIso : pairedMinIso) : (attrMinIso || pairedMinIso);
       const effectiveMaxIso = attrMaxIso !== '' && pairedMaxIso !== '' ? (attrMaxIso < pairedMaxIso ? attrMaxIso : pairedMaxIso) : (attrMaxIso || pairedMaxIso);
 
-      const prevMonthLastDate = new Date(viewYear, viewMonth, 0);
-      const prevMonthLastIso = `${prevMonthLastDate.getFullYear()}-${pad2(prevMonthLastDate.getMonth() + 1)}-${pad2(prevMonthLastDate.getDate())}`;
-      const nextMonthFirstDate = new Date(viewYear, viewMonth + 1, 1);
-      const nextMonthFirstIso = `${nextMonthFirstDate.getFullYear()}-${pad2(nextMonthFirstDate.getMonth() + 1)}-${pad2(nextMonthFirstDate.getDate())}`;
-      const prevDisabled = effectiveMinIso !== '' && prevMonthLastIso < effectiveMinIso;
-      const nextDisabled = effectiveMaxIso !== '' && nextMonthFirstIso > effectiveMaxIso;
+      const minYearBound = effectiveMinIso !== '' ? parseInt(effectiveMinIso.slice(0, 4), 10) : null;
+      const maxYearBound = effectiveMaxIso !== '' ? parseInt(effectiveMaxIso.slice(0, 4), 10) : null;
+      const yearStart = Math.floor(viewYear / 12) * 12;
 
-      prevBtn.innerHTML = '<i class="fa-solid fa-chevron-left" aria-hidden="true"></i>';
+      let prevDisabled = false;
+      let nextDisabled = false;
+      let prevLabel = 'Bulan sebelumnya';
+      let nextLabel = 'Bulan berikutnya';
+      if (viewMode === 'days') {
+        const prevMonthLastDate = new Date(viewYear, viewMonth, 0);
+        const prevMonthLastIso = `${prevMonthLastDate.getFullYear()}-${pad2(prevMonthLastDate.getMonth() + 1)}-${pad2(prevMonthLastDate.getDate())}`;
+        const nextMonthFirstDate = new Date(viewYear, viewMonth + 1, 1);
+        const nextMonthFirstIso = `${nextMonthFirstDate.getFullYear()}-${pad2(nextMonthFirstDate.getMonth() + 1)}-${pad2(nextMonthFirstDate.getDate())}`;
+        prevDisabled = effectiveMinIso !== '' && prevMonthLastIso < effectiveMinIso;
+        nextDisabled = effectiveMaxIso !== '' && nextMonthFirstIso > effectiveMaxIso;
+      } else if (viewMode === 'months') {
+        prevLabel = 'Tahun sebelumnya';
+        nextLabel = 'Tahun berikutnya';
+        prevDisabled = minYearBound !== null && (viewYear - 1) < minYearBound;
+        nextDisabled = maxYearBound !== null && (viewYear + 1) > maxYearBound;
+      } else {
+        prevLabel = 'Rentang tahun sebelumnya';
+        nextLabel = 'Rentang tahun berikutnya';
+        prevDisabled = minYearBound !== null && (yearStart - 1) < minYearBound;
+        nextDisabled = maxYearBound !== null && (yearStart + 12) > maxYearBound;
+      }
+
+      prevBtn.setAttribute('aria-label', prevLabel);
+      prevBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true" style="display:block"><path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       if (prevDisabled) {
         prevBtn.disabled = true;
         prevBtn.style.opacity = '0.35';
@@ -106,23 +132,47 @@ document.addEventListener('DOMContentLoaded', () => {
       prevBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         if (prevDisabled) return;
-        viewMonth -= 1;
-        if (viewMonth < 0) {
-          viewMonth = 11;
+        if (viewMode === 'days') {
+          viewMonth -= 1;
+          if (viewMonth < 0) {
+            viewMonth = 11;
+            viewYear -= 1;
+          }
+        } else if (viewMode === 'months') {
           viewYear -= 1;
+        } else {
+          viewYear -= 12;
         }
         buildPopover();
       });
 
-      const title = document.createElement('span');
-      title.className = 'mhs-dp-month-title';
-      title.textContent = `${MONTHS_ID[viewMonth]} ${viewYear}`;
+      const titleBtn = document.createElement('button');
+      titleBtn.type = 'button';
+      titleBtn.className = 'mhs-dp-title-btn';
+      if (viewMode === 'days') {
+        titleBtn.textContent = `${MONTHS_ID[viewMonth]} ${viewYear}`;
+        titleBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          viewMode = 'months';
+          buildPopover();
+        });
+      } else if (viewMode === 'months') {
+        titleBtn.textContent = String(viewYear);
+        titleBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          viewMode = 'years';
+          buildPopover();
+        });
+      } else {
+        titleBtn.textContent = `${yearStart} - ${yearStart + 11}`;
+        titleBtn.disabled = true;
+      }
 
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
       nextBtn.className = 'mhs-dp-nav-btn';
-      nextBtn.setAttribute('aria-label', 'Bulan berikutnya');
-      nextBtn.innerHTML = '<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>';
+      nextBtn.setAttribute('aria-label', nextLabel);
+      nextBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true" style="display:block"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       if (nextDisabled) {
         nextBtn.disabled = true;
         nextBtn.style.opacity = '0.35';
@@ -131,81 +181,143 @@ document.addEventListener('DOMContentLoaded', () => {
       nextBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         if (nextDisabled) return;
-        viewMonth += 1;
-        if (viewMonth > 11) {
-          viewMonth = 0;
+        if (viewMode === 'days') {
+          viewMonth += 1;
+          if (viewMonth > 11) {
+            viewMonth = 0;
+            viewYear += 1;
+          }
+        } else if (viewMode === 'months') {
           viewYear += 1;
+        } else {
+          viewYear += 12;
         }
         buildPopover();
       });
 
       header.appendChild(prevBtn);
-      header.appendChild(title);
+      header.appendChild(titleBtn);
       header.appendChild(nextBtn);
       popover.appendChild(header);
 
-      // Weekday row
-      const weekdaysRow = document.createElement('div');
-      weekdaysRow.className = 'mhs-dp-weekdays';
-      WEEKDAYS_ID.forEach((wd) => {
-        const wdEl = document.createElement('span');
-        wdEl.className = 'mhs-dp-weekday';
-        wdEl.textContent = wd;
-        weekdaysRow.appendChild(wdEl);
-      });
-      popover.appendChild(weekdaysRow);
-
-      // Day grid
-      const grid = document.createElement('div');
-      grid.className = 'mhs-dp-grid';
-
-      const firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay();
-      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-      const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
       const today = new Date();
       const todayIso = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
       const currentSelected = hiddenInput.value || '';
 
-      for (let i = 0; i < firstDayOfMonth; i++) {
-        const dayNum = prevMonthDays - firstDayOfMonth + 1 + i;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'mhs-dp-day is-outside';
-        btn.disabled = true;
-        btn.tabIndex = -1;
-        btn.textContent = String(dayNum);
-        grid.appendChild(btn);
-      }
+      if (viewMode === 'months') {
+        const monthGrid = document.createElement('div');
+        monthGrid.className = 'mhs-dp-subgrid';
+        MONTHS_SHORT_ID.forEach((shortName, mIdx) => {
+          const mBtn = document.createElement('button');
+          mBtn.type = 'button';
+          mBtn.className = 'mhs-dp-subcell';
+          mBtn.textContent = shortName;
 
-      for (let day = 1; day <= daysInMonth; day++) {
-        const iso = `${viewYear}-${pad2(viewMonth + 1)}-${pad2(day)}`;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'mhs-dp-day';
-        const outOfRange = (effectiveMinIso !== '' && iso < effectiveMinIso) || (effectiveMaxIso !== '' && iso > effectiveMaxIso);
-        if (outOfRange) {
-          btn.disabled = true;
-          btn.classList.add('is-outside');
-        }
-        if (iso === todayIso) {
-          btn.classList.add('is-today');
-        }
-        if (iso === currentSelected) {
-          btn.classList.add('is-selected');
-          btn.setAttribute('aria-pressed', 'true');
-        }
-        btn.textContent = String(day);
-        btn.setAttribute('aria-label', `Pilih tanggal ${pad2(day)}-${pad2(viewMonth + 1)}-${viewYear}`);
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (!outOfRange) {
-            applyDateValue(iso);
-          }
+          const mStartIso = `${viewYear}-${pad2(mIdx + 1)}-01`;
+          const mEndD = new Date(viewYear, mIdx + 1, 0);
+          const mEndIso = `${mEndD.getFullYear()}-${pad2(mEndD.getMonth() + 1)}-${pad2(mEndD.getDate())}`;
+          const monthDisabled = (effectiveMinIso !== '' && mEndIso < effectiveMinIso) || (effectiveMaxIso !== '' && mStartIso > effectiveMaxIso);
+          if (monthDisabled) mBtn.disabled = true;
+          if (mIdx === viewMonth) mBtn.classList.add('is-selected');
+          mBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (monthDisabled) return;
+            viewMonth = mIdx;
+            viewMode = 'days';
+            buildPopover();
+          });
+          monthGrid.appendChild(mBtn);
         });
-        grid.appendChild(btn);
-      }
+        popover.appendChild(monthGrid);
+      } else if (viewMode === 'years') {
+        const yearGrid = document.createElement('div');
+        yearGrid.className = 'mhs-dp-subgrid';
+        for (let yr = yearStart; yr < yearStart + 12; yr++) {
+          const yBtn = document.createElement('button');
+          yBtn.type = 'button';
+          yBtn.className = 'mhs-dp-subcell';
+          yBtn.textContent = String(yr);
+          const yDisabled = (minYearBound !== null && yr < minYearBound) || (maxYearBound !== null && yr > maxYearBound);
+          if (yDisabled) yBtn.disabled = true;
+          if (yr === viewYear) yBtn.classList.add('is-selected');
+          yBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (yDisabled) return;
+            viewYear = yr;
+            viewMode = 'months';
+            buildPopover();
+          });
+          yearGrid.appendChild(yBtn);
+        }
+        popover.appendChild(yearGrid);
+      } else {
+        // Weekday row
+        const weekdaysRow = document.createElement('div');
+        weekdaysRow.className = 'mhs-dp-weekdays';
+        WEEKDAYS_ID.forEach((wd) => {
+          const wdEl = document.createElement('span');
+          wdEl.className = 'mhs-dp-weekday';
+          wdEl.textContent = wd;
+          weekdaysRow.appendChild(wdEl);
+        });
+        popover.appendChild(weekdaysRow);
 
-      popover.appendChild(grid);
+        // Day grid
+        const grid = document.createElement('div');
+        grid.className = 'mhs-dp-grid';
+
+        const firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay();
+        const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+        const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+
+        const appendDayCell = (cellDate, isOutside) => {
+          const cy = cellDate.getFullYear();
+          const cm = cellDate.getMonth() + 1;
+          const cd = cellDate.getDate();
+          const iso = `${cy}-${pad2(cm)}-${pad2(cd)}`;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'mhs-dp-day' + (isOutside ? ' is-outside' : '');
+          const outOfRange = (effectiveMinIso !== '' && iso < effectiveMinIso) || (effectiveMaxIso !== '' && iso > effectiveMaxIso);
+          if (outOfRange) {
+            btn.disabled = true;
+          }
+          if (iso === todayIso) {
+            btn.classList.add('is-today');
+          }
+          if (iso === currentSelected) {
+            btn.classList.add('is-selected');
+            btn.setAttribute('aria-pressed', 'true');
+          }
+          btn.textContent = String(cd);
+          btn.setAttribute('aria-label', `Pilih tanggal ${pad2(cd)}-${pad2(cm)}-${cy}`);
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!outOfRange) {
+              viewYear = cy;
+              viewMonth = cm - 1;
+              applyDateValue(iso);
+            }
+          });
+          grid.appendChild(btn);
+        };
+
+        for (let i = firstDayOfMonth - 1; i >= 0; i--) {
+          appendDayCell(new Date(viewYear, viewMonth - 1, prevMonthDays - i), true);
+        }
+        for (let day = 1; day <= daysInMonth; day++) {
+          appendDayCell(new Date(viewYear, viewMonth, day), false);
+        }
+        const totalCells = firstDayOfMonth + daysInMonth;
+        const remainder = totalCells % 7;
+        if (remainder !== 0) {
+          for (let t = 1; t <= 7 - remainder; t++) {
+            appendDayCell(new Date(viewYear, viewMonth + 1, t), true);
+          }
+        }
+
+        popover.appendChild(grid);
+      }
 
       // Footer quick actions
       const footer = document.createElement('div');
@@ -271,6 +383,7 @@ document.addEventListener('DOMContentLoaded', () => {
           viewYear = currentParsed.getFullYear();
           viewMonth = currentParsed.getMonth();
         }
+        viewMode = 'days';
         buildPopover();
         popover.classList.remove('d-none');
         trigger.setAttribute('aria-expanded', 'true');
@@ -278,6 +391,10 @@ document.addEventListener('DOMContentLoaded', () => {
         popover.classList.add('d-none');
         trigger.setAttribute('aria-expanded', 'false');
       }
+    });
+
+    popover.addEventListener('click', (e) => {
+      e.stopPropagation();
     });
   });
 

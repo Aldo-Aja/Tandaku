@@ -121,12 +121,17 @@ $sortOptions = [
             </div>
 
             <div class="doc-filter-actions">
-                <?php partial('filter-result-badge', [
+                <?php
+                $hasSignerBarFilter = (($activeFilters['q'] ?? '') !== '' || ($activeFilters['prodi'] ?? '') !== '' || (($activeFilters['sort'] ?? 'fastest') !== 'fastest'));
+                partial('filter-result-badge', [
                     'hasFilter' => (($activeFilters['q'] ?? '') !== '' || ($activeFilters['prodi'] ?? '') !== ''),
                     'total'     => (int) ($pag['total'] ?? count($signerDurations ?? [])),
                     'unit'      => 'dosen',
-                ]); ?>
-                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
+                ]);
+                ?>
+                <?php if ($hasSignerBarFilter): ?>
+                    <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
+                <?php endif; ?>
             </div>
         </form>
 

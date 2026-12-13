@@ -355,7 +355,9 @@ $formatCountdown = static function (int $secs): string {
             </div>
 
             <div class="doc-filter-actions">
-                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
+                <?php if (!empty($hasFilters)): ?>
+                    <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
+                <?php endif; ?>
             </div>
         </form>
 

@@ -1,8 +1,14 @@
 <?php
 declare(strict_types=1);
 
-$extraStyles = $extraStyles ?? ['/assets/css/admin-monitoring.css'];
-$extraScripts = $extraScripts ?? ['/assets/js/admin-monitoring.js'];
+$extraStyles = array_values(array_unique(array_merge(
+    is_array($extraStyles ?? null) ? $extraStyles : [],
+    ['/assets/css/admin-monitoring.css']
+)));
+$extraScripts = array_values(array_unique(array_merge(
+    ['/assets/vendor/pdfjs/pdf.min.js'],
+    is_array($extraScripts ?? null) ? $extraScripts : ['/assets/js/admin-monitoring.js']
+)));
 
 $docsList = isset($documents) && is_array($documents) ? array_values($documents) : [];
 $pag = $pagination ?? [
@@ -180,7 +186,9 @@ $previewPayloads = [];
                     'total'     => (int) ($pag['total'] ?? count($docsList)),
                     'unit'      => 'berkas',
                 ]); ?>
-                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
+                <?php if (!empty($hasFilters)): ?>
+                    <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
+                <?php endif; ?>
             </div>
         </form>
 
@@ -266,7 +274,7 @@ $previewPayloads = [];
                         <th scope="col" style="width: 20%;">PENGAJU</th>
                         <th scope="col" style="width: 23%;">TAHAP &amp; DOSEN PENANGGUNG JAWAB</th>
                         <th scope="col" style="width: 17%;">STATUS</th>
-                        <th scope="col" class="text-end" style="width: 15%;">AKSI</th>
+                        <th scope="col" class="text-center" style="width: 15%;">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -390,8 +398,8 @@ $previewPayloads = [];
                                         <?php endif; ?>
                                     <?php endif; ?>
                                 </td>
-                                <td class="text-end">
-                                    <div class="d-inline-flex align-items-center justify-content-end gap-2">
+                                <td class="text-center">
+                                    <div class="d-inline-flex align-items-center justify-content-center gap-2">
                                         <?php if ($canAccept): ?>
                                             <form action="/dokumen/terima" method="POST" class="d-inline m-0" data-confirm-accept-form data-doc-code="<?= e($docCode) ?>" data-doc-title="<?= e($doc['title']) ?>">
                                                 <?= \App\Helpers\Csrf::field() ?>
@@ -446,9 +454,9 @@ $previewPayloads = [];
     </div>
 </div>
 
-<!-- Modal Pratinjau Dokumen Pengajuan (Figma 54:4289 — Sampul Metadata Akademik Resmi) -->
+<!-- Modal Pratinjau Dokumen Pengajuan (Header Metadata di Atas + PDF Full Width) -->
 <div class="modal fade" id="adminIncomingPreviewModal" tabindex="-1" aria-labelledby="adminIncomingPreviewModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable admin-preview-dialog">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable admin-preview-dialog">
         <div class="modal-content admin-preview-modal-content">
             <div class="modal-header admin-preview-modal-header">
                 <h2 class="admin-preview-modal-title mb-0" id="adminIncomingPreviewModalLabel">
@@ -460,36 +468,89 @@ $previewPayloads = [];
             </div>
 
             <div class="modal-body admin-preview-modal-body">
-                <!-- Ringkasan Metadata Singkat -->
-                <div class="w-100 mb-3 p-3 rounded-3 border" style="background: var(--color-surface, #FFFFFF); border-color: var(--color-primary-border, #C7D2FE) !important;">
-                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
-                        <div>
-                            <h3 class="fs-6 fw-bold mb-1" id="previewSheetTitle">MEMUAT JUDUL DOKUMEN...</h3>
-                            <div class="small text-muted font-mono" id="previewSheetMeta">DOC-2026-00000</div>
-                            <div class="small mt-1">
-                                <strong id="previewSheetOwner">-</strong>
-                                <span class="text-muted" id="previewSheetOwnerDetail"></span>
-                                <span class="text-muted mx-1">|</span>
-                                <span class="text-muted" id="previewSheetCategory">Kategori: Administrasi Akademik</span>
+                <!-- Ringkasan Metadata & Identitas Pengaju (Full Width di Atas) -->
+                <section class="admin-preview-summary-card" aria-label="Informasi Dokumen dan Pengaju">
+                    <div class="admin-preview-summary-top">
+                        <div class="admin-preview-summary-main">
+                            <h3 class="admin-preview-doc-title" id="previewSheetTitle">MEMUAT JUDUL DOKUMEN...</h3>
+                            <div class="admin-preview-meta-row">
+                                <span class="admin-preview-meta-code font-mono" id="previewSheetMeta">DOC-2026-00000</span>
+                                <span class="admin-preview-meta-sep" aria-hidden="true">&middot;</span>
+                                <span class="admin-preview-meta-category" id="previewSheetCategory">Kategori: Administrasi Akademik</span>
                             </div>
                         </div>
-                        <div class="d-flex flex-wrap gap-2 align-items-center">
-                            <span class="admin-sheet-status-pill" id="previewSheetAdminStatus">MENUNGGU ACC ADMIN</span>
-                            <span class="admin-sheet-status-pill is-secondary" id="previewSheetWorkflowStatus">MENUNGGU TTD</span>
+
+                        <div class="admin-preview-status-group">
+                            <span class="admin-sheet-status-pill" id="previewSheetAdminStatus">
+                                <i class="fa-solid fa-clock" id="previewSheetAdminStatusIcon" aria-hidden="true"></i>
+                                <span id="previewSheetAdminStatusText">MENUNGGU ACC ADMIN</span>
+                            </span>
+                            <span class="admin-sheet-status-pill is-secondary" id="previewSheetWorkflowStatus">
+                                <i class="fa-solid fa-signature" aria-hidden="true"></i>
+                                <span id="previewSheetWorkflowStatusText">Status TTD: MENUNGGU TTD</span>
+                            </span>
                         </div>
                     </div>
-                    <ul class="admin-sheet-signers-list d-none" id="previewSheetSigners"></ul>
-                </div>
 
-                <!-- Pratinjau PDF Asli Dokumen Pengajuan -->
-                <div class="w-100" style="background: var(--color-surface, #FFFFFF); border: 1px solid var(--color-primary-border, #C7D2FE); border-radius: 10px; overflow: hidden;">
-                    <iframe
-                        id="adminPreviewPdfFrame"
-                        title="Pratinjau PDF Dokumen Pengajuan"
-                        src="about:blank"
-                        style="width: 100%; height: 540px; border: 0; display: block;"
-                    ></iframe>
-                </div>
+                    <div class="admin-preview-owner-strip">
+                        <div class="admin-preview-owner-primary">
+                            <i class="fa-regular fa-user" aria-hidden="true"></i>
+                            <span class="admin-preview-owner-label">Pengaju:</span>
+                            <strong id="previewSheetOwner">-</strong>
+                        </div>
+                        <div class="admin-preview-owner-details" id="previewSheetOwnerDetail"></div>
+                    </div>
+
+                    <ul class="admin-sheet-signers-list d-none" id="previewSheetSigners"></ul>
+                </section>
+
+                <!-- Pratinjau PDF Asli Dokumen Pengajuan (Lebar Penuh) -->
+                <section class="admin-preview-pdf-card" aria-label="Pratinjau Isi Dokumen PDF">
+                    <div class="admin-preview-pdf-toolbar">
+                        <div class="admin-preview-pdf-group">
+                            <span class="admin-preview-pdf-label">
+                                <i class="fa-regular fa-file-pdf" aria-hidden="true"></i>
+                                <span>Pratinjau Berkas</span>
+                            </span>
+                            <div class="admin-preview-pdf-nav" role="group" aria-label="Navigasi halaman PDF">
+                                <button type="button" class="btn-admin-pdf-ctrl" id="btnAdminPdfPrev" aria-label="Halaman sebelumnya" disabled>
+                                    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                                </button>
+                                <span class="admin-preview-pdf-badge font-mono" id="adminPdfPageBadge">HALAMAN 1 / 1</span>
+                                <button type="button" class="btn-admin-pdf-ctrl" id="btnAdminPdfNext" aria-label="Halaman berikutnya" disabled>
+                                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="admin-preview-pdf-group" role="group" aria-label="Kontrol perbesaran PDF">
+                            <button type="button" class="btn-admin-pdf-ctrl" id="btnAdminPdfZoomOut" aria-label="Perkecil pratinjau" disabled>
+                                <i class="fa-solid fa-minus" aria-hidden="true"></i>
+                            </button>
+                            <span class="admin-preview-pdf-badge font-mono" id="adminPdfZoomBadge">SKALA 100%</span>
+                            <button type="button" class="btn-admin-pdf-ctrl" id="btnAdminPdfZoomIn" aria-label="Perbesar pratinjau" disabled>
+                                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="btn-admin-pdf-fit" id="btnAdminPdfZoomFit" title="Sesuaikan lebar halaman" disabled>
+                                Sesuaikan
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="admin-preview-pdf-stage" id="adminPreviewPdfStage">
+                        <div class="admin-preview-pdf-status" id="adminPreviewPdfStatusBox" role="status" aria-live="polite">
+                            <i class="fa-solid fa-spinner fa-spin fs-4 text-primary" id="adminPreviewPdfStatusIcon" aria-hidden="true"></i>
+                            <span id="adminPreviewPdfStatusText">Memuat pratinjau dokumen PDF…</span>
+                        </div>
+                        <canvas id="adminPreviewPdfCanvas" class="admin-preview-pdf-canvas d-none" aria-label="Pratinjau dokumen PDF pengajuan"></canvas>
+                        <iframe
+                            id="adminPreviewPdfFrame"
+                            class="admin-preview-pdf-iframe d-none"
+                            title="Pratinjau PDF Dokumen Pengajuan"
+                            src="about:blank"
+                        ></iframe>
+                    </div>
+                </section>
             </div>
 
             <div class="modal-footer admin-preview-modal-footer">

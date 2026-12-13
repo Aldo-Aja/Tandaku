@@ -151,7 +151,9 @@ if (!empty($searchCarryParams)) {
                 'total'     => count($templatesList),
                 'unit'      => 'template',
             ]); ?>
-            <a href="/ajukan" class="btn-doc-filter-reset">Atur Ulang</a>
+            <?php if ($hasActiveFilters): ?>
+                <a href="/ajukan" class="btn-doc-filter-reset">Atur Ulang</a>
+            <?php endif; ?>
         </div>
     </form>
 

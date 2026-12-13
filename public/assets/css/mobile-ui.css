@@ -2002,10 +2002,17 @@
     text-align: center;
   }
 
-  /* 10.3 Admin Incoming Preview Modal (Mobile: Sheet Putih Full & Pill Rapi) */
+  /* 10.3 Admin Incoming Preview Modal (Mobile: Stacked Full Width & Pill Rapi) */
   .admin-preview-modal-body {
-    display: block !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
     padding: 14px !important;
+  }
+
+  .admin-preview-pdf-canvas {
+    max-width: 100% !important;
+    height: auto !important;
   }
 
   .admin-preview-sheet {

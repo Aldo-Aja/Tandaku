@@ -386,6 +386,16 @@ switch ($uri) {
         }
         break;
 
+    case '/notifikasi/buka':
+        $notificationController = new \App\Controllers\NotificationController();
+        if ($method === 'POST') {
+            $notificationController->open();
+        } else {
+            header('Location: /notifikasi');
+            exit;
+        }
+        break;
+
     case '/notifikasi/baca-semua':
         $notificationController = new \App\Controllers\NotificationController();
         if ($method === 'POST') {

@@ -181,7 +181,9 @@ $hasAnyFilter = !empty($preservedParams);
                     'total'     => (int) ($pag['total'] ?? count($auditLogs ?? [])),
                     'unit'      => 'log',
                 ]); ?>
-                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
+                <?php if ($hasAnyFilter): ?>
+                    <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
+                <?php endif; ?>
             </div>
         </form>
 

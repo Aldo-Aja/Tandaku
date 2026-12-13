@@ -26,7 +26,7 @@
                             <th scope="col" style="width: 14%;">DIAJUKAN PADA</th>
                             <th scope="col" style="width: 26%;">TAHAP SAAT INI</th>
                             <th scope="col" style="width: 16%;">STATUS</th>
-                            <th scope="col" class="text-end" style="width: 12%;">AKSI</th>
+                            <th scope="col" class="text-center" style="width: 12%;">AKSI</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -62,7 +62,7 @@
                                         <?php partial('status-badge', ['status' => $doc['status']]); ?>
                                     </td>
 
-                                    <td class="text-end">
+                                    <td class="text-center">
                                         <a href="<?= e($doc['action_url']) ?>" class="btn btn-secondary-custom">
                                             <?= e($doc['action_label']) ?>
                                         </a>

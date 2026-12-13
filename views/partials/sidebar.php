@@ -267,7 +267,7 @@ $isProfilActive = ($currentActive === 'profil' || $currentActive === 'profile');
             </a>
                 <form action="/logout" method="POST" class="m-0">
                     <?= \App\Helpers\Csrf::field() ?>
-                    <button type="submit" class="sidebar-profile-action is-logout w-100 border-0 bg-transparent text-start" role="menuitem">
+                    <button type="submit" class="sidebar-profile-action is-logout w-100" role="menuitem">
                         <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
                         <span>Keluar</span>
                     </button>

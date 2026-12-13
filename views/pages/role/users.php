@@ -166,7 +166,9 @@ $formatDisplayDate = static function (string $iso): string {
                         'total'     => (int) ($pag['total'] ?? count($users ?? [])),
                         'unit'      => 'pengguna',
                     ]); ?>
-                    <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
+                    <?php if (!empty($hasFilters)): ?>
+                        <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
+                    <?php endif; ?>
                 </div>
             </form>
         <?php endif; ?>

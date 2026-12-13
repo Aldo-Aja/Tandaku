@@ -167,10 +167,21 @@ $resolveIcon = static function (string $type): array {
 
                     <div class="notif-card-actions">
                         <?php if ($targetUrl !== ''): ?>
-                            <a href="<?= e($targetUrl) ?>" class="btn-notif-doc-link">
-                                <span><?= e($actionLabel) ?></span>
-                                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                            </a>
+                            <?php if ($isUnread): ?>
+                                <form action="/notifikasi/buka" method="POST" class="d-inline">
+                                    <?= Csrf::field() ?>
+                                    <input type="hidden" name="notification_id" value="<?= (int) ($notif['id'] ?? 0) ?>">
+                                    <button type="submit" class="btn-notif-doc-link">
+                                        <span><?= e($actionLabel) ?></span>
+                                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                                    </button>
+                                </form>
+                            <?php else: ?>
+                                <a href="<?= e($targetUrl) ?>" class="btn-notif-doc-link">
+                                    <span><?= e($actionLabel) ?></span>
+                                    <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                                </a>
+                            <?php endif; ?>
                         <?php endif; ?>
 
                         <?php if ($isUnread): ?>

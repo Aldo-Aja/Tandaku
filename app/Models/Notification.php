@@ -106,6 +106,52 @@ class Notification
     }
 
     /**
+     * Ambil satu notifikasi milik pengguna tertentu dengan penegakan kepemilikan user_id.
+     */
+    public static function findForUser(int $notificationId, int $userId): ?array
+    {
+        if ($notificationId <= 0 || $userId <= 0) {
+            return null;
+        }
+
+        $db = Database::getConnection();
+        if (!$db) {
+            return null;
+        }
+
+        try {
+            $stmt = $db->prepare("
+                SELECT
+                    n.id,
+                    n.user_id,
+                    n.document_id,
+                    n.rev_code,
+                    n.type,
+                    n.title,
+                    n.message,
+                    n.target_url,
+                    n.is_read,
+                    n.created_at,
+                    d.doc_code,
+                    d.title AS document_title
+                FROM notifications n
+                LEFT JOIN documents d ON d.id = n.document_id
+                WHERE n.id = :id
+                  AND n.user_id = :user_id
+                LIMIT 1
+            ");
+            $stmt->execute([
+                ':id'      => $notificationId,
+                ':user_id' => $userId,
+            ]);
+            $row = $stmt->fetch();
+            return is_array($row) ? self::hydrateRow($row) : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * Tandai satu notifikasi sebagai sudah dibaca dengan penegakan kepemilikan user_id.
      */
     public static function markRead(int $notificationId, int $userId): bool

@@ -177,7 +177,9 @@ if ($isAdmin):
                     'total'     => (int) ($pag['total'] ?? count($adminDocs)),
                     'unit'      => 'berkas',
                 ]); ?>
-                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
+                <?php if (!empty($hasFilters)): ?>
+                    <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset">Atur Ulang</a>
+                <?php endif; ?>
             </div>
         </form>
 
@@ -189,7 +191,7 @@ if ($isAdmin):
                         <th scope="col" style="width: 20%;">PENGAJU</th>
                         <th scope="col" style="width: 23%;">TAHAP &amp; DOSEN PENANGGUNG JAWAB</th>
                         <th scope="col" style="width: 17%;">STATUS</th>
-                        <th scope="col" class="text-end" style="width: 15%;">AKSI</th>
+                        <th scope="col" class="text-center" style="width: 15%;">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -241,13 +243,13 @@ if ($isAdmin):
                                         </div>
                                     <?php endif; ?>
                                 </td>
-                                <td class="text-end">
+                                <td class="text-center">
                                     <?php
                                     $isDocAdminVerified = !empty($doc['admin_verified']);
                                     $docStatusUpper = strtoupper((string) ($doc['status'] ?? ''));
                                     $isAwaitingAdminAcc = !$isDocAdminVerified && in_array($docStatusUpper, ['MENUNGGU TTD', 'DIPROSES'], true);
                                     ?>
-                                    <div class="d-inline-flex align-items-center justify-content-end gap-2">
+                                    <div class="d-inline-flex align-items-center justify-content-center gap-2">
                                         <?php if ($isAwaitingAdminAcc): ?>
                                             <span class="admin-unverified-text">DOKUMEN BELUM DI ACC</span>
                                         <?php elseif ($canRemind): ?>
@@ -547,7 +549,9 @@ $statusOptions = [
                     'total'     => (int) ($pag['total'] ?? count($docsList)),
                     'unit'      => 'berkas',
                 ]); ?>
-                <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset" id="queueResetLink">Atur Ulang</a>
+                <?php if (!empty($hasFilters)): ?>
+                    <a href="<?= e($resetUrl) ?>" class="btn-doc-filter-reset" id="queueResetLink">Atur Ulang</a>
+                <?php endif; ?>
             </div>
         </form>
 

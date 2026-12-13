@@ -11,6 +11,10 @@
         'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
         'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
     ];
+    var MONTH_SHORT_ID = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+        'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+    ];
     var WEEKDAY_NAMES_ID = ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'];
 
     function pad2(n) {
@@ -90,6 +94,7 @@
             var today = new Date();
             var viewYear = selectedDate ? selectedDate.getFullYear() : today.getFullYear();
             var viewMonth = selectedDate ? selectedDate.getMonth() : today.getMonth();
+            var viewMode = 'days';
 
             function updateDisplay() {
                 selectedDate = parseIsoDate(hiddenInput.value);
@@ -163,16 +168,36 @@
                     ? (attrMaxIso < pairedMaxIso ? attrMaxIso : pairedMaxIso)
                     : (attrMaxIso || pairedMaxIso);
 
-                var prevMonthLastIso = toIsoDate(new Date(viewYear, viewMonth, 0));
-                var nextMonthFirstIso = toIsoDate(new Date(viewYear, viewMonth + 1, 1));
-                var prevDisabled = effectiveMinIso !== '' && prevMonthLastIso < effectiveMinIso;
-                var nextDisabled = effectiveMaxIso !== '' && nextMonthFirstIso > effectiveMaxIso;
+                var minYearBound = effectiveMinIso ? parseInt(effectiveMinIso.slice(0, 4), 10) : null;
+                var maxYearBound = effectiveMaxIso ? parseInt(effectiveMaxIso.slice(0, 4), 10) : null;
+                var yearStart = Math.floor(viewYear / 12) * 12;
+
+                var prevDisabled = false;
+                var nextDisabled = false;
+                var prevLabel = 'Bulan sebelumnya';
+                var nextLabel = 'Bulan berikutnya';
+                if (viewMode === 'days') {
+                    var prevMonthLastIso = toIsoDate(new Date(viewYear, viewMonth, 0));
+                    var nextMonthFirstIso = toIsoDate(new Date(viewYear, viewMonth + 1, 1));
+                    prevDisabled = effectiveMinIso !== '' && prevMonthLastIso < effectiveMinIso;
+                    nextDisabled = effectiveMaxIso !== '' && nextMonthFirstIso > effectiveMaxIso;
+                } else if (viewMode === 'months') {
+                    prevLabel = 'Tahun sebelumnya';
+                    nextLabel = 'Tahun berikutnya';
+                    prevDisabled = minYearBound !== null && (viewYear - 1) < minYearBound;
+                    nextDisabled = maxYearBound !== null && (viewYear + 1) > maxYearBound;
+                } else {
+                    prevLabel = 'Rentang tahun sebelumnya';
+                    nextLabel = 'Rentang tahun berikutnya';
+                    prevDisabled = minYearBound !== null && (yearStart - 1) < minYearBound;
+                    nextDisabled = maxYearBound !== null && (yearStart + 12) > maxYearBound;
+                }
 
                 var prevBtn = document.createElement('button');
                 prevBtn.type = 'button';
                 prevBtn.className = 'admin-dp-nav-btn';
-                prevBtn.setAttribute('aria-label', 'Bulan sebelumnya');
-                prevBtn.textContent = '\u2039';
+                prevBtn.setAttribute('aria-label', prevLabel);
+                prevBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true" style="display:block"><path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
                 if (prevDisabled) {
                     prevBtn.disabled = true;
                     prevBtn.style.opacity = '0.35';
@@ -181,23 +206,50 @@
                 prevBtn.addEventListener('click', function (e) {
                     e.stopPropagation();
                     if (prevDisabled) return;
-                    viewMonth -= 1;
-                    if (viewMonth < 0) {
-                        viewMonth = 11;
+                    if (viewMode === 'days') {
+                        viewMonth -= 1;
+                        if (viewMonth < 0) {
+                            viewMonth = 11;
+                            viewYear -= 1;
+                        }
+                    } else if (viewMode === 'months') {
                         viewYear -= 1;
+                    } else {
+                        viewYear -= 12;
                     }
                     renderCalendar();
                 });
 
-                var title = document.createElement('span');
-                title.className = 'admin-dp-month-label';
-                title.textContent = MONTH_NAMES_ID[viewMonth] + ' ' + viewYear;
+                var titleBtn = document.createElement('button');
+                titleBtn.type = 'button';
+                titleBtn.className = 'admin-dp-title-btn';
+                if (viewMode === 'days') {
+                    titleBtn.textContent = MONTH_NAMES_ID[viewMonth] + ' ' + viewYear;
+                    titleBtn.setAttribute('aria-label', 'Pilih bulan pada ' + titleBtn.textContent);
+                    titleBtn.addEventListener('click', function (e) {
+                        e.stopPropagation();
+                        viewMode = 'months';
+                        renderCalendar();
+                    });
+                } else if (viewMode === 'months') {
+                    titleBtn.textContent = String(viewYear);
+                    titleBtn.setAttribute('aria-label', 'Pilih rentang tahun sekitar ' + viewYear);
+                    titleBtn.addEventListener('click', function (e) {
+                        e.stopPropagation();
+                        viewMode = 'years';
+                        renderCalendar();
+                    });
+                } else {
+                    titleBtn.textContent = yearStart + ' \u2013 ' + (yearStart + 11);
+                    titleBtn.disabled = true;
+                    titleBtn.setAttribute('aria-label', 'Rentang tahun ' + titleBtn.textContent);
+                }
 
                 var nextBtn = document.createElement('button');
                 nextBtn.type = 'button';
                 nextBtn.className = 'admin-dp-nav-btn';
-                nextBtn.setAttribute('aria-label', 'Bulan berikutnya');
-                nextBtn.textContent = '\u203A';
+                nextBtn.setAttribute('aria-label', nextLabel);
+                nextBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true" style="display:block"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
                 if (nextDisabled) {
                     nextBtn.disabled = true;
                     nextBtn.style.opacity = '0.35';
@@ -206,59 +258,116 @@
                 nextBtn.addEventListener('click', function (e) {
                     e.stopPropagation();
                     if (nextDisabled) return;
-                    viewMonth += 1;
-                    if (viewMonth > 11) {
-                        viewMonth = 0;
+                    if (viewMode === 'days') {
+                        viewMonth += 1;
+                        if (viewMonth > 11) {
+                            viewMonth = 0;
+                            viewYear += 1;
+                        }
+                    } else if (viewMode === 'months') {
                         viewYear += 1;
+                    } else {
+                        viewYear += 12;
                     }
                     renderCalendar();
                 });
 
                 header.appendChild(prevBtn);
-                header.appendChild(title);
+                header.appendChild(titleBtn);
                 header.appendChild(nextBtn);
                 popover.appendChild(header);
-
-                // Weekdays
-                var weekdaysRow = document.createElement('div');
-                weekdaysRow.className = 'admin-dp-weekdays';
-                WEEKDAY_NAMES_ID.forEach(function (dayName) {
-                    var wd = document.createElement('span');
-                    wd.className = 'admin-dp-weekday';
-                    wd.textContent = dayName;
-                    weekdaysRow.appendChild(wd);
-                });
-                popover.appendChild(weekdaysRow);
-
-                // Days Grid
-                var grid = document.createElement('div');
-                grid.className = 'admin-dp-grid';
-
-                var firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay();
-                var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-                var prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
 
                 var todayIso = toIsoDate(new Date());
                 var selectedIso = selectedDate ? toIsoDate(selectedDate) : '';
 
-                // Leading days from previous month
-                for (var i = firstDayOfMonth - 1; i >= 0; i--) {
-                    var prevCell = document.createElement('span');
-                    prevCell.className = 'admin-dp-day is-outside';
-                    prevCell.textContent = String(prevMonthDays - i);
-                    grid.appendChild(prevCell);
-                }
+                if (viewMode === 'months') {
+                    var monthGrid = document.createElement('div');
+                    monthGrid.className = 'admin-dp-subgrid';
+                    MONTH_SHORT_ID.forEach(function (shortName, mIdx) {
+                        var mBtn = document.createElement('button');
+                        mBtn.type = 'button';
+                        mBtn.className = 'admin-dp-subcell';
+                        mBtn.textContent = shortName;
+                        mBtn.setAttribute('aria-label', MONTH_NAMES_ID[mIdx] + ' ' + viewYear);
 
-                // Current month days
-                for (var day = 1; day <= daysInMonth; day++) {
-                    (function (d) {
-                        var cellDate = new Date(viewYear, viewMonth, d);
+                        var mStartIso = viewYear + '-' + pad2(mIdx + 1) + '-01';
+                        var mEndIso = toIsoDate(new Date(viewYear, mIdx + 1, 0));
+                        var monthDisabled =
+                            (effectiveMinIso !== '' && mEndIso < effectiveMinIso) ||
+                            (effectiveMaxIso !== '' && mStartIso > effectiveMaxIso);
+                        if (monthDisabled) {
+                            mBtn.disabled = true;
+                        }
+                        if (mIdx === viewMonth) {
+                            mBtn.classList.add('is-selected');
+                            mBtn.setAttribute('aria-pressed', 'true');
+                        }
+                        mBtn.addEventListener('click', function (e) {
+                            e.stopPropagation();
+                            if (monthDisabled) return;
+                            viewMonth = mIdx;
+                            viewMode = 'days';
+                            renderCalendar();
+                        });
+                        monthGrid.appendChild(mBtn);
+                    });
+                    popover.appendChild(monthGrid);
+                } else if (viewMode === 'years') {
+                    var yearGrid = document.createElement('div');
+                    yearGrid.className = 'admin-dp-subgrid';
+                    for (var yr = yearStart; yr < yearStart + 12; yr++) {
+                        (function (targetYear) {
+                            var yBtn = document.createElement('button');
+                            yBtn.type = 'button';
+                            yBtn.className = 'admin-dp-subcell';
+                            yBtn.textContent = String(targetYear);
+                            var yDisabled =
+                                (minYearBound !== null && targetYear < minYearBound) ||
+                                (maxYearBound !== null && targetYear > maxYearBound);
+                            if (yDisabled) {
+                                yBtn.disabled = true;
+                            }
+                            if (targetYear === viewYear) {
+                                yBtn.classList.add('is-selected');
+                                yBtn.setAttribute('aria-pressed', 'true');
+                            }
+                            yBtn.addEventListener('click', function (e) {
+                                e.stopPropagation();
+                                if (yDisabled) return;
+                                viewYear = targetYear;
+                                viewMode = 'months';
+                                renderCalendar();
+                            });
+                            yearGrid.appendChild(yBtn);
+                        })(yr);
+                    }
+                    popover.appendChild(yearGrid);
+                } else {
+                    // Weekdays
+                    var weekdaysRow = document.createElement('div');
+                    weekdaysRow.className = 'admin-dp-weekdays';
+                    WEEKDAY_NAMES_ID.forEach(function (dayName) {
+                        var wd = document.createElement('span');
+                        wd.className = 'admin-dp-weekday';
+                        wd.textContent = dayName;
+                        weekdaysRow.appendChild(wd);
+                    });
+                    popover.appendChild(weekdaysRow);
+
+                    // Days Grid (termasuk tanggal bulan sebelumnya & berikutnya yang dapat diklik)
+                    var grid = document.createElement('div');
+                    grid.className = 'admin-dp-grid';
+
+                    var firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay();
+                    var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+                    var prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+
+                    var appendDayCell = function (cellDate, isOutside) {
                         var cellIso = toIsoDate(cellDate);
-
                         var dayBtn = document.createElement('button');
                         dayBtn.type = 'button';
-                        dayBtn.className = 'admin-dp-day';
-                        dayBtn.textContent = String(d);
+                        dayBtn.className = 'admin-dp-day' + (isOutside ? ' is-outside' : '');
+                        dayBtn.textContent = String(cellDate.getDate());
                         dayBtn.setAttribute('aria-label', toDisplayDate(cellDate));
 
                         var outOfRange =
@@ -266,7 +375,6 @@
                             (effectiveMaxIso !== '' && cellIso > effectiveMaxIso);
                         if (outOfRange) {
                             dayBtn.disabled = true;
-                            dayBtn.classList.add('is-outside');
                         }
                         if (cellIso === todayIso) {
                             dayBtn.classList.add('is-today');
@@ -275,31 +383,33 @@
                             dayBtn.classList.add('is-selected');
                             dayBtn.setAttribute('aria-pressed', 'true');
                         }
-
                         dayBtn.addEventListener('click', function (e) {
                             e.stopPropagation();
                             if (!outOfRange) {
+                                viewYear = cellDate.getFullYear();
+                                viewMonth = cellDate.getMonth();
                                 setDate(cellIso, true);
                             }
                         });
-
                         grid.appendChild(dayBtn);
-                    })(day);
-                }
+                    };
 
-                // Trailing days to complete row
-                var totalCells = firstDayOfMonth + daysInMonth;
-                var remainder = totalCells % 7;
-                if (remainder !== 0) {
-                    for (var t = 1; t <= 7 - remainder; t++) {
-                        var nextCell = document.createElement('span');
-                        nextCell.className = 'admin-dp-day is-outside';
-                        nextCell.textContent = String(t);
-                        grid.appendChild(nextCell);
+                    for (var i = firstDayOfMonth - 1; i >= 0; i--) {
+                        appendDayCell(new Date(viewYear, viewMonth - 1, prevMonthDays - i), true);
                     }
-                }
+                    for (var day = 1; day <= daysInMonth; day++) {
+                        appendDayCell(new Date(viewYear, viewMonth, day), false);
+                    }
+                    var totalCells = firstDayOfMonth + daysInMonth;
+                    var remainder = totalCells % 7;
+                    if (remainder !== 0) {
+                        for (var t = 1; t <= 7 - remainder; t++) {
+                            appendDayCell(new Date(viewYear, viewMonth + 1, t), true);
+                        }
+                    }
 
-                popover.appendChild(grid);
+                    popover.appendChild(grid);
+                }
 
                 // Footer actions
                 var footer = document.createElement('div');
@@ -348,6 +458,7 @@
                 var ref = selectedDate || new Date();
                 viewYear = ref.getFullYear();
                 viewMonth = ref.getMonth();
+                viewMode = 'days';
                 renderCalendar();
                 popover.hidden = false;
                 container.classList.add('is-open');
@@ -426,10 +537,250 @@
         var ownerDetailEl = document.getElementById('previewSheetOwnerDetail');
         var signersListEl = document.getElementById('previewSheetSigners');
         var adminStatusEl = document.getElementById('previewSheetAdminStatus');
+        var adminStatusTextEl = document.getElementById('previewSheetAdminStatusText');
+        var adminStatusIconEl = document.getElementById('previewSheetAdminStatusIcon');
         var workflowStatusEl = document.getElementById('previewSheetWorkflowStatus');
+        var workflowStatusTextEl = document.getElementById('previewSheetWorkflowStatusText');
         var acceptDocInput = document.getElementById('modalAcceptDocId');
         var acceptForm = document.getElementById('modalAcceptForm');
         var acceptedBadge = document.getElementById('modalAlreadyAcceptedBadge');
+
+        var pdfStageEl = document.getElementById('adminPreviewPdfStage');
+        var pdfStatusBox = document.getElementById('adminPreviewPdfStatusBox');
+        var pdfStatusIcon = document.getElementById('adminPreviewPdfStatusIcon');
+        var pdfStatusText = document.getElementById('adminPreviewPdfStatusText');
+        var pdfCanvas = document.getElementById('adminPreviewPdfCanvas');
+        var pdfFrame = document.getElementById('adminPreviewPdfFrame');
+        var btnPrev = document.getElementById('btnAdminPdfPrev');
+        var btnNext = document.getElementById('btnAdminPdfNext');
+        var pageBadge = document.getElementById('adminPdfPageBadge');
+        var btnZoomOut = document.getElementById('btnAdminPdfZoomOut');
+        var btnZoomIn = document.getElementById('btnAdminPdfZoomIn');
+        var zoomBadge = document.getElementById('adminPdfZoomBadge');
+        var btnZoomFit = document.getElementById('btnAdminPdfZoomFit');
+
+        var activeDocCode = '';
+        var activePdfDoc = null;
+        var activeRenderTask = null;
+        var currentPage = 1;
+        var totalPages = 1;
+        var zoomScale = 1.0;
+        var pdfLoadToken = 0;
+        var renderSeq = 0;
+        var renderedWithFallbackWidth = false;
+
+        function setPdfViewState(mode, message) {
+            if (pdfCanvas) {
+                pdfCanvas.classList.toggle('d-none', mode !== 'canvas');
+            }
+            if (pdfFrame) {
+                pdfFrame.classList.toggle('d-none', mode !== 'iframe');
+            }
+            if (pdfStatusBox) {
+                pdfStatusBox.classList.toggle('d-none', mode === 'canvas' || mode === 'iframe');
+            }
+            if (pdfStatusText && message) {
+                pdfStatusText.textContent = message;
+            }
+            if (pdfStatusIcon) {
+                pdfStatusIcon.className = mode === 'error'
+                    ? 'fa-solid fa-circle-exclamation fs-4 text-danger'
+                    : 'fa-solid fa-spinner fa-spin fs-4 text-primary';
+            }
+        }
+
+        function updatePdfToolbar() {
+            if (pageBadge) {
+                pageBadge.textContent = 'HALAMAN ' + currentPage + ' / ' + totalPages;
+            }
+            if (zoomBadge) {
+                zoomBadge.textContent = 'SKALA ' + Math.round(zoomScale * 100) + '%';
+            }
+            if (btnPrev) {
+                btnPrev.disabled = !activePdfDoc || currentPage <= 1;
+            }
+            if (btnNext) {
+                btnNext.disabled = !activePdfDoc || currentPage >= totalPages;
+            }
+            if (btnZoomOut) {
+                btnZoomOut.disabled = !activePdfDoc || zoomScale <= 0.5;
+            }
+            if (btnZoomIn) {
+                btnZoomIn.disabled = !activePdfDoc || zoomScale >= 2.0;
+            }
+            if (btnZoomFit) {
+                btnZoomFit.disabled = !activePdfDoc || Math.abs(zoomScale - 1.0) < 0.01;
+            }
+        }
+
+        function clearOwnerDetails() {
+            if (!ownerDetailEl) {
+                return;
+            }
+            while (ownerDetailEl.firstChild) {
+                ownerDetailEl.removeChild(ownerDetailEl.firstChild);
+            }
+        }
+
+        function appendOwnerDetailChip(text) {
+            if (!ownerDetailEl || !text) {
+                return;
+            }
+            var chip = document.createElement('span');
+            chip.className = 'admin-preview-detail-item';
+            chip.textContent = text;
+            ownerDetailEl.appendChild(chip);
+        }
+
+        function renderPdfPage() {
+            if (!activePdfDoc || !pdfCanvas) {
+                return;
+            }
+            updatePdfToolbar();
+            var seq = ++renderSeq;
+            var token = pdfLoadToken;
+
+            if (activeRenderTask && typeof activeRenderTask.cancel === 'function') {
+                try {
+                    activeRenderTask.cancel();
+                } catch (err) {
+                    // Abaikan pembatalan render sebelumnya
+                }
+                activeRenderTask = null;
+            }
+
+            activePdfDoc.getPage(currentPage).then(function (page) {
+                if (seq !== renderSeq || token !== pdfLoadToken) {
+                    return null;
+                }
+                var measuredWidth = pdfStageEl ? pdfStageEl.clientWidth : 0;
+                renderedWithFallbackWidth = measuredWidth < 120;
+                var stageW = renderedWithFallbackWidth
+                    ? Math.min(860, Math.max(280, window.innerWidth - 80))
+                    : measuredWidth;
+                var availW = Math.max(260, stageW - 36);
+                var baseVp = page.getViewport({ scale: 1 });
+                var fitScale = baseVp.width > 0 ? (availW / baseVp.width) : 1.0;
+                fitScale = Math.max(0.5, Math.min(2.2, fitScale));
+
+                var viewport = page.getViewport({ scale: fitScale * zoomScale });
+                var dpr = Math.min(window.devicePixelRatio || 1, 2);
+                pdfCanvas.width = Math.floor(viewport.width * dpr);
+                pdfCanvas.height = Math.floor(viewport.height * dpr);
+                pdfCanvas.style.width = Math.floor(viewport.width) + 'px';
+                pdfCanvas.style.height = Math.floor(viewport.height) + 'px';
+
+                var ctx = pdfCanvas.getContext('2d');
+                if (!ctx) {
+                    throw new Error('Canvas 2D context unavailable');
+                }
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                var task = page.render({ canvasContext: ctx, viewport: viewport });
+                activeRenderTask = task;
+                return task.promise;
+            }).then(function () {
+                if (seq !== renderSeq || token !== pdfLoadToken) {
+                    return;
+                }
+                activeRenderTask = null;
+                setPdfViewState('canvas', '');
+                updatePdfToolbar();
+            }).catch(function (err) {
+                if (err && err.name === 'RenderingCancelledException') {
+                    return;
+                }
+                if (seq !== renderSeq || token !== pdfLoadToken) {
+                    return;
+                }
+                activeRenderTask = null;
+                if (pdfFrame && activeDocCode) {
+                    pdfFrame.src = '/dokumen/pratinjau?id=' + encodeURIComponent(activeDocCode) + '#view=FitH';
+                    setPdfViewState('iframe', '');
+                } else {
+                    setPdfViewState('error', 'Pratinjau PDF gagal ditampilkan.');
+                }
+            });
+        }
+
+        function loadPdfPreview(docCode) {
+            var token = ++pdfLoadToken;
+            renderSeq++;
+            if (activeRenderTask && typeof activeRenderTask.cancel === 'function') {
+                try {
+                    activeRenderTask.cancel();
+                } catch (err) {
+                    // Abaikan
+                }
+                activeRenderTask = null;
+            }
+            if (activePdfDoc && typeof activePdfDoc.destroy === 'function') {
+                activePdfDoc.destroy().catch(function () {});
+            }
+            activePdfDoc = null;
+            currentPage = 1;
+            totalPages = 1;
+            zoomScale = 1.0;
+            renderedWithFallbackWidth = false;
+            updatePdfToolbar();
+
+            var previewUrl = '/dokumen/pratinjau?id=' + encodeURIComponent(docCode);
+            if (pdfFrame) {
+                pdfFrame.src = 'about:blank';
+            }
+
+            if (typeof window.pdfjsLib === 'undefined') {
+                if (pdfFrame) {
+                    pdfFrame.src = previewUrl + '#view=FitH';
+                    setPdfViewState('iframe', '');
+                } else {
+                    setPdfViewState('error', 'Penampil PDF lokal tidak tersedia.');
+                }
+                return;
+            }
+
+            setPdfViewState('loading', 'Memuat pratinjau dokumen PDF…');
+
+            try {
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc = '/assets/vendor/pdfjs/pdf.worker.min.js';
+                var loadingTask = window.pdfjsLib.getDocument({
+                    url: previewUrl,
+                    withCredentials: true,
+                    isEvalSupported: false
+                });
+                loadingTask.promise.then(function (pdfDoc) {
+                    if (token !== pdfLoadToken) {
+                        if (pdfDoc && typeof pdfDoc.destroy === 'function') {
+                            pdfDoc.destroy().catch(function () {});
+                        }
+                        return;
+                    }
+                    activePdfDoc = pdfDoc;
+                    totalPages = Math.max(1, pdfDoc.numPages || 1);
+                    currentPage = 1;
+                    updatePdfToolbar();
+                    renderPdfPage();
+                }).catch(function () {
+                    if (token !== pdfLoadToken) {
+                        return;
+                    }
+                    activePdfDoc = null;
+                    updatePdfToolbar();
+                    if (pdfFrame) {
+                        pdfFrame.src = previewUrl + '#view=FitH';
+                        setPdfViewState('iframe', '');
+                    } else {
+                        setPdfViewState('error', 'Pratinjau PDF tidak dapat dimuat.');
+                    }
+                });
+            } catch (err) {
+                if (pdfFrame) {
+                    pdfFrame.src = previewUrl + '#view=FitH';
+                    setPdfViewState('iframe', '');
+                } else {
+                    setPdfViewState('error', 'Pratinjau PDF tidak dapat dimuat.');
+                }
+            }
+        }
 
         function populatePreview(docCode) {
             var item = previewMap[docCode];
@@ -437,13 +788,17 @@
                 return;
             }
 
+            var isAlreadyLoadedForSameDoc = (activeDocCode === docCode && pdfLoadToken > 0);
+            activeDocCode = docCode;
+
             if (titleEl) {
-                titleEl.textContent = String(item.title || docCode).toUpperCase();
+                titleEl.textContent = String(item.title || docCode);
             }
             if (metaEl) {
-                metaEl.textContent = [item.id, item.version, item.submitted_at]
+                var cleanVersion = String(item.version || '').replace(/\s*\|\s*/g, ' \u00b7 ');
+                metaEl.textContent = [item.id, cleanVersion, item.submitted_at]
                     .filter(Boolean)
-                    .join(' | ');
+                    .join(' \u00b7 ');
             }
             if (categoryEl) {
                 categoryEl.textContent =
@@ -456,24 +811,25 @@
                     String(item.owner_role || 'Mahasiswa') +
                     ')';
             }
-            if (ownerDetailEl) {
-                var detailParts = [];
-                if (item.owner_nim_nip) {
-                    detailParts.push('NIM/NIP: ' + item.owner_nim_nip);
-                }
-                if (item.owner_prodi) {
-                    detailParts.push(item.owner_prodi);
-                }
-                if (item.owner_kelas) {
-                    detailParts.push('Kelas ' + item.owner_kelas);
-                }
-                ownerDetailEl.textContent =
-                    detailParts.length > 0
-                        ? detailParts.join(' | ')
-                        : String(
-                              item.department ||
-                                  'Jurusan Teknik Informatika & Komputer PNJ'
-                          );
+
+            clearOwnerDetails();
+            var hasStructuredOwnerDetail = false;
+            if (item.owner_nim_nip) {
+                appendOwnerDetailChip('NIM/NIP: ' + item.owner_nim_nip);
+                hasStructuredOwnerDetail = true;
+            }
+            if (item.owner_prodi) {
+                appendOwnerDetailChip('Prodi: ' + item.owner_prodi);
+                hasStructuredOwnerDetail = true;
+            }
+            if (item.owner_kelas) {
+                appendOwnerDetailChip('Kelas: ' + item.owner_kelas);
+                hasStructuredOwnerDetail = true;
+            }
+            if (!hasStructuredOwnerDetail) {
+                appendOwnerDetailChip(
+                    String(item.department || 'Jurusan Teknik Informatika & Komputer PNJ')
+                );
             }
 
             if (signersListEl) {
@@ -508,27 +864,45 @@
             var canAccept = typeof item.can_accept === 'boolean' ? item.can_accept : !isVerified;
             var incomingStatus = String(item.incoming_status || (isVerified ? 'DITERIMA' : 'MENUNGGU ACC ADMIN'));
             if (adminStatusEl) {
+                var statusLabel = 'MENUNGGU ACC ADMIN';
+                var statusIconClass = 'fa-solid fa-clock';
+                var verifiedStyle = false;
+                var dangerStyle = false;
+
                 if (incomingStatus === 'PERLU REVISI') {
-                    adminStatusEl.textContent = 'PERLU REVISI';
+                    statusLabel = 'PERLU REVISI';
+                    statusIconClass = 'fa-solid fa-circle-exclamation';
+                    dangerStyle = true;
                 } else if (incomingStatus === 'SELESAI') {
-                    adminStatusEl.textContent = 'SELESAI DISAHKAN';
+                    statusLabel = 'SELESAI DISAHKAN';
+                    statusIconClass = 'fa-solid fa-circle-check';
+                    verifiedStyle = true;
                 } else if (isVerified) {
-                    adminStatusEl.textContent =
+                    statusLabel =
                         'BERKAS DITERIMA' +
                         (item.admin_verified_at ? ' (' + item.admin_verified_at + ')' : '');
-                } else {
-                    adminStatusEl.textContent = 'MENUNGGU ACC ADMIN';
+                    statusIconClass = 'fa-solid fa-circle-check';
+                    verifiedStyle = true;
                 }
-                adminStatusEl.classList.toggle('is-verified', isVerified || incomingStatus === 'SELESAI');
+
+                if (adminStatusTextEl) {
+                    adminStatusTextEl.textContent = statusLabel;
+                } else {
+                    adminStatusEl.textContent = statusLabel;
+                }
+                if (adminStatusIconEl) {
+                    adminStatusIconEl.className = statusIconClass;
+                }
+                adminStatusEl.classList.toggle('is-verified', verifiedStyle);
+                adminStatusEl.classList.toggle('is-danger', dangerStyle);
             }
             if (workflowStatusEl) {
-                workflowStatusEl.textContent =
-                    'Status TTD: ' + String(item.workflow_status || 'MENUNGGU TTD');
-            }
-
-            var pdfFrame = document.getElementById('adminPreviewPdfFrame');
-            if (pdfFrame) {
-                pdfFrame.src = '/dokumen/pratinjau?id=' + encodeURIComponent(docCode) + '#view=FitH';
+                var wfText = 'Status TTD: ' + String(item.workflow_status || 'MENUNGGU TTD');
+                if (workflowStatusTextEl) {
+                    workflowStatusTextEl.textContent = wfText;
+                } else {
+                    workflowStatusEl.textContent = wfText;
+                }
             }
 
             if (acceptDocInput) {
@@ -540,7 +914,75 @@
             if (acceptedBadge) {
                 acceptedBadge.classList.toggle('d-none', !isVerified);
             }
+
+            if (!isAlreadyLoadedForSameDoc) {
+                loadPdfPreview(docCode);
+            }
         }
+
+        if (btnPrev) {
+            btnPrev.addEventListener('click', function () {
+                if (activePdfDoc && currentPage > 1) {
+                    currentPage -= 1;
+                    renderPdfPage();
+                }
+            });
+        }
+
+        if (btnNext) {
+            btnNext.addEventListener('click', function () {
+                if (activePdfDoc && currentPage < totalPages) {
+                    currentPage += 1;
+                    renderPdfPage();
+                }
+            });
+        }
+
+        if (btnZoomOut) {
+            btnZoomOut.addEventListener('click', function () {
+                if (activePdfDoc && zoomScale > 0.5) {
+                    zoomScale = Math.max(0.5, Math.round((zoomScale - 0.25) * 100) / 100);
+                    renderPdfPage();
+                }
+            });
+        }
+
+        if (btnZoomIn) {
+            btnZoomIn.addEventListener('click', function () {
+                if (activePdfDoc && zoomScale < 2.0) {
+                    zoomScale = Math.min(2.0, Math.round((zoomScale + 0.25) * 100) / 100);
+                    renderPdfPage();
+                }
+            });
+        }
+
+        if (btnZoomFit) {
+            btnZoomFit.addEventListener('click', function () {
+                if (activePdfDoc && Math.abs(zoomScale - 1.0) >= 0.01) {
+                    zoomScale = 1.0;
+                    renderPdfPage();
+                }
+            });
+        }
+
+        document.addEventListener('keydown', function (event) {
+            if (!modalEl.classList.contains('show') || !activePdfDoc) {
+                return;
+            }
+            var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : '';
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+                return;
+            }
+            if (event.key === 'ArrowLeft' && currentPage > 1) {
+                event.preventDefault();
+                currentPage -= 1;
+                renderPdfPage();
+            } else if (event.key === 'ArrowRight' && currentPage < totalPages) {
+                event.preventDefault();
+                currentPage += 1;
+                renderPdfPage();
+            }
+        });
 
         document.addEventListener('click', function (event) {
             var trigger = event.target.closest('.btn-admin-preview-doc[data-doc-code]');
@@ -564,10 +1006,44 @@
             }
         });
 
+        modalEl.addEventListener('shown.bs.modal', function () {
+            if (activePdfDoc && renderedWithFallbackWidth && Math.abs(zoomScale - 1.0) < 0.01) {
+                renderPdfPage();
+            }
+        });
+
         modalEl.addEventListener('hidden.bs.modal', function () {
-            var pdfFrame = document.getElementById('adminPreviewPdfFrame');
+            activeDocCode = '';
+            pdfLoadToken++;
+            renderSeq++;
+            renderedWithFallbackWidth = false;
+            if (activeRenderTask && typeof activeRenderTask.cancel === 'function') {
+                try {
+                    activeRenderTask.cancel();
+                } catch (err) {
+                    // Abaikan
+                }
+                activeRenderTask = null;
+            }
+            if (activePdfDoc && typeof activePdfDoc.destroy === 'function') {
+                activePdfDoc.destroy().catch(function () {});
+            }
+            activePdfDoc = null;
+            currentPage = 1;
+            totalPages = 1;
+            zoomScale = 1.0;
+            updatePdfToolbar();
+            if (pdfCanvas) {
+                pdfCanvas.width = 0;
+                pdfCanvas.height = 0;
+                pdfCanvas.classList.add('d-none');
+            }
             if (pdfFrame) {
+                pdfFrame.classList.add('d-none');
                 pdfFrame.src = 'about:blank';
+            }
+            if (pdfStatusBox) {
+                pdfStatusBox.classList.remove('d-none');
             }
         });
     }
