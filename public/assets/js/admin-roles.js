@@ -187,6 +187,8 @@ document.addEventListener('DOMContentLoaded', function () {
   var nimNipInput = document.getElementById('userNimNip');
   var emailInput = document.getElementById('userEmail');
   var nameInput = document.getElementById('userName');
+  var prodiFieldWrapper = document.getElementById('prodiFieldWrapper');
+  var statusFieldWrapper = document.getElementById('statusFieldWrapper');
   var prodiInput = document.getElementById('userProdi');
   var kelasInput = document.getElementById('userKelas');
   var kelasPrefixBadge = document.getElementById('kelasPrefixBadge');
@@ -296,6 +298,9 @@ document.addEventListener('DOMContentLoaded', function () {
       return true;
     };
 
+    var requiredEmailDomain = (userGroup === 'dosen' || userGroup === 'admin') ? 'tik.pnj.ac.id' : 'stu.pnj.ac.id';
+    var emailDomainRegex = new RegExp('^[^\\s@]+@' + requiredEmailDomain.replace(/\./g, '\\.') + '$', 'i');
+
     var validateEmail = function () {
       if (!emailInput) {
         return true;
@@ -305,8 +310,8 @@ document.addEventListener('DOMContentLoaded', function () {
         setFieldError(emailInput, 'Alamat email kampus wajib diisi dengan format yang valid.');
         return false;
       }
-      if (!/^[^\s@]+@stu\.pnj\.ac\.id$/i.test(val)) {
-        setFieldError(emailInput, 'Email kampus wajib menggunakan domain @stu.pnj.ac.id (contoh: nama@stu.pnj.ac.id).');
+      if (!emailDomainRegex.test(val)) {
+        setFieldError(emailInput, 'Email kampus wajib menggunakan domain @' + requiredEmailDomain + ' (contoh: nama@' + requiredEmailDomain + ').');
         return false;
       }
       clearFieldError(emailInput);
@@ -326,17 +331,42 @@ document.addEventListener('DOMContentLoaded', function () {
       return true;
     };
 
+    var isAdminAllScope = function () {
+      return userGroup === 'admin'
+        && adminRoleSelect
+        && (adminRoleSelect.value === 'super_admin' || adminRoleSelect.value === 'admin_jurusan');
+    };
+
+    var syncAdminScopeUI = function () {
+      if (userGroup !== 'admin' || !adminRoleSelect) {
+        return;
+      }
+      var scopeAll = isAdminAllScope();
+      if (prodiFieldWrapper) {
+        prodiFieldWrapper.classList.toggle('d-none', scopeAll);
+      }
+      if (statusFieldWrapper) {
+        statusFieldWrapper.classList.toggle('role-form-field-full', scopeAll);
+      }
+      if (prodiInput) {
+        prodiInput.disabled = scopeAll;
+        prodiInput.required = !scopeAll;
+        if (scopeAll) {
+          prodiInput.value = '';
+          clearFieldError(prodiInput);
+        }
+      }
+    };
+
     var validateProdi = function () {
-      if (!prodiInput) {
+      if (!prodiInput || isAdminAllScope()) {
+        if (prodiInput) {
+          clearFieldError(prodiInput);
+        }
         return true;
       }
       var val = (prodiInput.value || '').trim();
-      var allowEmpty = userGroup === 'admin' && adminRoleSelect && adminRoleSelect.value === 'super_admin';
       if (val === '') {
-        if (allowEmpty) {
-          clearFieldError(prodiInput);
-          return true;
-        }
         setFieldError(prodiInput, 'Program studi wajib dipilih dari daftar yang tersedia.');
         return false;
       }
@@ -346,9 +376,6 @@ document.addEventListener('DOMContentLoaded', function () {
         'Teknik Multimedia Digital',
         'Rekayasa Keamanan Siber'
       ];
-      if (allowEmpty) {
-        allowed.push('Jurusan TIK');
-      }
       if (allowed.indexOf(val) === -1) {
         setFieldError(prodiInput, 'Program studi wajib dipilih dari daftar yang tersedia.');
         return false;
@@ -806,7 +833,9 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     if (adminRoleSelect) {
+      syncAdminScopeUI();
       adminRoleSelect.addEventListener('change', function () {
+        syncAdminScopeUI();
         if (prodiInput && prodiInput.classList.contains('is-invalid')) {
           validateProdi();
         }

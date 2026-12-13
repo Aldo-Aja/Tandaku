@@ -36,6 +36,9 @@ $defaultRoleVal = match ($currentGroup) {
     default => 'mahasiswa',
 };
 $currentRole = $val('role', $defaultRoleVal);
+$isAdminAllScope = ($isAdminGroup && in_array($currentRole, ['super_admin', 'admin_jurusan'], true));
+$requiredEmailDomain = \App\Models\User::allowedEmailDomainForGroup($currentGroup);
+$emailDomainPattern = '[^\s@]+@' . str_replace('.', '\.', $requiredEmailDomain);
 $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasiswa_berpangkat'));
 ?>
 <div class="role-form-page">
@@ -105,8 +108,8 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                             id="userEmail"
                             class="form-control role-field-control <?= $err('email') !== '' ? 'is-invalid' : '' ?>"
                             value="<?= e($val('email')) ?>"
-                            placeholder="nama@stu.pnj.ac.id"
-                            pattern="[^\s@]+@stu\.pnj\.ac\.id"
+                            placeholder="nama@<?= e($requiredEmailDomain) ?>"
+                            pattern="<?= e($emailDomainPattern) ?>"
                             maxlength="255"
                             required
                             <?= $err('email') !== '' ? 'aria-invalid="true" aria-describedby="err_email"' : '' ?>
@@ -115,7 +118,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                             <div id="err_email" class="role-field-error" role="alert"><?= e($err('email')) ?></div>
                         <?php endif; ?>
                         <div class="role-field-hint <?= $err('email') !== '' ? 'd-none' : '' ?>">
-                            Wajib menggunakan domain <code class="font-mono">@stu.pnj.ac.id</code> (contoh: nama@stu.pnj.ac.id).
+                            Wajib menggunakan domain <code class="font-mono">@<?= e($requiredEmailDomain) ?></code> (contoh: nama@<?= e($requiredEmailDomain) ?>).
                         </div>
                     </div>
 
@@ -129,7 +132,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                             id="userName"
                             class="form-control role-field-control <?= $err('name') !== '' ? 'is-invalid' : '' ?>"
                             value="<?= e($val('name')) ?>"
-                            placeholder="<?= e($isAdminGroup ? 'Contoh: Admin Prodi Teknik Informatika' : ($isDosen ? 'Contoh: Dr. Bambang Sutrisno, M.T.' : 'Contoh: Dewi Lestari')) ?>"
+                            placeholder="<?= e($isAdminGroup ? 'Contoh: Ahmad Fauzi' : ($isDosen ? 'Contoh: Dr. Bambang Sutrisno, M.T.' : 'Contoh: Dewi Lestari')) ?>"
                             minlength="2"
                             maxlength="150"
                             required
@@ -140,8 +143,33 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                         <?php endif; ?>
                     </div>
 
-                    <?php if ($isProdiLocked): ?>
+                    <?php if ($isAdminGroup): ?>
                         <div class="role-form-field">
+                            <label for="userAdminRoleSelect" class="role-field-label">
+                                Tingkat Administrator <span class="text-danger" aria-hidden="true">*</span>
+                            </label>
+                            <select
+                                name="role"
+                                id="userAdminRoleSelect"
+                                class="form-select role-field-control <?= $err('role') !== '' ? 'is-invalid' : '' ?>"
+                                required
+                                <?= $err('role') !== '' ? 'aria-invalid="true" aria-describedby="err_role"' : '' ?>
+                            >
+                                <option value="admin_prodi" <?= $currentRole === 'admin_prodi' ? 'selected' : '' ?>>
+                                    Admin Prodi (Cakupan 1 Program Studi)
+                                </option>
+                                <option value="super_admin" <?= $isAdminAllScope ? 'selected' : '' ?>>
+                                    Super Admin / Admin Jurusan (Seluruh Jurusan TIK)
+                                </option>
+                            </select>
+                            <?php if ($err('role') !== ''): ?>
+                                <div id="err_role" class="role-field-error" role="alert"><?= e($err('role')) ?></div>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($isProdiLocked): ?>
+                        <div class="role-form-field <?= $isAdminAllScope ? 'd-none' : '' ?>" id="prodiFieldWrapper">
                             <span class="role-field-label">Program Studi</span>
                             <div class="role-readonly-pill">
                                 <i class="fa-solid fa-lock" aria-hidden="true"></i>
@@ -152,12 +180,8 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                         <?php
                         $prodiOptions = \App\Models\User::ALLOWED_PRODI_LIST;
                         $selectedProdi = \App\Models\User::normalizeAllowedProdi($val('prodi'));
-                        $includeJurusanTikOption = ($isAdminGroup && (
-                            in_array($currentRole, ['super_admin', 'admin_jurusan'], true)
-                            || $selectedProdi === 'Jurusan TIK'
-                        ));
                         ?>
-                        <div class="role-form-field">
+                        <div class="role-form-field <?= $isAdminAllScope ? 'd-none' : '' ?>" id="prodiFieldWrapper">
                             <label for="userProdi" class="role-field-label">
                                 Program Studi <span class="text-danger" aria-hidden="true">*</span>
                             </label>
@@ -165,20 +189,15 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                 name="prodi"
                                 id="userProdi"
                                 class="form-select role-field-control <?= $err('prodi') !== '' ? 'is-invalid' : '' ?>"
-                                required
+                                <?= $isAdminAllScope ? 'disabled' : 'required' ?>
                                 <?= $err('prodi') !== '' ? 'aria-invalid="true" aria-describedby="err_prodi"' : '' ?>
                             >
                                 <option value="">-- Pilih Program Studi --</option>
                                 <?php foreach ($prodiOptions as $optProdi): ?>
-                                    <option value="<?= e($optProdi) ?>" <?= $selectedProdi === $optProdi ? 'selected' : '' ?>>
+                                    <option value="<?= e($optProdi) ?>" <?= (!$isAdminAllScope && $selectedProdi === $optProdi) ? 'selected' : '' ?>>
                                         <?= e($optProdi) ?>
                                     </option>
                                 <?php endforeach; ?>
-                                <?php if ($includeJurusanTikOption): ?>
-                                    <option value="Jurusan TIK" <?= $selectedProdi === 'Jurusan TIK' ? 'selected' : '' ?>>
-                                        Jurusan TIK (Super Admin)
-                                    </option>
-                                <?php endif; ?>
                             </select>
                             <?php if ($err('prodi') !== ''): ?>
                                 <div id="err_prodi" class="role-field-error" role="alert"><?= e($err('prodi')) ?></div>
@@ -320,30 +339,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                 <div id="err_role" class="role-field-error" role="alert"><?= e($err('role')) ?></div>
                             <?php endif; ?>
                         </div>
-                    <?php elseif ($isAdminGroup): ?>
-                        <div class="role-form-field">
-                            <label for="userAdminRoleSelect" class="role-field-label">
-                                Tingkat Administrator <span class="text-danger" aria-hidden="true">*</span>
-                            </label>
-                            <select
-                                name="role"
-                                id="userAdminRoleSelect"
-                                class="form-select role-field-control <?= $err('role') !== '' ? 'is-invalid' : '' ?>"
-                                required
-                                <?= $err('role') !== '' ? 'aria-invalid="true" aria-describedby="err_role"' : '' ?>
-                            >
-                                <option value="admin_prodi" <?= $currentRole === 'admin_prodi' ? 'selected' : '' ?>>
-                                    Admin Prodi (Cakupan 1 Program Studi)
-                                </option>
-                                <option value="super_admin" <?= in_array($currentRole, ['super_admin', 'admin_jurusan'], true) ? 'selected' : '' ?>>
-                                    Super Admin (Seluruh Jurusan TIK)
-                                </option>
-                            </select>
-                            <?php if ($err('role') !== ''): ?>
-                                <div id="err_role" class="role-field-error" role="alert"><?= e($err('role')) ?></div>
-                            <?php endif; ?>
-                        </div>
-                    <?php else: ?>
+                    <?php elseif ($isDosen): ?>
                         <div class="role-form-field">
                             <span class="role-field-label">Peran Sistem</span>
                             <div class="role-readonly-pill">
@@ -353,7 +349,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                         </div>
                     <?php endif; ?>
 
-                    <div class="role-form-field">
+                    <div class="role-form-field <?= $isAdminAllScope ? 'role-form-field-full' : '' ?>" id="statusFieldWrapper">
                         <label for="userStatus" class="role-field-label">
                             Status Akun <span class="text-danger" aria-hidden="true">*</span>
                         </label>

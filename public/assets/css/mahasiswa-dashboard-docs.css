@@ -44,7 +44,8 @@
   border: 1px solid rgba(15, 23, 42, 0.08);
   border-radius: 16px;
   padding: 24px 26px;
-  min-height: 136px;
+  min-height: 170px;
+  height: 100%;
   box-shadow: none;
   display: flex;
   flex-direction: column;
@@ -92,18 +93,19 @@
 }
 
 .mhs-dashboard-page .metric-value {
-  font-size: clamp(28px, 2.1vw, 32px);
+  font-size: 30px;
   font-weight: 800;
   color: var(--color-text);
-  line-height: 1.15;
+  line-height: 36px;
   margin-bottom: 0;
   letter-spacing: -0.02em;
 }
 
 .mhs-dashboard-page .metric-sub {
+  display: block;
   font-size: 13px;
   color: var(--color-text-muted);
-  line-height: 1.45;
+  line-height: 18px;
 }
 
 /* Interactive Action Tiles (AJUKAN & MEMINTA - Figma 61:8103 & 61:8116) */

@@ -158,7 +158,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
                                     <th scope="col">TEMPLATE</th>
                                     <th scope="col">KOLOM</th>
                                     <th scope="col">STATUS</th>
-                                    <th scope="col" class="text-end">AKSI</th>
+                                    <th scope="col" class="text-center tpl-col-actions">AKSI</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -178,7 +178,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
                                                 <span class="status-badge status-menunggu"><i class="fa-regular fa-clock me-1" aria-hidden="true"></i>Draf</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td class="text-end">
+                                        <td class="text-center tpl-col-actions">
                                             <div class="tpl-action-group">
                                                 <a href="/template-admin/editor?id=<?= (int) $tpl['id'] ?>" class="btn-tpl-inline is-edit">
                                                     Atur &amp; Pratinjau
@@ -195,7 +195,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
                                                     <?= \App\Helpers\Csrf::field() ?>
                                                     <input type="hidden" name="id" value="<?= (int) $tpl['id'] ?>">
                                                     <button type="submit" class="btn-tpl-inline is-danger is-icon" title="Hapus template" aria-label="Hapus template">
-                                                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                             <path d="M3 6h18"/>
                                                             <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
                                                             <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
@@ -219,7 +219,18 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 
 <style>
 .tpl-admin-card { padding: 0; overflow: visible; }
-.tpl-admin-form { padding: 16px 20px 20px; }
+.tpl-admin-form { padding: 16px 24px 24px; }
+.tpl-admin-page .document-table .tpl-col-actions {
+    width: 1%;
+    white-space: nowrap;
+    padding-left: 20px;
+    padding-right: 24px;
+}
+.tpl-admin-page .status-badge i,
+.tpl-admin-page .admin-queue-count-pill i {
+    font-size: 13.5px;
+    line-height: 1;
+}
 .tpl-field-group { margin-bottom: 12px; }
 .tpl-input {
     border: 1px solid var(--color-border);
@@ -388,7 +399,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 .tpl-action-group {
     display: inline-flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: center;
     gap: 6px;
     flex-wrap: nowrap;
 }
@@ -417,7 +428,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 .btn-tpl-inline.is-publish:hover { background: #DCFCE7; border-color: var(--color-success); }
 .btn-tpl-inline.is-danger { background: var(--color-danger-bg); border-color: var(--color-danger-border); color: var(--color-danger-text); }
 .btn-tpl-inline.is-danger:hover { background: #FEE2E2; border-color: var(--color-danger); color: var(--color-danger); }
-.btn-tpl-inline.is-icon { width: 34px; padding: 0; flex-shrink: 0; }
+.btn-tpl-inline.is-icon { width: 36px; height: 34px; padding: 0; flex-shrink: 0; }
 </style>
 
 <script>

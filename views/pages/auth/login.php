@@ -125,7 +125,7 @@
                             class="input-field-custom"
                             id="email"
                             name="email"
-                            placeholder="Alamat Email Kampus (nama@stu.pnj.ac.id)"
+                            placeholder="Alamat Email Kampus (nama@stu.pnj.ac.id / @tik.pnj.ac.id)"
                             value="<?= e(\App\Helpers\Session::getFlash('old_email') ?? '') ?>"
                             required
                             autocomplete="email"

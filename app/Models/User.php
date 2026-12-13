@@ -14,6 +14,15 @@ class User
     public const MAX_PIN_ATTEMPTS = 5;
     public const PIN_LOCKOUT_SECONDS = 900;
     public const ALLOWED_EMAIL_DOMAIN = 'stu.pnj.ac.id';
+    public const ALLOWED_EMAIL_DOMAIN_STAFF = 'tik.pnj.ac.id';
+
+    public static function allowedEmailDomainForGroup(string $group): string
+    {
+        return match (strtolower(trim($group))) {
+            'dosen', 'admin', 'super_admin', 'admin_prodi', 'admin_jurusan' => self::ALLOWED_EMAIL_DOMAIN_STAFF,
+            default => self::ALLOWED_EMAIL_DOMAIN,
+        };
+    }
     public const ALLOWED_DOSEN_POSITIONS = [
         'Ketua Jurusan',
         'Sekretaris Jurusan',
@@ -2655,7 +2664,7 @@ class User
             if (!in_array($role, ['super_admin', 'admin_prodi', 'admin_jurusan'], true)) {
                 $errors['role'] = 'Tingkat peran tidak valid untuk kelompok Administrator.';
             }
-            if ($role === 'super_admin' && $prodi === '') {
+            if (in_array($role, ['super_admin', 'admin_jurusan'], true)) {
                 $prodi = 'Jurusan TIK';
             }
         } else {
@@ -2670,10 +2679,11 @@ class User
             $errors['name'] = 'Nama lengkap wajib diisi (2 hingga 150 karakter).';
         }
 
+        $requiredEmailDomain = self::allowedEmailDomainForGroup($group);
         if ($email === '' || strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors['email'] = 'Alamat email kampus wajib diisi dengan format yang valid.';
-        } elseif (!str_ends_with($email, '@' . self::ALLOWED_EMAIL_DOMAIN)) {
-            $errors['email'] = 'Email kampus wajib menggunakan domain @' . self::ALLOWED_EMAIL_DOMAIN . ' (contoh: nama@' . self::ALLOWED_EMAIL_DOMAIN . ').';
+        } elseif (!str_ends_with($email, '@' . $requiredEmailDomain)) {
+            $errors['email'] = 'Email kampus wajib menggunakan domain @' . $requiredEmailDomain . ' (contoh: nama@' . $requiredEmailDomain . ').';
         } else {
             $emailSql = $editingUserId !== null
                 ? "SELECT id FROM users WHERE LOWER(email) = LOWER(:email) AND id <> :id LIMIT 1"
