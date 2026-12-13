@@ -594,8 +594,9 @@
                     const tc = await page.getTextContent();
                     const items = Array.isArray(tc.items) ? tc.items : [];
 
-                    // Kelompokkan teks per baris (toleransi Y <= 6pt) agar nama multi-kata terbaca utuh
-                    const rows = [];
+                    // Kelompokkan teks per segmen kolom pada baris yang sama (toleransi Y <= 5pt, jarak X <= 18pt)
+                    // agar kolom TTD bersebelahan (2-3 kolom) tidak tergabung menjadi satu baris panjang.
+                    const rawItems = [];
                     items.forEach((it) => {
                         const str = String(it.str || '').trim();
                         if (!str || !Array.isArray(it.transform)) return;
@@ -603,15 +604,27 @@
                         const yPdf = Number(it.transform[5] || 0);
                         const w = Math.max(4, Number(it.width || 0));
                         const top = vp.height - yPdf;
-                        let row = rows.find((r) => Math.abs(r.top - top) <= 6 && Math.abs(x - r.right) <= 95);
-                        if (!row) {
-                            row = { top, left: x, right: x + w, parts: [] };
-                            rows.push(row);
-                        } else {
-                            row.left = Math.min(row.left, x);
-                            row.right = Math.max(row.right, x + w);
+                        rawItems.push({ str, left: x, right: x + w, top });
+                    });
+                    rawItems.sort((a, b) => (Math.abs(a.top - b.top) <= 5 ? a.left - b.left : a.top - b.top));
+
+                    const rows = [];
+                    rawItems.forEach((it) => {
+                        let row = null;
+                        for (let i = rows.length - 1; i >= 0; i--) {
+                            const cand = rows[i];
+                            if (Math.abs(cand.top - it.top) <= 5 && (it.left - cand.right) >= -4 && (it.left - cand.right) <= 18) {
+                                row = cand;
+                                break;
+                            }
                         }
-                        row.parts.push(str);
+                        if (!row) {
+                            rows.push({ top: it.top, left: it.left, right: it.right, parts: [it.str] });
+                        } else {
+                            row.left = Math.min(row.left, it.left);
+                            row.right = Math.max(row.right, it.right);
+                            row.parts.push(it.str);
+                        }
                     });
 
                     for (let rIdx = 0; rIdx < rows.length; rIdx++) {
@@ -619,8 +632,8 @@
                         const text = r.parts.join(' ').trim();
                         const topFrac = r.top / Math.max(1, vp.height);
 
-                        // Hanya deteksi pada area tanda tangan (bagian bawah / footer halaman, >= 48% dari atas)
-                        if (topFrac < 0.48 || topFrac > 0.95) {
+                        // Abaikan kop surat paling atas (< 22%) dan footer nomor halaman (> 96%)
+                        if (topFrac < 0.22 || topFrac > 0.96) {
                             continue;
                         }
 
@@ -635,9 +648,11 @@
                         const norm = normalizeAnchorText(text);
                         const digits = text.replace(/\D+/g, '');
                         let score = 0;
+                        let isNipMatch = false;
 
                         if (cleanNip.length >= 8 && digits.includes(cleanNip) && text.length <= 48) {
                             score = 110;
+                            isNipMatch = true;
                         } else if (nameInfo.norm.length >= 4 && norm.includes(nameInfo.norm) && text.length <= 68) {
                             score = 100;
                         } else if (nameInfo.tokens.length >= 2 && nameInfo.tokens.every((tk) => norm.includes(tk)) && text.length <= 68) {
@@ -646,12 +661,20 @@
                             score = 75;
                         }
 
+                        // Bonus kecil untuk posisi yang berada di paruh bawah halaman (umumnya zona TTD)
+                        if (score > 0 && topFrac >= 0.35) {
+                            score += 5;
+                        }
+
                         if (score > 0 && (!best || score > best.score || (score === best.score && topFrac > best.topFrac))) {
+                            const leftFrac = r.left / Math.max(1, vp.width);
                             const centerXFrac = ((r.left + r.right) / 2) / Math.max(1, vp.width);
-                            // Tempatkan stempel tepat di atas baris nama/NIP (~0.10 di atas baseline)
+                            // Tempatkan stempel tepat di atas baris nama/NIP tanpa keluar ke kiri dari tepi teks kolom
                             const estW = 0.20;
-                            const placeX = Math.max(0.04, Math.min(0.96 - estW, centerXFrac - (estW / 2)));
-                            const placeY = Math.max(0.36, Math.min(0.84, topFrac - 0.11));
+                            const yOffset = isNipMatch ? 0.082 : 0.068;
+                            const rawX = Math.max(leftFrac + 0.006, centerXFrac - (estW / 2));
+                            const placeX = Math.max(0.04, Math.min(0.96 - estW, rawX));
+                            const placeY = Math.max(0.06, Math.min(0.84, topFrac - yOffset));
                             best = {
                                 score,
                                 topFrac,
