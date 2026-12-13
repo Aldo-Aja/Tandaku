@@ -254,6 +254,11 @@
         }
 
         const BULK_STORAGE_KEY = 'tandaku_bulk_selected_ids_v1';
+        const BULK_MODE_KEY = 'tandaku_bulk_mode_active_v1';
+        const antreanListCard = antreanTable.closest('.antrean-list-card') || document;
+        const bulkBackLink = document.getElementById('bulkBackLink');
+        const queueResetLink = document.getElementById('queueResetLink');
+
         function loadStoredBulkIds() {
             try {
                 const raw = sessionStorage.getItem(BULK_STORAGE_KEY);
@@ -268,15 +273,89 @@
                 sessionStorage.setItem(BULK_STORAGE_KEY, JSON.stringify(Array.from(idSet)));
             } catch (_e) {}
         }
+        function setStoredBulkMode(active) {
+            try {
+                if (active) {
+                    sessionStorage.setItem(BULK_MODE_KEY, '1');
+                } else {
+                    sessionStorage.removeItem(BULK_MODE_KEY);
+                }
+            } catch (_e) {}
+        }
+        function isStoredBulkMode() {
+            try {
+                return sessionStorage.getItem(BULK_MODE_KEY) === '1';
+            } catch (_e) {
+                return false;
+            }
+        }
         function clearStoredBulkIds() {
             try {
                 sessionStorage.removeItem(BULK_STORAGE_KEY);
+                sessionStorage.removeItem(BULK_MODE_KEY);
             } catch (_e) {}
         }
 
+        function syncBulkNavigationLinks(active) {
+            // Pastikan semua link pagination & sort ikut membawa ?mode=bulk saat mode TTD Massal aktif
+            const navLinks = antreanListCard.querySelectorAll(
+                '.pagination-btn[href], .pagination-nav a[href], .table-sort-trigger[href]'
+            );
+            navLinks.forEach((link) => {
+                const rawHref = link.getAttribute('href');
+                if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) {
+                    return;
+                }
+                try {
+                    const u = new URL(rawHref, window.location.origin);
+                    if (active) {
+                        u.searchParams.set('mode', 'bulk');
+                    } else {
+                        u.searchParams.delete('mode');
+                    }
+                    link.setAttribute('href', u.pathname + u.search + u.hash);
+                } catch (_e) {}
+            });
+
+            // Pastikan form ubah jumlah data per halaman (per_page) ikut membawa mode=bulk
+            const paginationForms = antreanListCard.querySelectorAll('.pagination-per-page-form, .pagination-card-footer form');
+            paginationForms.forEach((frm) => {
+                let modeField = frm.querySelector('input[name="mode"]');
+                if (active) {
+                    if (!modeField) {
+                        modeField = document.createElement('input');
+                        modeField.type = 'hidden';
+                        modeField.name = 'mode';
+                        modeField.className = 'bulk-nav-mode-input';
+                        frm.appendChild(modeField);
+                    }
+                    modeField.value = 'bulk';
+                } else if (modeField) {
+                    modeField.remove();
+                }
+            });
+
+            // Sinkronkan URL browser tanpa reload agar F5 / Back / Forward tetap konsisten
+            if (window.history && typeof window.history.replaceState === 'function') {
+                try {
+                    const cur = new URL(window.location.href);
+                    if (active) {
+                        cur.searchParams.set('mode', 'bulk');
+                    } else {
+                        cur.searchParams.delete('mode');
+                    }
+                    window.history.replaceState(null, '', cur.pathname + cur.search + cur.hash);
+                } catch (_e) {}
+            }
+        }
+
         const selectedBulkIds = loadStoredBulkIds();
-        // Pulihkan centang lintas halaman bila masih dalam mode TTD Massal
+        // Pulihkan mode TTD Massal & centang lintas halaman bila masih dalam sesi TTD Massal
+        if (!isBulkMode && isStoredBulkMode()) {
+            isBulkMode = true;
+        }
         if (isBulkMode) {
+            setStoredBulkMode(true);
             rowCheckboxes.forEach((cb) => {
                 if (selectedBulkIds.has(String(cb.value || ''))) {
                     cb.checked = true;
@@ -289,6 +368,19 @@
         } else {
             clearStoredBulkIds();
             selectedBulkIds.clear();
+        }
+
+        if (bulkBackLink) {
+            bulkBackLink.addEventListener('click', () => {
+                clearStoredBulkIds();
+                selectedBulkIds.clear();
+            });
+        }
+        if (queueResetLink) {
+            queueResetLink.addEventListener('click', () => {
+                clearStoredBulkIds();
+                selectedBulkIds.clear();
+            });
         }
 
         function getSelectedBulkCount() {
@@ -340,6 +432,8 @@
             if (filterModeInput) {
                 filterModeInput.value = isBulkMode ? 'bulk' : '';
             }
+            setStoredBulkMode(isBulkMode);
+            syncBulkNavigationLinks(isBulkMode);
             if (bulkActionBar) {
                 bulkActionBar.classList.toggle('d-none', !hasSelection);
             }
@@ -450,7 +544,153 @@
             }, 1000);
         }
 
-        bulkSignForm.addEventListener('submit', (e) => {
+        const bulkAnchorContext = (function () {
+            try {
+                const raw = bulkSignForm.getAttribute('data-anchor-context') || '';
+                const parsed = raw ? JSON.parse(raw) : {};
+                return parsed && typeof parsed === 'object' ? parsed : {};
+            } catch (_e) {
+                return {};
+            }
+        })();
+
+        function normalizeAnchorText(str) {
+            return String(str || '')
+                .toLowerCase()
+                .replace(/[^a-z0-9\s]+/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function extractCoreSignerName(fullName) {
+            const cleaned = String(fullName || '')
+                .replace(/\b(prof|dr|drs|dra|ir|eng|h|hj|s\.?t|s\.?kom|s\.?si|s\.?pd|m\.?t|m\.?kom|m\.?sc|m\.?eng|ph\.?d|s\.?tr\.?kom|m\.?tr\.?kom)\b\.?/gi, ' ')
+                .replace(/\(.*?\)/g, ' ');
+            const norm = normalizeAnchorText(cleaned);
+            const tokens = norm.split(' ').filter((w) => w.length >= 2);
+            return { norm, tokens };
+        }
+
+        async function detectBulkAnchorForDoc(docId) {
+            if (typeof pdfjsLib === 'undefined' || !docId) {
+                return null;
+            }
+            const cleanNip = String(bulkAnchorContext.signer_nip || '').replace(/\D+/g, '');
+            const nameInfo = extractCoreSignerName(bulkAnchorContext.signer_name || '');
+            const posNorm = normalizeAnchorText(bulkAnchorContext.position || '');
+            if (cleanNip.length < 8 && nameInfo.tokens.length === 0 && posNorm.length < 4) {
+                return null;
+            }
+
+            let pdfDoc = null;
+            try {
+                pdfjsLib.GlobalWorkerOptions.workerSrc = '/assets/vendor/pdfjs/pdf.worker.min.js';
+                const task = pdfjsLib.getDocument({
+                    url: '/pengesahan/preview?id=' + encodeURIComponent(docId),
+                    withCredentials: true,
+                    isEvalSupported: false,
+                });
+                const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4500));
+                pdfDoc = await Promise.race([task.promise, timeoutPromise]);
+                const numPages = Math.max(1, pdfDoc.numPages || 1);
+                const minPage = Math.max(1, numPages - 9);
+
+                let best = null;
+                for (let pNo = numPages; pNo >= minPage; pNo--) {
+                    const page = await pdfDoc.getPage(pNo);
+                    const vp = page.getViewport({ scale: 1.0 });
+                    const tc = await page.getTextContent();
+                    const items = Array.isArray(tc.items) ? tc.items : [];
+
+                    // Kelompokkan teks per baris (toleransi Y <= 6pt) agar nama multi-kata terbaca utuh
+                    const rows = [];
+                    items.forEach((it) => {
+                        const str = String(it.str || '').trim();
+                        if (!str || !Array.isArray(it.transform)) return;
+                        const x = Number(it.transform[4] || 0);
+                        const yPdf = Number(it.transform[5] || 0);
+                        const w = Math.max(4, Number(it.width || 0));
+                        const top = vp.height - yPdf;
+                        let row = rows.find((r) => Math.abs(r.top - top) <= 6 && Math.abs(x - r.right) <= 95);
+                        if (!row) {
+                            row = { top, left: x, right: x + w, parts: [] };
+                            rows.push(row);
+                        } else {
+                            row.left = Math.min(row.left, x);
+                            row.right = Math.max(row.right, x + w);
+                        }
+                        row.parts.push(str);
+                    });
+
+                    for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+                        const r = rows[rIdx];
+                        const text = r.parts.join(' ').trim();
+                        const topFrac = r.top / Math.max(1, vp.height);
+
+                        // Hanya deteksi pada area tanda tangan (bagian bawah / footer halaman, >= 48% dari atas)
+                        if (topFrac < 0.48 || topFrac > 0.95) {
+                            continue;
+                        }
+
+                        // Abaikan baris metadata / kalimat isi surat (mis. "Disahkan oleh: ...", "Kepada Yth: ...", "Nama: ...")
+                        if (/^(disahkan\s+oleh|kepada|yth\.?|tembusan|pengaju|dari|hal|perihal|status|pembimbing|nama)\b/i.test(text)) {
+                            continue;
+                        }
+                        if (text.includes(':') && !/^\s*(nip|nidn|nim)\s*[:.]/i.test(text)) {
+                            continue;
+                        }
+
+                        const norm = normalizeAnchorText(text);
+                        const digits = text.replace(/\D+/g, '');
+                        let score = 0;
+
+                        if (cleanNip.length >= 8 && digits.includes(cleanNip) && text.length <= 48) {
+                            score = 110;
+                        } else if (nameInfo.norm.length >= 4 && norm.includes(nameInfo.norm) && text.length <= 68) {
+                            score = 100;
+                        } else if (nameInfo.tokens.length >= 2 && nameInfo.tokens.every((tk) => norm.includes(tk)) && text.length <= 68) {
+                            score = 92;
+                        } else if (posNorm.length >= 5 && norm.includes(posNorm) && text.length <= 60) {
+                            score = 75;
+                        }
+
+                        if (score > 0 && (!best || score > best.score || (score === best.score && topFrac > best.topFrac))) {
+                            const centerXFrac = ((r.left + r.right) / 2) / Math.max(1, vp.width);
+                            // Tempatkan stempel tepat di atas baris nama/NIP (~0.10 di atas baseline)
+                            const estW = 0.20;
+                            const placeX = Math.max(0.04, Math.min(0.96 - estW, centerXFrac - (estW / 2)));
+                            const placeY = Math.max(0.36, Math.min(0.84, topFrac - 0.11));
+                            best = {
+                                score,
+                                topFrac,
+                                page: pNo,
+                                x: Math.round(placeX * 1000000) / 1000000,
+                                y: Math.round(placeY * 1000000) / 1000000,
+                            };
+                        }
+                    }
+
+                    if (best && best.score >= 92) {
+                        break;
+                    }
+                }
+                return best ? { page: best.page, x: best.x, y: best.y } : null;
+            } catch (_err) {
+                return null;
+            } finally {
+                if (pdfDoc && typeof pdfDoc.destroy === 'function') {
+                    try { await pdfDoc.destroy(); } catch (_e) {}
+                }
+            }
+        }
+
+        let isBulkSubmitting = false;
+
+        bulkSignForm.addEventListener('submit', async (e) => {
+            if (isBulkSubmitting) {
+                return;
+            }
+
             if (isBulkPinLocked) {
                 e.preventDefault();
                 if (bulkPinController) {
@@ -468,21 +708,6 @@
                 return;
             }
 
-            // Sisipkan doc_ids[] dari halaman lain yang tersimpan di sessionStorage
-            bulkSignForm.querySelectorAll('input.bulk-cross-page-id').forEach((el) => el.remove());
-            const onPageChecked = new Set(rowCheckboxes.filter((cb) => cb.checked).map((cb) => String(cb.value || '')));
-            selectedBulkIds.forEach((id) => {
-                if (!onPageChecked.has(id)) {
-                    const hidden = document.createElement('input');
-                    hidden.type = 'hidden';
-                    hidden.name = 'doc_ids[]';
-                    hidden.value = id;
-                    hidden.className = 'bulk-cross-page-id';
-                    bulkSignForm.appendChild(hidden);
-                }
-            });
-            clearStoredBulkIds();
-
             if (bulkPinController) {
                 bulkPinController.sync();
             }
@@ -496,9 +721,53 @@
                 return;
             }
 
+            e.preventDefault();
+            isBulkSubmitting = true;
+            if (btnConfirmBulkSign) {
+                btnConfirmBulkSign.disabled = true;
+                btnConfirmBulkSign.textContent = 'Mendeteksi posisi TTD & mengesahkan...';
+            }
             if (bulkPinController) {
                 bulkPinController.hideError();
             }
+
+            // Sisipkan doc_ids[] dari halaman lain yang tersimpan di sessionStorage
+            bulkSignForm.querySelectorAll('input.bulk-cross-page-id, input.bulk-placements-hidden').forEach((el) => el.remove());
+            const onPageChecked = new Set(rowCheckboxes.filter((cb) => cb.checked).map((cb) => String(cb.value || '')));
+            const allSelectedList = Array.from(selectedBulkIds);
+            allSelectedList.forEach((id) => {
+                if (!onPageChecked.has(id)) {
+                    const hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = 'doc_ids[]';
+                    hidden.value = id;
+                    hidden.className = 'bulk-cross-page-id';
+                    bulkSignForm.appendChild(hidden);
+                }
+            });
+
+            // Deteksi otomatis posisi nama/NIP/jabatan penandatangan pada setiap PDF terpilih (fallback zona aman anti-tumpuk di server)
+            const placementsMap = {};
+            if (typeof pdfjsLib !== 'undefined' && allSelectedList.length > 0) {
+                const results = await Promise.all(
+                    allSelectedList.map(async (docId) => [docId, await detectBulkAnchorForDoc(docId)])
+                );
+                results.forEach(([docId, found]) => {
+                    if (found) {
+                        placementsMap[docId] = found;
+                    }
+                });
+            }
+
+            const plInput = document.createElement('input');
+            plInput.type = 'hidden';
+            plInput.name = 'bulk_placements_json';
+            plInput.className = 'bulk-placements-hidden';
+            plInput.value = JSON.stringify(placementsMap);
+            bulkSignForm.appendChild(plInput);
+
+            clearStoredBulkIds();
+            bulkSignForm.submit();
         });
 
         syncBulkState();
@@ -700,7 +969,7 @@
 
         let totalPages = pdfTotalPageNum ? Math.max(1, parseInt(pdfTotalPageNum.textContent || '1', 10) || 1) : 1;
         let currentPage = pdfCurrentPageNum ? Math.max(1, parseInt(pdfCurrentPageNum.textContent || '1', 10) || 1) : 1;
-        const zoomLevels = [75, 100, 125, 150];
+        const zoomLevels = [75, 100, 125, 150, 175, 200, 225, 250];
         let zoomIndex = 1;
 
         let pdfDoc = null;
@@ -1754,6 +2023,8 @@
 
             const zoomPct = zoomLevels[zoomIndex] || 100;
             if (pdfViewerZoomLabel) pdfViewerZoomLabel.textContent = `SKALA ${zoomPct}%`;
+            if (btnPdfZoomOut) btnPdfZoomOut.disabled = zoomIndex <= 0;
+            if (btnPdfZoomIn) btnPdfZoomIn.disabled = zoomIndex >= zoomLevels.length - 1;
             if (pdfSheetFrame) {
                 pdfSheetFrame.style.width = `${Math.round(531 * (zoomPct / 100))}px`;
                 pdfSheetFrame.style.maxWidth = zoomPct > 100 ? 'none' : '100%';

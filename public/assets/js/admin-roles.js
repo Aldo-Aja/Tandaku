@@ -272,6 +272,10 @@ document.addEventListener('DOMContentLoaded', function () {
         setFieldError(emailInput, 'Alamat email kampus wajib diisi dengan format yang valid.');
         return false;
       }
+      if (!/^[^\s@]+@stu\.pnj\.ac\.id$/i.test(val)) {
+        setFieldError(emailInput, 'Email kampus wajib menggunakan domain @stu.pnj.ac.id (contoh: nama@stu.pnj.ac.id).');
+        return false;
+      }
       clearFieldError(emailInput);
       return true;
     };

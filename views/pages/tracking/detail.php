@@ -27,7 +27,8 @@ $canSignThisDoc = !$isOwner
     && $statusUpper === 'MENUNGGU TTD'
     && !empty($doc['is_active_signer']);
 $isAdminViewer = \App\Models\Document::isAdminRole((string) $currentRole);
-$canDownload = !$isAdminViewer;
+$canDownload = !$isAdminViewer && $isOwner;
+$canPreviewFile = !$isAdminViewer;
 
 $fromParam = is_string($_GET['from'] ?? null) ? trim($_GET['from']) : '';
 $defaultBackUrl = ($isAdminViewer && $fromParam === 'pemantauan') ? '/pemantauan' : '/dokumen';
@@ -340,12 +341,40 @@ if ($allCompleted) {
                                             </p>
                                         </div>
                                     </div>
-                                    <?php if ($canDownload): ?>
-                                        <a href="<?= e($downloadUrl) ?>" class="btn-doc-download" title="Unduh <?= e($file['name']) ?>" aria-label="Unduh <?= e($file['name']) ?>">
-                                            <i class="fa-solid fa-download" aria-hidden="true"></i>
-                                        </a>
+                                    <?php
+                                    $filePreviewUrl = $canPreviewFile
+                                        ? ('/dokumen/pratinjau?' . http_build_query([
+                                            'id'   => $doc['id'],
+                                            'file' => $file['name'],
+                                        ]))
+                                        : '';
+                                    $fileTrackingUrl = '/pelacakan/detail?id=' . rawurlencode((string) ($doc['id'] ?? ''));
+                                    ?>
+                                    <?php if ($canPreviewFile): ?>
+                                        <div class="d-inline-flex align-items-center gap-2 flex-shrink-0">
+                                            <button
+                                                type="button"
+                                                class="btn-table-action-preview btn-doc-preview-completed"
+                                                data-doc-id="<?= e((string) ($doc['id'] ?? '')) ?>"
+                                                data-doc-title="<?= e((string) ($doc['title'] ?? $file['name'])) ?>"
+                                                data-doc-version="<?= e((string) ($file['version'] ?? 'v1')) ?>"
+                                                data-preview-url="<?= e($filePreviewUrl) ?>"
+                                                data-download-url="<?= e($downloadUrl) ?>"
+                                                data-tracking-url="<?= e($fileTrackingUrl) ?>"
+                                                data-can-download="<?= $canDownload ? '1' : '0' ?>"
+                                                title="Pratinjau <?= e($file['name']) ?>"
+                                            >
+                                                <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                                                <span>Pratinjau</span>
+                                            </button>
+                                            <?php if ($canDownload): ?>
+                                                <a href="<?= e($downloadUrl) ?>" class="btn-doc-download" title="Unduh <?= e($file['name']) ?>" aria-label="Unduh <?= e($file['name']) ?>">
+                                                    <i class="fa-solid fa-download" aria-hidden="true"></i>
+                                                </a>
+                                            <?php endif; ?>
+                                        </div>
                                     <?php else: ?>
-                                        <span class="btn-doc-download text-muted" title="Admin Jurusan hanya dapat melihat metadata dokumen" aria-label="Unduhan dinonaktifkan untuk Admin Jurusan">
+                                        <span class="btn-doc-download text-muted" title="Administrator hanya dapat melihat metadata dokumen" aria-label="Pratinjau dan unduhan dinonaktifkan untuk Administrator">
                                             <i class="fa-solid fa-lock" aria-hidden="true"></i>
                                         </span>
                                     <?php endif; ?>
@@ -358,3 +387,6 @@ if ($allCompleted) {
         </div>
     </div>
 </div>
+
+<?php partial('document-preview-modal'); ?>
+<script src="/assets/vendor/pdfjs/pdf.min.js"></script>

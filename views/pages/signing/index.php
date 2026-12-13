@@ -242,8 +242,15 @@ if ($isAdmin):
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-end">
+                                    <?php
+                                    $isDocAdminVerified = !empty($doc['admin_verified']);
+                                    $docStatusUpper = strtoupper((string) ($doc['status'] ?? ''));
+                                    $isAwaitingAdminAcc = !$isDocAdminVerified && in_array($docStatusUpper, ['MENUNGGU TTD', 'DIPROSES'], true);
+                                    ?>
                                     <div class="d-inline-flex align-items-center justify-content-end gap-2">
-                                        <?php if ($canRemind): ?>
+                                        <?php if ($isAwaitingAdminAcc): ?>
+                                            <span class="admin-unverified-text">DOKUMEN BELUM DI ACC</span>
+                                        <?php elseif ($canRemind): ?>
                                             <form action="/pemantauan/ingatkan" method="POST" class="d-inline m-0">
                                                 <?= \App\Helpers\Csrf::field() ?>
                                                 <input type="hidden" name="doc_id" value="<?= e($doc['id']) ?>">
@@ -258,7 +265,7 @@ if ($isAdmin):
                                                 Ingatkan
                                             </button>
                                         <?php endif; ?>
-                                        <a href="<?= e($detailUrl) ?>" class="btn-admin-eye" title="Lihat detail alur berkas" aria-label="Lihat detail <?= e($doc['title']) ?>">
+                                        <a href="<?= e($detailUrl) ?>" class="btn-admin-eye" title="Lihat rincian alur berkas" aria-label="Lihat rincian <?= e($doc['title']) ?>">
                                             <img src="/assets/images/icon_admin_eye.svg" alt="" width="14.3172" height="10.8333" aria-hidden="true">
                                         </a>
                                     </div>
@@ -544,7 +551,15 @@ $statusOptions = [
         </form>
 
         <!-- Form Penandatanganan Massal (Bulk Sign) -->
-        <form action="/pengesahan/bulk" method="POST" id="bulkSignForm" class="d-flex flex-column flex-grow-1" novalidate>
+        <?php $bulkAnchorJson = (string) json_encode($bulkAnchorContext ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>
+        <form
+            action="/pengesahan/bulk"
+            method="POST"
+            id="bulkSignForm"
+            class="d-flex flex-column flex-grow-1"
+            data-anchor-context="<?= e($bulkAnchorJson) ?>"
+            novalidate
+        >
             <?= \App\Helpers\Csrf::field() ?>
             <input type="hidden" name="page" value="<?= (int) ($pag['page'] ?? 1) ?>">
             <input type="hidden" name="per_page" value="<?= (int) ($pag['per_page'] ?? 5) ?>">
@@ -553,7 +568,7 @@ $statusOptions = [
             <?php partial('bulk-action-bar', ['checkedCount' => count($checkedIds), 'pinLock' => $pinLock ?? null]); ?>
 
             <?php if (empty($docsList)): ?>
-                <div class="p-4">
+                <div class="empty-state-slot">
                     <?php
                     $emptySubtitle = !empty($hasFilters)
                         ? 'Tidak ada dokumen antrean yang sesuai dengan filter atau pencarian saat ini.'
@@ -675,9 +690,50 @@ $statusOptions = [
                                     </td>
 
                                     <td class="text-center antrean-aksi-cell <?= $isBulkMode ? 'd-none' : '' ?>">
-                                        <a href="<?= e($actionUrl) ?>" class="btn-table-action <?= $actionLabel === 'Bubuhi' ? 'btn-bubuhi' : '' ?>">
-                                            <?= e($actionLabel) ?>
-                                        </a>
+                                        <?php
+                                        $isRowCompleted = (strtoupper((string) ($doc['status'] ?? '')) === 'SELESAI');
+                                        $rowPreviewHref = '/dokumen/pratinjau?id=' . rawurlencode($docId);
+                                        $rowTrackingHref = '/pelacakan/detail?id=' . rawurlencode($docId) . '&from=pengesahan';
+                                        ?>
+                                        <div class="antrean-aksi-group">
+                                            <?php if ($isRowCompleted): ?>
+                                                <button
+                                                    type="button"
+                                                    class="btn-table-action-preview btn-doc-preview-completed"
+                                                    data-doc-id="<?= e($docId) ?>"
+                                                    data-doc-title="<?= e($doc['title']) ?>"
+                                                    data-doc-version="<?= e($doc['version']) ?>"
+                                                    data-preview-url="<?= e($rowPreviewHref) ?>"
+                                                    data-download-url="#"
+                                                    data-tracking-url="<?= e($rowTrackingHref) ?>"
+                                                    data-can-download="0"
+                                                    title="Pratinjau dokumen PDF selesai <?= e($doc['title']) ?>"
+                                                >
+                                                    <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                                                    <span>Pratinjau</span>
+                                                </button>
+                                                <a
+                                                    href="<?= e($rowTrackingHref) ?>"
+                                                    class="btn-table-action btn-antrean-detail"
+                                                    title="Lihat rincian dan riwayat <?= e($docId) ?>"
+                                                >
+                                                    Rincian
+                                                </a>
+                                            <?php else: ?>
+                                                <a href="<?= e($actionUrl) ?>" class="btn-table-action <?= $actionLabel === 'Bubuhi' ? 'btn-bubuhi' : '' ?>">
+                                                    <?= e($actionLabel) ?>
+                                                </a>
+                                                <?php if ($isSignable): ?>
+                                                    <a
+                                                        href="<?= e($rowTrackingHref) ?>"
+                                                        class="btn-table-action btn-antrean-detail"
+                                                        title="Lihat rincian, alur tahap, dan riwayat revisi <?= e($docId) ?>"
+                                                    >
+                                                        Rincian
+                                                    </a>
+                                                <?php endif; ?>
+                                            <?php endif; ?>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -696,4 +752,7 @@ $statusOptions = [
         ]); ?>
     </div>
 </div>
+
+<?php partial('document-preview-modal'); ?>
+<script src="/assets/vendor/pdfjs/pdf.min.js"></script>
 

@@ -13,6 +13,7 @@ class User
     public const DEFAULT_DEMO_PIN_HASH = '$2y$10$R9y0lja8MbAYB/1HoHQqx.C.LK6gemB5kfEpmoPVUsQYedfm7Vy9C';
     public const MAX_PIN_ATTEMPTS = 5;
     public const PIN_LOCKOUT_SECONDS = 900;
+    public const ALLOWED_EMAIL_DOMAIN = 'stu.pnj.ac.id';
     public const ALLOWED_PRODI_LIST = [
         'Teknik Informatika',
         'Teknik Multimedia Jaringan',
@@ -2453,6 +2454,8 @@ class User
 
         if ($email === '' || strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors['email'] = 'Alamat email kampus wajib diisi dengan format yang valid.';
+        } elseif (!str_ends_with($email, '@' . self::ALLOWED_EMAIL_DOMAIN)) {
+            $errors['email'] = 'Email kampus wajib menggunakan domain @' . self::ALLOWED_EMAIL_DOMAIN . ' (contoh: nama@' . self::ALLOWED_EMAIL_DOMAIN . ').';
         } else {
             $emailSql = $editingUserId !== null
                 ? "SELECT id FROM users WHERE LOWER(email) = LOWER(:email) AND id <> :id LIMIT 1"

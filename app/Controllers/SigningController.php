@@ -96,9 +96,10 @@ class SigningController extends Controller
             'pagination'   => $result['pagination'],
             'bulkMode'     => $bulkMode,
             'selectedIds'  => $selectedIds,
-            'pinLock'      => User::getPinLockStatus($user),
-            'extraStyles'  => ['/assets/css/dosen-signing.css', '/assets/css/admin-monitoring.css'],
-            'extraScripts' => ['/assets/js/dosen-signing.js', '/assets/js/admin-monitoring.js'],
+            'pinLock'           => User::getPinLockStatus($user),
+            'bulkAnchorContext' => $this->buildSignerAnchorContext($user, []),
+            'extraStyles'       => ['/assets/css/dosen-signing.css', '/assets/css/admin-monitoring.css', '/assets/css/mahasiswa-dashboard-docs.css'],
+            'extraScripts' => ['/assets/js/dosen-signing.js', '/assets/js/admin-monitoring.js', '/assets/js/mahasiswa-dashboard-docs.js'],
         ], 'main');
     }
 
@@ -204,8 +205,8 @@ class SigningController extends Controller
             'hasActiveSignature' => $hasActiveSignature,
             'existingStamps'     => $existingStamps,
             'anchorContext'      => $anchorContext,
-            'extraStyles'        => ['/assets/css/dosen-signing.css'],
-            'extraScripts'       => ['/assets/js/dosen-signing.js'],
+            'extraStyles'        => ['/assets/css/dosen-signing.css', '/assets/css/mahasiswa-dashboard-docs.css'],
+            'extraScripts'       => ['/assets/js/dosen-signing.js', '/assets/js/mahasiswa-dashboard-docs.js'],
         ], 'main');
     }
 
@@ -506,6 +507,19 @@ class SigningController extends Controller
             return;
         }
 
+        $rawBulkPlacements = $this->scalarInput($_POST, 'bulk_placements_json');
+        $detectedPlacements = [];
+        if ($rawBulkPlacements !== '' && strlen($rawBulkPlacements) <= 65536) {
+            $decodedPl = json_decode($rawBulkPlacements, true);
+            if (is_array($decodedPl)) {
+                foreach ($decodedPl as $kDocId => $plVal) {
+                    if (is_string($kDocId) && is_array($plVal)) {
+                        $detectedPlacements[strtoupper(trim($kDocId))] = $plVal;
+                    }
+                }
+            }
+        }
+
         $finalizedBatch = [];
         $finalizedCount = 0;
         try {
@@ -517,15 +531,50 @@ class SigningController extends Controller
                 $docStampBin = $docStampAsset['bin'];
                 $existingBatchStamps = Document::signatureStampsForDocument((int) ($docItem['db_id'] ?? 0));
                 $batchLockedWidth = $this->resolveLockedSignatureWidth($existingBatchStamps);
-                // Fallback zona aman: pojok kanan bawah halaman terakhir dokumen jika nama penandatangan tidak terdeteksi
+                // Deteksi posisi nama penandatangan (dari pdf.js) + fallback zona aman anti-tumpuk
                 $docRawBytes = $this->resolveSourcePdfBytes($docItem, $user);
                 $docTotalPages = max(1, count(\App\Services\HashMachine::extractDeterministicPages($docRawBytes)));
+                $stampW = $batchLockedWidth ?? $this->computeNaturalSignatureWidth($docStampBin);
+                $stampH = $this->estimateStampHeightFraction($docStampBin, $stampW);
+
+                $chosenPage = $docTotalPages;
+                $chosenX = null;
+                $chosenY = null;
+                $docKeyUpper = strtoupper(trim((string) ($docItem['id'] ?? '')));
+                if (isset($detectedPlacements[$docKeyUpper])) {
+                    $cand = $detectedPlacements[$docKeyUpper];
+                    $cPage = isset($cand['page']) && is_numeric($cand['page']) ? (int) $cand['page'] : 0;
+                    $cX = isset($cand['x']) && is_numeric($cand['x']) ? (float) $cand['x'] : -1.0;
+                    $cY = isset($cand['y']) && is_numeric($cand['y']) ? (float) $cand['y'] : -1.0;
+                    if ($cPage >= 1 && $cPage <= $docTotalPages && $cX >= 0.02 && $cX <= 0.94 && $cY >= 0.02 && $cY <= 0.92) {
+                        $clampedX = round(max(0.04, min(0.96 - $stampW, $cX)), 6);
+                        $clampedY = round(max(0.04, min(0.94 - $stampH, $cY)), 6);
+                        if (!$this->hasStampCollision($cPage, $clampedX, $clampedY, $stampW, $stampH, $existingBatchStamps)) {
+                            $chosenPage = $cPage;
+                            $chosenX = $clampedX;
+                            $chosenY = $clampedY;
+                        }
+                    }
+                }
+
+                if ($chosenX === null || $chosenY === null) {
+                    $safeCoords = $this->resolveNonOverlappingBulkPlacement(
+                        $docTotalPages,
+                        $stampW,
+                        $docStampBin,
+                        $existingBatchStamps
+                    );
+                    $chosenPage = $docTotalPages;
+                    $chosenX = $safeCoords['x'];
+                    $chosenY = $safeCoords['y'];
+                }
+
                 $docPlacement = [
                     'image' => $docStampAsset['data_uri'],
-                    'page'  => $docTotalPages,
-                    'x'     => 0.68,
-                    'y'     => 0.78,
-                    'w'     => $batchLockedWidth ?? $this->computeNaturalSignatureWidth($docStampBin),
+                    'page'  => $chosenPage,
+                    'x'     => $chosenX,
+                    'y'     => $chosenY,
+                    'w'     => $stampW,
                 ];
 
                 $crypto = [];
@@ -717,8 +766,15 @@ class SigningController extends Controller
         }
 
         $docId = $this->scalarInput($_POST, 'doc_id');
-        if ($docId === '' || Document::findForUser($docId, $user) === null) {
+        $targetDoc = $docId !== '' ? Document::findForUser($docId, $user) : null;
+        if ($targetDoc === null) {
             Session::setFlash('danger', 'Akses ditolak: dokumen tidak ditemukan atau berada di luar cakupan program studi Anda.');
+            $this->redirect('/pemantauan');
+            return;
+        }
+
+        if (empty($targetDoc['admin_verified'])) {
+            Session::setFlash('warning', 'Dokumen belum di-ACC oleh Admin sehingga belum diteruskan ke penandatangan.');
             $this->redirect('/pemantauan');
             return;
         }
@@ -916,6 +972,117 @@ class SigningController extends Controller
     private function computeNaturalSignatureWidth(?string $sigPngBin): float
     {
         return 0.20;
+    }
+
+    /**
+     * Hitung tinggi pecahan (0..1) sebuah stempel PNG pada halaman A4 berdasarkan lebar pecahannya.
+     */
+    private function estimateStampHeightFraction(?string $pngBin, float $widthFrac): float
+    {
+        $aspect = 0.55;
+        if ($pngBin !== null && $pngBin !== '') {
+            $info = @getimagesizefromstring($pngBin);
+            if (is_array($info) && (int) ($info[0] ?? 0) > 0 && (int) ($info[1] ?? 0) > 0) {
+                $aspect = ((int) $info[1]) / ((int) $info[0]);
+            }
+        }
+        // A4 width/height ratio = 595 / 842
+        return max(0.06, min(0.28, $widthFrac * (595.0 / 842.0) * $aspect));
+    }
+
+    /**
+     * Periksa apakah kotak stempel baru (cx, cy, sw, sh) pada halaman target bertabrakan dengan stempel yang sudah ada.
+     *
+     * @param list<array<string, mixed>> $existingStamps
+     */
+    private function hasStampCollision(
+        int $targetPage,
+        float $cx,
+        float $cy,
+        float $stampW,
+        float $stampH,
+        array $existingStamps,
+        float $margin = 0.02
+    ): bool {
+        foreach ($existingStamps as $st) {
+            if ((int) ($st['page'] ?? 1) !== $targetPage) {
+                continue;
+            }
+            $sx = (float) ($st['x'] ?? 0.68);
+            $sy = (float) ($st['y'] ?? 0.78);
+            $sw = (float) ($st['w'] ?? $stampW);
+            $stImg = isset($st['image']) && is_string($st['image']) ? $st['image'] : null;
+            $sh = $this->estimateStampHeightFraction($stImg, $sw);
+            $overlapX = ($cx < ($sx + $sw + $margin)) && (($cx + $stampW + $margin) > $sx);
+            $overlapY = ($cy < ($sy + $sh + $margin)) && (($cy + $stampH + $margin) > $sy);
+            if ($overlapX && $overlapY) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Cari slot posisi (x, y) bebas tumpuk pada halaman target untuk TTD Massal (Bulk Sign),
+     * memperhitungkan seluruh stempel penandatangan sebelumnya (baik manual maupun bulk).
+     *
+     * @param list<array<string, mixed>> $existingStamps
+     * @return array{x: float, y: float}
+     */
+    private function resolveNonOverlappingBulkPlacement(
+        int $targetPage,
+        float $stampW,
+        ?string $stampBin,
+        array $existingStamps
+    ): array {
+        $stampH = $this->estimateStampHeightFraction($stampBin, $stampW);
+        $margin = 0.025;
+
+        // Kumpulkan kotak pembatas (bounding box) seluruh stempel yang sudah ada pada halaman target
+        $occupied = [];
+        foreach ($existingStamps as $st) {
+            if ((int) ($st['page'] ?? 1) !== $targetPage) {
+                continue;
+            }
+            $sx = (float) ($st['x'] ?? 0.68);
+            $sy = (float) ($st['y'] ?? 0.78);
+            $sw = (float) ($st['w'] ?? $stampW);
+            $stImg = isset($st['image']) && is_string($st['image']) ? $st['image'] : null;
+            $sh = $this->estimateStampHeightFraction($stImg, $sw);
+            $occupied[] = ['x' => $sx, 'y' => $sy, 'w' => $sw, 'h' => $sh];
+        }
+
+        // Grid slot aman (kanan -> tengah -> kiri, lalu naik baris bila > 3 penandatangan)
+        $rowYs = [0.78, 0.64, 0.50, 0.36];
+        $colXs = [0.68, 0.39, 0.10];
+
+        foreach ($rowYs as $rawY) {
+            foreach ($colXs as $rawX) {
+                $cx = round(max(0.06, min(0.94 - $stampW, $rawX)), 6);
+                $cy = round(max(0.08, min(0.90 - $stampH, $rawY)), 6);
+
+                $collides = false;
+                foreach ($occupied as $box) {
+                    $overlapX = ($cx < ($box['x'] + $box['w'] + $margin)) && (($cx + $stampW + $margin) > $box['x']);
+                    $overlapY = ($cy < ($box['y'] + $box['h'] + $margin)) && (($cy + $stampH + $margin) > $box['y']);
+                    if ($overlapX && $overlapY) {
+                        $collides = true;
+                        break;
+                    }
+                }
+
+                if (!$collides) {
+                    return ['x' => $cx, 'y' => $cy];
+                }
+            }
+        }
+
+        // Fallback terakhir bila seluruh grid 12 slot penuh
+        $idx = count($occupied);
+        return [
+            'x' => round(max(0.06, min(0.94 - $stampW, 0.10 + (($idx % 3) * 0.29))), 6),
+            'y' => round(max(0.08, min(0.90 - $stampH, 0.22)), 6),
+        ];
     }
 
     /**

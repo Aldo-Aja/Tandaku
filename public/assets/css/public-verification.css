@@ -60,7 +60,7 @@
   font-size: 13.5px;
   font-weight: 700;
   text-decoration: none;
-  box-shadow: var(--shadow-button);
+  box-shadow: none;
   transition: background-color 0.15s ease, transform 0.12s ease;
 }
 
@@ -103,7 +103,7 @@
   border: 1px solid var(--color-primary-border);
   border-radius: var(--radius-xl);
   padding: 40px 48px 44px;
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -169,7 +169,7 @@
 .verif-tab-btn.is-active {
   background-color: var(--color-primary);
   color: #FFFFFF;
-  box-shadow: var(--shadow-button);
+  box-shadow: none;
 }
 
 .verif-tab-panel {
@@ -316,7 +316,7 @@
 .verif-code-input:focus {
   outline: none;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1);
+  box-shadow: none;
 }
 
 .btn-verif-paste {
@@ -365,7 +365,7 @@
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  box-shadow: var(--shadow-button);
+  box-shadow: none;
   transition: background-color 0.15s ease;
 }
 
@@ -379,7 +379,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   overflow: hidden;
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
 }
 
 .verif-result-banner {
@@ -415,7 +415,7 @@
   height: 100%;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.22));
+  filter: none;
 }
 
 .verif-banner-text {

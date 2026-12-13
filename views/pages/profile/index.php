@@ -168,7 +168,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                         disabled
                         aria-readonly="true"
                     >
-                    <div class="form-text text-muted small mt-1">
+                    <div class="account-field-hint">
                         Program Studi hanya dapat diubah oleh Administrator melalui Manajemen Peran.
                     </div>
                 </div>
@@ -191,7 +191,7 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                             disabled
                             aria-readonly="true"
                         >
-                        <div class="form-text text-muted small mt-1">
+                        <div class="account-field-hint">
                             Kelas hanya dapat diubah oleh Administrator melalui Manajemen Peran.
                         </div>
                     </div>
@@ -313,12 +313,12 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                             type="text"
                             id="profileSigningEstimateNote"
                             name="signing_estimate_note"
-                            class="account-form-control mt-2"
+                            class="account-form-control account-estimate-note-input"
                             maxlength="120"
                             placeholder="Catatan ketersediaan (opsional, mis. TTD setiap hari kerja pukul 15.00)"
                             value="<?= e($curEstNote) ?>"
                         >
-                        <div class="form-text text-muted small mt-1">
+                        <div class="account-field-hint">
                             Estimasi ini ditampilkan langsung kepada mahasiswa saat memilih Anda sebagai penandatangan &amp; di halaman pelacakan.
                         </div>
                     </div>

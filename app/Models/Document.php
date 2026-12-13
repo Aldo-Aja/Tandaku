@@ -139,6 +139,24 @@ class Document
     }
 
     /**
+     * Periksa apakah pengguna yang sedang login adalah pengaju (pemilik) dokumen.
+     */
+    public static function isOwnerUser(array $doc, ?array $user): bool
+    {
+        if (!is_array($user)) {
+            return false;
+        }
+        $uid = (int) ($user['id'] ?? 0);
+        $docOwnerId = (int) ($doc['owner_user_id'] ?? 0);
+        if ($uid > 0 && $docOwnerId > 0) {
+            return $uid === $docOwnerId;
+        }
+        $uEmail = strtolower(trim((string) ($user['email'] ?? '')));
+        $docOwnerEmail = strtolower(trim((string) ($doc['owner_email'] ?? '')));
+        return $uEmail !== '' && $docOwnerEmail !== '' && $uEmail === $docOwnerEmail;
+    }
+
+    /**
      * Ambil atau cadangkan kode verifikasi acak 64-bit (16 hex) untuk versi terbaru dokumen (REG-02).
      * Kode yang dicadangkan tetap tidak dapat memverifikasi dokumen hingga status = 'SELESAI' dan dv.is_final = TRUE,
      * namun memastikan seluruh penandatangan (tahap 1..n) membubuhkan QR code dengan kode verifikasi final yang sama.
@@ -534,11 +552,12 @@ class Document
                 $waitLabel = 'Selesai disahkan';
             }
 
+            $isAdminVerifiedDoc = !empty($doc['admin_verified']);
             $doc['submitter'] = $doc['owner'] . " ({$roleLabel})";
             $doc['file_size'] = trim(explode('|', (string) ($doc['version'] ?? '1.0 MB'))[1] ?? '1.0 MB');
             $doc['days_waiting'] = $waitLabel;
             $doc['sla_alert'] = $slaAlert;
-            $doc['can_remind'] = $isPendingQueue;
+            $doc['can_remind'] = $isPendingQueue && $isAdminVerifiedDoc;
             $enriched[] = $doc;
         }
 
@@ -2218,6 +2237,15 @@ class Document
                 $files[] = $fEntry;
             }
 
+            $isAdminVerified = $hasAdminVerCols && !empty($row['admin_verified_at']);
+            $adminVerifiedDisplay = '';
+            if ($isAdminVerified) {
+                $avTs = strtotime((string) $row['admin_verified_at']) ?: time();
+                $adminVerifiedDisplay = date('d-m-Y H:i', $avTs);
+            }
+            $isEffectivelyAdminVerified = $isAdminVerified || !$hasAdminVerCols || strtoupper($status) === 'SELESAI';
+
+            $isAutoVerifiedTemplate = $isAdminVerified && empty($row['admin_verified_by']);
             $steps = [
                 [
                     'number'         => 1,
@@ -2227,6 +2255,24 @@ class Document
                     'date'           => $submittedDatetime,
                     'status'         => 'completed',
                     'duration_label' => 'Diajukan ' . $submittedDisplay,
+                    'estimate_basis' => '',
+                ],
+                [
+                    'number'         => 2,
+                    'name'           => 'Verifikasi Admin',
+                    'actor'          => $isAutoVerifiedTemplate ? 'Template Resmi (Otomatis)' : 'Admin Prodi / Jurusan',
+                    'note'           => $isAutoVerifiedTemplate
+                        ? 'Lolos Otomatis (Template Resmi)'
+                        : ($isEffectivelyAdminVerified ? 'Diterima (ACC Admin)' : 'Menunggu ACC Admin'),
+                    'date'           => $isEffectivelyAdminVerified
+                        ? ($adminVerifiedDisplay !== '' ? $adminVerifiedDisplay : $submittedDatetime)
+                        : 'Menunggu ACC Admin',
+                    'status'         => $isEffectivelyAdminVerified ? 'completed' : 'active',
+                    'duration_label' => $isAutoVerifiedTemplate
+                        ? 'Otomatis lolos verifikasi'
+                        : ($isEffectivelyAdminVerified
+                            ? ($adminVerifiedDisplay !== '' ? ('ACC ' . $adminVerifiedDisplay) : 'Sudah di-ACC Admin')
+                            : 'Menunggu persetujuan Admin'),
                     'estimate_basis' => '',
                 ],
             ];
@@ -2260,7 +2306,10 @@ class Document
                 }
                 $stStatus = (string) ($st['status'] ?? 'pending');
                 $isEarliestPendingStep = ($firstUncompletedIdx !== null && $idx === $firstUncompletedIdx);
-                if (!$isParallelFlow && $firstUncompletedIdx !== null && $idx > $firstUncompletedIdx && $stStatus === 'active') {
+                if (!$isEffectivelyAdminVerified && $stStatus === 'active') {
+                    // Berkas masih menunggu ACC Admin — tahap dosen belum aktif
+                    $stStatus = 'pending';
+                } elseif (!$isParallelFlow && $firstUncompletedIdx !== null && $idx > $firstUncompletedIdx && $stStatus === 'active') {
                     $stStatus = 'pending';
                 }
                 $assignedUid = (int) ($st['assigned_user_id'] ?? 0);
@@ -2299,7 +2348,7 @@ class Document
                 }
 
                 $steps[] = [
-                    'number'         => $idx + 2,
+                    'number'         => $idx + 3,
                     'name'           => (string) $st['stage_name'],
                     'actor'          => (string) $st['assigned_name'],
                     'note'           => $stStatus === 'pending' && (($st['note'] ?? '') === 'Menunggu TTD') ? 'Belum dimulai' : (string) ($st['note'] ?? ''),
@@ -2420,13 +2469,6 @@ class Document
             $signedAtDisplay = $userSignedDate !== '' ? $userSignedDate : ($completedDisplay !== '' ? $completedDisplay : $submittedDisplay);
             $signedAtIso = $userSignedIso !== '' ? $userSignedIso : ($completedIso !== '' ? $completedIso : $submittedIso);
 
-            $isAdminVerified = $hasAdminVerCols && !empty($row['admin_verified_at']);
-            $adminVerifiedDisplay = '';
-            if ($isAdminVerified) {
-                $avTs = strtotime((string) $row['admin_verified_at']) ?: time();
-                $adminVerifiedDisplay = date('d-m-Y H:i', $avTs);
-            }
-
             $viewerHasSigned = false;
             if ($viewerUserId > 0) {
                 foreach ($rawSteps as $sRowCheck) {
@@ -2453,6 +2495,7 @@ class Document
                 'category'          => (string) $row['category'],
                 'owner'             => $ownerName,
                 'author'            => $ownerName,
+                'owner_user_id'     => $ownerUserId,
                 'owner_email'       => $ownerEmail,
                 'owner_role'        => $ownerRole,
                 'owner_nim_nip'     => (string) ($row['owner_nim_nip'] ?? ''),

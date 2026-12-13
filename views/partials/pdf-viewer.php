@@ -140,12 +140,12 @@ $anchorJson = (string) json_encode($resolvedAnchor, JSON_UNESCAPED_SLASHES | JSO
                 </button>
             </div>
         <?php else: ?>
-            <div class="signing-sig-placement-warn">
-                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+            <div class="signing-sig-placement-warn" id="pdfViewerMissingSigNotice">
+                <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
                 <span>
-                    Anda belum memiliki TTD aktif.
+                    Mode <strong>Kode QR Saja</strong> aktif — Anda belum memiliki TTD visual, sehingga tidak ada kotak tanda tangan yang dipindahkan pada PDF.
                     <a href="/master-ttd" class="signing-sig-master-link">Buat TTD di Kelola TTD &amp; PIN</a>
-                    terlebih dahulu untuk mengatur posisi dan mengesahkan dokumen.
+                    jika ingin membubuhkan tanda tangan visual.
                 </span>
             </div>
         <?php endif; ?>

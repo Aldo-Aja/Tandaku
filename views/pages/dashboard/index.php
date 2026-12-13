@@ -160,9 +160,40 @@ $emptySubtitle = $isDosenBranch
                         </div>
                         <div class="mob-doc-item-foot">
                             <span class="mob-doc-ver"><?= e($doc['stage']) ?></span>
-                            <a href="<?= e($actUrl) ?>" class="mob-doc-action-btn <?= $actLabel === 'Bubuhi' ? 'is-primary' : '' ?>">
-                                <?= e($actLabel) ?> <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                            </a>
+                            <?php
+                            $mobDocId = (string) ($doc['id'] ?? '');
+                            $mobIsCompleted = (strtoupper((string) ($doc['status'] ?? '')) === 'SELESAI');
+                            $mobIsOwner = \App\Models\Document::isOwnerUser($doc, \App\Helpers\Auth::user());
+                            $mobPreviewHref = '/dokumen/pratinjau?id=' . rawurlencode($mobDocId);
+                            $mobDownloadHref = '/dokumen/unduh?id=' . rawurlencode($mobDocId);
+                            $mobTrackingHref = '/pelacakan/detail?id=' . rawurlencode($mobDocId);
+                            ?>
+                            <?php if ($mobIsCompleted): ?>
+                                <div class="mob-doc-btn-group">
+                                    <button
+                                        type="button"
+                                        class="mob-doc-action-btn is-primary btn-doc-preview-completed"
+                                        data-doc-id="<?= e($mobDocId) ?>"
+                                        data-doc-title="<?= e($doc['title']) ?>"
+                                        data-doc-version="<?= e($doc['version'] ?? 'v1') ?>"
+                                        data-preview-url="<?= e($mobPreviewHref) ?>"
+                                        data-download-url="<?= e($mobDownloadHref) ?>"
+                                        data-tracking-url="<?= e($mobTrackingHref) ?>"
+                                        data-can-download="<?= $mobIsOwner ? '1' : '0' ?>"
+                                    >
+                                        <i class="fa-regular fa-eye" aria-hidden="true"></i> Pratinjau
+                                    </button>
+                                    <?php if ($mobIsOwner): ?>
+                                        <a href="<?= e($mobDownloadHref) ?>" class="mob-doc-action-btn">
+                                            <i class="fa-solid fa-download" aria-hidden="true"></i> Unduh
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
+                            <?php else: ?>
+                                <a href="<?= e($actUrl) ?>" class="mob-doc-action-btn <?= $actLabel === 'Bubuhi' ? 'is-primary' : '' ?>">
+                                    <?= e($actLabel) ?> <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                                </a>
+                            <?php endif; ?>
                         </div>
                     </article>
                 <?php endforeach; ?>
@@ -317,9 +348,42 @@ $emptySubtitle = $isDosenBranch
                                 </td>
 
                                 <td class="text-center">
-                                    <a href="<?= e($actUrl) ?>" class="btn-table-action <?= $actLabel === 'Bubuhi' ? 'btn-bubuhi' : '' ?>">
-                                        <?= e($actLabel) ?>
-                                    </a>
+                                    <?php
+                                    $dashDocId = (string) ($doc['id'] ?? '');
+                                    $dashIsCompleted = (strtoupper((string) ($doc['status'] ?? '')) === 'SELESAI');
+                                    $dashIsOwner = \App\Models\Document::isOwnerUser($doc, \App\Helpers\Auth::user());
+                                    $dashPreviewHref = '/dokumen/pratinjau?id=' . rawurlencode($dashDocId);
+                                    $dashDownloadHref = '/dokumen/unduh?id=' . rawurlencode($dashDocId);
+                                    $dashTrackingHref = '/pelacakan/detail?id=' . rawurlencode($dashDocId);
+                                    ?>
+                                    <?php if ($dashIsCompleted): ?>
+                                        <div class="doc-action-group">
+                                            <button
+                                                type="button"
+                                                class="btn-table-action-preview btn-doc-preview-completed"
+                                                data-doc-id="<?= e($dashDocId) ?>"
+                                                data-doc-title="<?= e($doc['title']) ?>"
+                                                data-doc-version="<?= e($doc['version'] ?? 'v1') ?>"
+                                                data-preview-url="<?= e($dashPreviewHref) ?>"
+                                                data-download-url="<?= e($dashDownloadHref) ?>"
+                                                data-tracking-url="<?= e($dashTrackingHref) ?>"
+                                                data-can-download="<?= $dashIsOwner ? '1' : '0' ?>"
+                                                title="Pratinjau dokumen PDF selesai <?= e($doc['title']) ?>"
+                                            >
+                                                <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                                                <span>Pratinjau</span>
+                                            </button>
+                                            <?php if ($dashIsOwner): ?>
+                                                <a href="<?= e($dashDownloadHref) ?>" class="btn-table-action" title="Unduh dokumen final <?= e($doc['title']) ?>">
+                                                    Unduh
+                                                </a>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php else: ?>
+                                        <a href="<?= e($actUrl) ?>" class="btn-table-action <?= $actLabel === 'Bubuhi' ? 'btn-bubuhi' : '' ?>">
+                                            <?= e($actLabel) ?>
+                                        </a>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -338,3 +402,6 @@ $emptySubtitle = $isDosenBranch
     </div>
 </div>
 </div>
+
+<?php partial('document-preview-modal'); ?>
+<script src="/assets/vendor/pdfjs/pdf.min.js"></script>

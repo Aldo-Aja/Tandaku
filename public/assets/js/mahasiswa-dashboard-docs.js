@@ -282,6 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const downloadLinkEl = document.getElementById('completedPreviewDownloadLink');
   const trackingLinkEl = document.getElementById('completedPreviewTrackingLink');
   const customDownloadDocIdEl = document.getElementById('customDownloadDocId');
+  const downloadPopoverWrap = document.getElementById('completedDownloadPopoverWrap');
   const btnToggleDownloadOptions = document.getElementById('btnToggleDownloadOptions');
   const completedDownloadPopover = document.getElementById('completedDownloadPopover');
   const customDownloadSizeRange = document.getElementById('customDownloadSizeRange');
@@ -345,10 +346,10 @@ document.addEventListener('DOMContentLoaded', () => {
       btnNext.disabled = !activePdfDoc || currentPage >= totalPages;
     }
     if (btnZoomOut) {
-      btnZoomOut.disabled = !activePdfDoc || zoomScale <= 0.6;
+      btnZoomOut.disabled = !activePdfDoc || zoomScale <= 0.5;
     }
     if (btnZoomIn) {
-      btnZoomIn.disabled = !activePdfDoc || zoomScale >= 1.8;
+      btnZoomIn.disabled = !activePdfDoc || zoomScale >= 2.5;
     }
   };
 
@@ -393,6 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const previewUrl = triggerBtn.getAttribute('data-preview-url') || '';
     const downloadUrl = triggerBtn.getAttribute('data-download-url') || '#';
     const trackingUrl = triggerBtn.getAttribute('data-tracking-url') || '#';
+    const canDownload = triggerBtn.getAttribute('data-can-download') !== '0';
 
     if (docTitleEl) {
       docTitleEl.textContent = docTitle;
@@ -405,6 +407,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (customDownloadDocIdEl) {
       customDownloadDocIdEl.value = docId;
+    }
+    if (downloadPopoverWrap) {
+      downloadPopoverWrap.classList.toggle('d-none', !canDownload);
     }
     if (completedDownloadPopover && btnToggleDownloadOptions) {
       completedDownloadPopover.classList.add('d-none');
@@ -419,14 +424,16 @@ document.addEventListener('DOMContentLoaded', () => {
     totalPages = 1;
     zoomScale = 1.0;
     updateToolbar();
-    setStatus('loading', 'Memuat pratinjau dokumen PDF terenkripsi…');
+    setStatus('loading', 'Memuat pratinjau dokumen PDF…');
 
     if (previewModal) {
       previewModal.show();
     }
 
     if (typeof pdfjsLib === 'undefined' || !previewUrl) {
-      setStatus('error', 'Penampil PDF lokal tidak tersedia. Silakan unduh berkas PDF melalui tombol Unduh PDF.');
+      setStatus('error', canDownload
+        ? 'Penampil PDF lokal tidak tersedia. Silakan unduh berkas melalui tombol Atur Unduh.'
+        : 'Penampil PDF lokal tidak tersedia. Silakan muat ulang halaman.');
       return;
     }
 
@@ -445,7 +452,9 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch {
       activePdfDoc = null;
       updateToolbar();
-      setStatus('error', 'Pratinjau PDF tidak dapat dimuat. Anda tetap dapat mengunduh dokumen final atau membuka Pelacakan Berkas.');
+      setStatus('error', canDownload
+        ? 'Pratinjau PDF tidak dapat dimuat. Anda tetap dapat mengunduh dokumen final atau membuka Pelacakan Berkas.'
+        : 'Pratinjau PDF tidak dapat dimuat. Silakan buka Pelacakan Berkas untuk melihat informasi dokumen.');
     }
   };
 
@@ -475,8 +484,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (btnZoomOut) {
     btnZoomOut.addEventListener('click', () => {
-      if (activePdfDoc && zoomScale > 0.6) {
-        zoomScale = Math.max(0.6, Math.round((zoomScale - 0.15) * 100) / 100);
+      if (activePdfDoc && zoomScale > 0.5) {
+        zoomScale = Math.max(0.5, Math.round((zoomScale - 0.25) * 100) / 100);
         renderPage();
       }
     });
@@ -484,8 +493,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (btnZoomIn) {
     btnZoomIn.addEventListener('click', () => {
-      if (activePdfDoc && zoomScale < 1.8) {
-        zoomScale = Math.min(1.8, Math.round((zoomScale + 0.15) * 100) / 100);
+      if (activePdfDoc && zoomScale < 2.5) {
+        zoomScale = Math.min(2.5, Math.round((zoomScale + 0.25) * 100) / 100);
         renderPage();
       }
     });

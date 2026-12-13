@@ -92,20 +92,22 @@ $resolveIcon = static function (string $type): array {
     </div>
 
     <?php if (empty($items)): ?>
-        <?php
-        $emptyTitle = $filtersActive
-            ? 'Tidak Ada Notifikasi yang Cocok'
-            : 'Belum Ada Pesan Notifikasi';
-        $emptySubtitle = $filtersActive
-            ? 'Tidak ditemukan notifikasi yang sesuai dengan filter atau kata kunci pencarian Anda.'
-            : 'Seluruh pembaruan status tanda tangan, revisi, dan pengesahan dokumen akan muncul di sini.';
-        partial('empty-state', [
-            'title'      => $emptyTitle,
-            'subtitle'   => $emptySubtitle,
-            'resetUrl'   => $filtersActive ? '/notifikasi' : '',
-            'resetLabel' => 'Tampilkan Semua Notifikasi',
-        ]);
-        ?>
+        <div class="dashboard-table-card template-empty-wrap">
+            <?php
+            $emptyTitle = $filtersActive
+                ? 'Tidak Ada Notifikasi yang Cocok'
+                : 'Belum Ada Pesan Notifikasi';
+            $emptySubtitle = $filtersActive
+                ? 'Tidak ditemukan notifikasi yang sesuai dengan filter atau kata kunci pencarian Anda.'
+                : 'Seluruh pembaruan status tanda tangan, revisi, dan pengesahan dokumen akan muncul di sini.';
+            partial('empty-state', [
+                'title'      => $emptyTitle,
+                'subtitle'   => $emptySubtitle,
+                'resetUrl'   => $filtersActive ? '/notifikasi' : '',
+                'resetLabel' => 'Tampilkan Semua Notifikasi',
+            ]);
+            ?>
+        </div>
     <?php else: ?>
         <section class="notif-list" aria-label="Daftar pesan notifikasi">
             <?php foreach ($items as $notif):

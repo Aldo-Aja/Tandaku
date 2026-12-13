@@ -106,6 +106,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                             class="form-control role-field-control <?= $err('email') !== '' ? 'is-invalid' : '' ?>"
                             value="<?= e($val('email')) ?>"
                             placeholder="nama@stu.pnj.ac.id"
+                            pattern="[^\s@]+@stu\.pnj\.ac\.id"
                             maxlength="255"
                             required
                             <?= $err('email') !== '' ? 'aria-invalid="true" aria-describedby="err_email"' : '' ?>
@@ -113,6 +114,9 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                         <?php if ($err('email') !== ''): ?>
                             <div id="err_email" class="role-field-error" role="alert"><?= e($err('email')) ?></div>
                         <?php endif; ?>
+                        <div class="role-field-hint <?= $err('email') !== '' ? 'd-none' : '' ?>">
+                            Wajib menggunakan domain <code class="font-mono">@stu.pnj.ac.id</code> (contoh: nama@stu.pnj.ac.id).
+                        </div>
                     </div>
 
                     <div class="role-form-field <?= $currentGroup === 'mahasiswa' ? 'role-form-field-full' : '' ?>">

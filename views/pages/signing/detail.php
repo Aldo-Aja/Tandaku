@@ -90,6 +90,14 @@ $pinLockFormatted = sprintf('%02d:%02d', $pinLockMm, $pinLockSs);
             <div class="signing-header-cta page-header-actions d-flex align-items-center flex-wrap gap-2">
                 <?php partial('header-search', ['searchAction' => $searchAction ?? '/pengesahan']); ?>
                 <a
+                    href="/pelacakan/detail?id=<?= e(rawurlencode((string) ($currentDoc['id'] ?? ''))) ?>&amp;from=pengesahan_detail"
+                    class="btn-signing-detail-link text-decoration-none"
+                    title="Buka halaman rincian pelacakan lengkap dokumen ini"
+                >
+                    <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
+                    <span>Rincian Lengkap</span>
+                </a>
+                <a
                     href="/pengesahan?mode=bulk"
                     class="btn-bulk-sign-header dosen-bulk-pill-btn is-mode-standard text-decoration-none"
                     title="Buka mode penandatanganan massal (TTD Massal)"
@@ -167,14 +175,14 @@ $pinLockFormatted = sprintf('%02d:%02d', $pinLockMm, $pinLockSs);
 
                     <?php $missingMasterTtd = empty($hasActiveSignature); ?>
                     <?php if ($missingMasterTtd): ?>
-                        <div class="alert alert-warning d-flex flex-column gap-1 py-2 px-3 mb-3" role="alert" id="missingMasterTtdBanner" style="font-size: 13px;">
+                        <div class="alert alert-light border d-flex flex-column gap-1 py-2 px-3 mb-3" role="note" id="missingMasterTtdBanner" style="font-size: 13px;">
                             <div>
-                                <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>
-                                <strong>Master TTD belum tersedia.</strong> Anda perlu membuat tanda tangan digital terlebih dahulu (atau gunakan mode <em>QR Code Saja</em>).
+                                <i class="fa-solid fa-qrcode me-1 text-primary" aria-hidden="true"></i>
+                                <strong>Mode Kode QR Saja aktif.</strong> Anda belum memiliki Master TTD visual, sehingga tidak ada kotak tanda tangan untuk dipindahkan pada PDF.
                             </div>
                             <div>
-                                <a href="/master-ttd" class="fw-semibold text-decoration-underline" style="color: inherit;">
-                                    Atur Master TTD &amp; PIN sekarang &rarr;
+                                <a href="/master-ttd" class="fw-semibold text-decoration-underline text-primary">
+                                    Buat TTD visual di Kelola TTD &amp; PIN &rarr;
                                 </a>
                             </div>
                         </div>
@@ -184,9 +192,15 @@ $pinLockFormatted = sprintf('%02d:%02d', $pinLockMm, $pinLockSs);
                         <label for="detailVisualMode" class="dosen-visual-mode-label">Mode Visual Tanda Tangan</label>
                         <div class="dosen-visual-select-wrap">
                             <select name="visual_mode" id="detailVisualMode" class="form-select dosen-visual-select" data-has-active-signature="<?= $missingMasterTtd ? '0' : '1' ?>">
-                                <option value="qr_and_signature" selected>Kode QR + Tanda Tangan Visual</option>
-                                <option value="signature_only">Tanda Tangan Visual Saja</option>
-                                <option value="qr_only">Kode QR Saja</option>
+                                <?php if ($missingMasterTtd): ?>
+                                    <option value="qr_only" selected>Kode QR Saja</option>
+                                    <option value="qr_and_signature" disabled>Kode QR + Tanda Tangan Visual (Buat TTD terlebih dahulu)</option>
+                                    <option value="signature_only" disabled>Tanda Tangan Visual Saja (Buat TTD terlebih dahulu)</option>
+                                <?php else: ?>
+                                    <option value="qr_and_signature" selected>Kode QR + Tanda Tangan Visual</option>
+                                    <option value="signature_only">Tanda Tangan Visual Saja</option>
+                                    <option value="qr_only">Kode QR Saja</option>
+                                <?php endif; ?>
                             </select>
                             <img
                                 src="/assets/images/icon_chevron_down.svg"
@@ -200,31 +214,35 @@ $pinLockFormatted = sprintf('%02d:%02d', $pinLockMm, $pinLockSs);
                     </div>
 
                     <div class="signing-pin-submit-wrap">
-                        <button type="submit" class="btn-confirm-ttd" id="btnConfirmTtd" data-pin-locked="<?= $isPinLocked ? '1' : '0' ?>" <?= ($isPinLocked || $missingMasterTtd) ? 'disabled aria-disabled="true"' : '' ?>>
+                        <button type="submit" class="btn-confirm-ttd" id="btnConfirmTtd" data-pin-locked="<?= $isPinLocked ? '1' : '0' ?>" <?= $isPinLocked ? 'disabled aria-disabled="true"' : '' ?>>
                             Konfirmasi TTD
                         </button>
                     </div>
                     <script>
                     (function () {
                         var modeSel = document.getElementById('detailVisualMode');
-                        var banner = document.getElementById('missingMasterTtdBanner');
                         var submitBtn = document.getElementById('btnConfirmTtd');
                         if (!modeSel) return;
                         var hasActiveSig = modeSel.getAttribute('data-has-active-signature') === '1';
                         var pinLocked = submitBtn && submitBtn.getAttribute('data-pin-locked') === '1';
                         function syncQrOnlyNotice() {
+                            if (!hasActiveSig && modeSel.value !== 'qr_only') {
+                                modeSel.value = 'qr_only';
+                            }
                             var isQrOnly = modeSel.value === 'qr_only';
-                            var shouldWarn = !hasActiveSig && !isQrOnly;
-                            if (banner) {
-                                banner.classList.toggle('d-none', !shouldWarn);
+                            var hideDraggable = (!hasActiveSig || isQrOnly);
+                            var dragBox = document.getElementById('draggableSigBox');
+                            if (dragBox) {
+                                dragBox.classList.toggle('d-none', hideDraggable);
                             }
-                            var viewerNotice = document.getElementById('pdfViewerMissingSigNotice');
-                            if (viewerNotice) {
-                                viewerNotice.classList.toggle('d-none', !shouldWarn);
+                            var placementBar = document.getElementById('sigPlacementBar');
+                            if (placementBar && hasActiveSig) {
+                                placementBar.classList.toggle('d-none', isQrOnly);
                             }
+                            var shouldBlock = !hasActiveSig && !isQrOnly;
                             if (submitBtn && !pinLocked) {
-                                submitBtn.disabled = shouldWarn;
-                                submitBtn.setAttribute('aria-disabled', shouldWarn ? 'true' : 'false');
+                                submitBtn.disabled = shouldBlock;
+                                submitBtn.setAttribute('aria-disabled', shouldBlock ? 'true' : 'false');
                             }
                         }
                         modeSel.addEventListener('change', syncQrOnlyNotice);
@@ -289,6 +307,164 @@ $pinLockFormatted = sprintf('%02d:%02d', $pinLockMm, $pinLockSs);
             </section>
         </div>
     </div>
+
+    <?php
+    $docRevisions = is_array($currentDoc['revisions'] ?? null) ? $currentDoc['revisions'] : [];
+    $docSteps     = is_array($currentDoc['steps'] ?? null) ? $currentDoc['steps'] : [];
+    $docFiles     = is_array($currentDoc['files'] ?? null) ? $currentDoc['files'] : [];
+    $docCategory  = (string) ($currentDoc['category'] ?? 'Administrasi Akademik');
+    $docSubmitted = (string) ($currentDoc['submitted_at'] ?? '-');
+    $docVersion   = (string) ($currentDoc['version'] ?? ($docFiles[0]['version'] ?? 'v1'));
+    $docSla       = (string) ($currentDoc['sla_label'] ?? '3 Hari');
+    ?>
+    <!-- Bagian Detail Dokumen, Riwayat Revisi, Alur TTD, & Versi Berkas -->
+    <section class="signing-detail-meta-section" aria-label="Detail dan riwayat dokumen">
+        <div class="signing-detail-meta-grid">
+            <!-- Kiri: Catatan Tinjauan & Riwayat Revisi -->
+            <div class="signing-card signing-meta-card">
+                <div class="signing-card-head d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div>
+                        <h2 class="signing-card-title mb-1">Catatan Tinjauan &amp; Riwayat Revisi</h2>
+                        <p class="signing-card-subtitle mb-0">
+                            Riwayat permintaan revisi peninjau, catatan perbaikan mahasiswa, dan pengesahan tahap sebelumnya.
+                        </p>
+                    </div>
+                    <span class="signing-meta-count-pill"><?= count($docRevisions) ?> Catatan</span>
+                </div>
+
+                <?php if (empty($docRevisions)): ?>
+                    <div class="signing-meta-empty">
+                        <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
+                        <p class="mb-0">Belum ada catatan tinjauan atau riwayat revisi sebelumnya untuk dokumen ini.</p>
+                    </div>
+                <?php else: ?>
+                    <div class="signing-revisions-list">
+                        <?php foreach ($docRevisions as $idx => $rev): ?>
+                            <article class="signing-revision-item">
+                                <div class="signing-revision-index"><?= (int) ($idx + 1) ?></div>
+                                <div class="signing-revision-body">
+                                    <div class="signing-revision-top">
+                                        <span class="signing-rev-code"><?= e((string) ($rev['rev_code'] ?? '-')) ?></span>
+                                        <?php partial('status-badge', ['status' => (string) ($rev['badge_label'] ?? 'INFO')]); ?>
+                                        <span class="signing-rev-actor">
+                                            <?= e((string) ($rev['reviewer'] ?? '')) ?> <?= e((string) ($rev['action'] ?? '')) ?>
+                                        </span>
+                                    </div>
+                                    <h3 class="signing-rev-title mb-1"><?= e((string) ($rev['title'] ?? '')) ?></h3>
+                                    <p class="signing-rev-comment mb-0"><?= e((string) ($rev['comment'] ?? '')) ?></p>
+                                </div>
+                            </article>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <!-- Kanan: Metadata, Tahap Penandatanganan, & Riwayat Versi Berkas -->
+            <div class="signing-card signing-meta-card">
+                <div class="signing-card-head">
+                    <h2 class="signing-card-title mb-1">Informasi &amp; Alur Dokumen</h2>
+                    <p class="signing-card-subtitle mb-0">
+                        Ringkasan metadata, urutan penandatangan berjenjang, dan riwayat versi berkas PDF.
+                    </p>
+                </div>
+
+                <div class="signing-meta-chips">
+                    <div class="signing-meta-chip">
+                        <span class="signing-meta-chip-label">Kategori</span>
+                        <span class="signing-meta-chip-val"><?= e($docCategory) ?></span>
+                    </div>
+                    <div class="signing-meta-chip">
+                        <span class="signing-meta-chip-label">Versi Aktif</span>
+                        <span class="signing-meta-chip-val"><?= e($docVersion) ?></span>
+                    </div>
+                    <div class="signing-meta-chip">
+                        <span class="signing-meta-chip-label">Diajukan</span>
+                        <span class="signing-meta-chip-val"><?= e($docSubmitted) ?></span>
+                    </div>
+                    <div class="signing-meta-chip">
+                        <span class="signing-meta-chip-label">SLA Prodi</span>
+                        <span class="signing-meta-chip-val"><?= e($docSla) ?></span>
+                    </div>
+                </div>
+
+                <?php if (!empty($docSteps)): ?>
+                    <div class="signing-meta-subblock">
+                        <h3 class="signing-meta-subhead">Tahap Penandatanganan Berjenjang</h3>
+                        <ol class="signing-steps-compact">
+                            <?php foreach ($docSteps as $step):
+                                $sState = (string) ($step['status'] ?? 'pending');
+                                $sActor = trim((string) ($step['actor'] ?? ''));
+                                $sNote  = trim((string) ($step['note'] ?? ''));
+                            ?>
+                                <li class="signing-step-row is-<?= e($sState) ?>">
+                                    <span class="signing-step-dot" aria-hidden="true">
+                                        <?php if ($sState === 'completed'): ?>
+                                            <i class="fa-solid fa-check"></i>
+                                        <?php elseif ($sState === 'revision'): ?>
+                                            <i class="fa-solid fa-triangle-exclamation"></i>
+                                        <?php else: ?>
+                                            <i class="fa-solid fa-hourglass-half"></i>
+                                        <?php endif; ?>
+                                    </span>
+                                    <div class="signing-step-text">
+                                        <div class="signing-step-name"><?= e((string) ($step['name'] ?? 'Tahap')) ?></div>
+                                        <div class="signing-step-meta">
+                                            <?= e($sNote) ?><?= $sActor !== '' ? ' · ' . e($sActor) : '' ?>
+                                        </div>
+                                    </div>
+                                </li>
+                            <?php endforeach; ?>
+                        </ol>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (!empty($docFiles)): ?>
+                    <div class="signing-meta-subblock">
+                        <h3 class="signing-meta-subhead">Riwayat Versi Berkas</h3>
+                        <div class="signing-files-list">
+                            <?php foreach ($docFiles as $file):
+                                $fName = (string) ($file['name'] ?? '');
+                                $fVer  = (string) ($file['version'] ?? 'v1');
+                                $fSize = (string) ($file['size'] ?? '');
+                                $fDate = (string) ($file['date'] ?? '');
+                                $pvUrl = '/dokumen/pratinjau?' . http_build_query([
+                                    'id'   => (string) ($currentDoc['id'] ?? ''),
+                                    'file' => $fName,
+                                ]);
+                                $trUrl = '/pelacakan/detail?id=' . rawurlencode((string) ($currentDoc['id'] ?? '')) . '&from=pengesahan_detail';
+                            ?>
+                                <div class="signing-file-row">
+                                    <div class="signing-file-info">
+                                        <span class="signing-file-ver-pill"><?= e($fVer) ?></span>
+                                        <div class="min-w-0">
+                                            <div class="signing-file-name text-truncate" title="<?= e($fName) ?>"><?= e($fName) ?></div>
+                                            <div class="signing-file-sub"><?= e($fSize) ?><?= $fDate !== '' ? ' · ' . e($fDate) : '' ?></div>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        class="btn-signing-file-dl btn-doc-preview-completed"
+                                        data-doc-id="<?= e((string) ($currentDoc['id'] ?? '')) ?>"
+                                        data-doc-title="<?= e((string) ($currentDoc['title'] ?? $fName)) ?>"
+                                        data-doc-version="<?= e($fVer) ?>"
+                                        data-preview-url="<?= e($pvUrl) ?>"
+                                        data-download-url="#"
+                                        data-tracking-url="<?= e($trUrl) ?>"
+                                        data-can-download="0"
+                                        title="Pratinjau <?= e($fName) ?>"
+                                    >
+                                        <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                                        <span>Pratinjau</span>
+                                    </button>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </section>
 </div>
 
+<?php partial('document-preview-modal'); ?>
 <script src="/assets/vendor/pdfjs/pdf.min.js"></script>

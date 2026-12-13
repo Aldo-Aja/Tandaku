@@ -57,9 +57,25 @@ class TrackingController extends Controller
 
         $fromParam = is_string($_GET['from'] ?? null) ? trim($_GET['from']) : '';
         $isAdminFromPemantauan = (Document::isAdminRole($userRole) && $fromParam === 'pemantauan');
-        $activeMenu = $isAdminFromPemantauan ? 'pemantauan' : 'dokumen';
-        $backUrl = $isAdminFromPemantauan ? '/pemantauan' : '/dokumen';
-        $searchAction = $isAdminFromPemantauan ? '/pemantauan' : '/dokumen';
+        $isSignerRole = in_array($userRole, ['dosen', 'mahasiswa_berpangkat'], true);
+
+        if ($isAdminFromPemantauan) {
+            $activeMenu = 'pemantauan';
+            $backUrl = '/pemantauan';
+            $searchAction = '/pemantauan';
+        } elseif ($isSignerRole && $fromParam === 'pengesahan_detail') {
+            $activeMenu = 'pengesahan';
+            $backUrl = '/pengesahan/detail?id=' . rawurlencode((string) ($document['id'] ?? ''));
+            $searchAction = '/pengesahan';
+        } elseif ($isSignerRole && $fromParam === 'pengesahan') {
+            $activeMenu = 'pengesahan';
+            $backUrl = '/pengesahan';
+            $searchAction = '/pengesahan';
+        } else {
+            $activeMenu = 'dokumen';
+            $backUrl = '/dokumen';
+            $searchAction = '/dokumen';
+        }
 
         $this->render('tracking/detail', [
             'pageTitle'    => 'Detail Dokumen - ' . $document['id'],

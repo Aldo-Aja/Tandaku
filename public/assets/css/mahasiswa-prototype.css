@@ -7,14 +7,14 @@
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
 }
 
 .proto-card-indigo {
   background-color: var(--color-surface);
   border: 1px solid var(--color-primary-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
 }
 
 /* Typography Utilities */
@@ -55,7 +55,7 @@
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
-  box-shadow: var(--shadow-button);
+  box-shadow: none;
   transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -64,7 +64,7 @@
   background-color: var(--color-primary-hover);
   color: #FFFFFF;
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(94, 74, 227, 0.1);
+  box-shadow: none;
 }
 
 .proto-btn-secondary {
@@ -136,7 +136,7 @@
 .proto-form-control:focus {
   outline: none;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1);
+  box-shadow: none;
 }
 
 /* Sidebar Unread Notification Badge & Mahasiswa Nav Grouping (Figma 61:2241) */
@@ -206,7 +206,7 @@
 .sidebar-profile-trigger[aria-expanded="true"] {
   border-color: var(--color-primary);
   background-color: var(--color-surface);
-  box-shadow: 0 2px 8px rgba(94, 74, 227, 0.10);
+  box-shadow: none;
 }
 
 .sidebar-profile-trigger .user-info {
@@ -238,7 +238,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+  box-shadow: none;
 }
 
 .sidebar-profile-popover[hidden] {

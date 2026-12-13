@@ -59,7 +59,7 @@
   background-color: var(--color-primary);
   border: 1px solid var(--color-primary);
   color: var(--color-surface);
-  box-shadow: var(--shadow-button);
+  box-shadow: none;
 }
 
 .dosen-bulk-pill-btn.is-mode-bulk-idle .bulk-sign-btn-icon,
@@ -162,7 +162,7 @@
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: var(--shadow-button);
+  box-shadow: none;
   transition: background-color 0.15s ease;
 }
 
@@ -184,7 +184,7 @@
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
   padding: 24px;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.1);
+  box-shadow: none;
 }
 
 .dosen-pin-modal-header {
@@ -259,7 +259,7 @@
 .dosen-pin-modal-content .pin-digit-box:focus,
 .dosen-pin-modal-content .pin-digit-box.is-active-box {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1);
+  box-shadow: none;
   outline: none;
 }
 
@@ -310,12 +310,12 @@
   opacity: 0.48;
   cursor: not-allowed;
   pointer-events: none;
-  box-shadow: none;
+  box-shadow:none;
 }
 
 .dosen-visual-select:focus {
   border-color: var(--color-primary) !important;
-  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.1) !important;
+  box-shadow: none !important;
 }
 
 .dosen-visual-chevron {
@@ -338,7 +338,7 @@
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: var(--shadow-button);
+  box-shadow: none;
   transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
@@ -390,5 +390,357 @@
   .dosen-pin-modal-content .pin-digit-box {
     height: 44px;
     font-size: 18px;
+  }
+}
+
+/* ==========================================================================
+   Detail & Riwayat Dokumen pada Halaman Pengesahan PDF + Aksi Detail Antrean
+   ========================================================================== */
+.btn-signing-detail-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-primary-border);
+  background-color: var(--color-surface);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 600;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-signing-detail-link:hover {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.antrean-aksi-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.btn-antrean-detail {
+  background-color: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  border: 1px solid var(--color-border-strong) !important;
+}
+
+.btn-antrean-detail:hover {
+  border-color: var(--color-primary) !important;
+  color: var(--color-primary) !important;
+  background-color: var(--color-primary-soft) !important;
+}
+
+.signing-detail-meta-section {
+  margin-top: 24px;
+}
+
+.signing-detail-meta-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.signing-meta-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.signing-meta-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.signing-meta-empty {
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 24px 16px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.signing-meta-empty i {
+  font-size: 24px;
+  color: var(--color-text-faint);
+}
+
+.signing-revisions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.signing-revision-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-alt);
+}
+
+.signing-revision-index {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+  color: var(--color-surface);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.signing-revision-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.signing-revision-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 6px;
+}
+
+.signing-rev-code {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.signing-rev-actor {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.signing-rev-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.signing-rev-comment {
+  font-size: 13px;
+  color: var(--color-text-body);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.signing-meta-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.signing-meta-chip {
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.signing-meta-chip-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.signing-meta-chip-val {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.signing-meta-subblock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.signing-meta-subhead {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0;
+}
+
+.signing-steps-compact {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.signing-step-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.signing-step-dot {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface-alt);
+  color: var(--color-text-muted);
+  margin-top: 1px;
+}
+
+.signing-step-row.is-completed .signing-step-dot {
+  background-color: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  color: var(--color-success-text);
+}
+
+.signing-step-row.is-active .signing-step-dot {
+  background-color: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.signing-step-row.is-revision .signing-step-dot {
+  background-color: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger-text);
+}
+
+.signing-step-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.3;
+}
+
+.signing-step-meta {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
+
+.signing-files-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.signing-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-alt);
+}
+
+.signing-file-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.signing-file-ver-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-primary);
+  font-size: 11.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.signing-file-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.signing-file-sub {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+}
+
+.btn-signing-file-dl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.btn-signing-file-dl:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+@media (max-width: 991.98px) {
+  .signing-detail-meta-grid {
+    grid-template-columns: 1fr;
   }
 }

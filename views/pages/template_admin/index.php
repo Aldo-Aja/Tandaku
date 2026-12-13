@@ -224,7 +224,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 }
 .tpl-input:focus {
     border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+    box-shadow: none;
 }
 .tpl-dosen-dropdown { position: relative; }
 .tpl-dosen-dropdown-trigger {
@@ -248,7 +248,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
 .tpl-dosen-dropdown-trigger:focus-visible {
     outline: none;
     border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.14);
+    box-shadow: none;
 }
 .tpl-dosen-chevron {
     font-size: 12px;
@@ -266,7 +266,7 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
     background: var(--color-surface);
     border: 1px solid var(--color-primary-border);
     border-radius: 10px;
-    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    box-shadow: none;
     padding: 8px;
 }
 .tpl-search-wrap { position: relative; }

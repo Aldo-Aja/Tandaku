@@ -83,13 +83,24 @@ $bulkLockFormatted = sprintf('%02d:%02d', (int) floor($bulkLockSeconds / 60), $b
                     </div>
                 </div>
 
+                <?php
+                $bulkUserRecord = \App\Helpers\Auth::user();
+                $bulkSigState = $bulkUserRecord ? \App\Models\User::getSignatureState($bulkUserRecord) : [];
+                $bulkHasSig = !empty($bulkSigState['active_cert']);
+                ?>
                 <div class="dosen-visual-mode-group mb-3">
                     <label for="bulkVisualMode" class="dosen-visual-mode-label">Mode Visual Tanda Tangan</label>
                     <div class="dosen-visual-select-wrap">
                         <select name="visual_mode" id="bulkVisualMode" form="bulkSignForm" class="form-select dosen-visual-select">
-                            <option value="qr_and_signature" selected>Kode QR + Tanda Tangan Visual</option>
-                            <option value="signature_only">Tanda Tangan Visual Saja</option>
-                            <option value="qr_only">Kode QR Saja</option>
+                            <?php if (!$bulkHasSig): ?>
+                                <option value="qr_only" selected>Kode QR Saja</option>
+                                <option value="qr_and_signature" disabled>Kode QR + Tanda Tangan Visual (Buat TTD terlebih dahulu)</option>
+                                <option value="signature_only" disabled>Tanda Tangan Visual Saja (Buat TTD terlebih dahulu)</option>
+                            <?php else: ?>
+                                <option value="qr_and_signature" selected>Kode QR + Tanda Tangan Visual</option>
+                                <option value="signature_only">Tanda Tangan Visual Saja</option>
+                                <option value="qr_only">Kode QR Saja</option>
+                            <?php endif; ?>
                         </select>
                         <img
                             src="/assets/images/icon_chevron_down.svg"
@@ -107,15 +118,10 @@ $bulkLockFormatted = sprintf('%02d:%02d', (int) floor($bulkLockSeconds / 60), $b
                     <strong>Posisi Otomatis TTD Massal:</strong> Jika nama penandatangan tidak terdeteksi di isi PDF, stempel otomatis ditempatkan di <strong>zona aman pojok kanan bawah halaman terakhir</strong> dengan ukuran seragam.
                 </div>
 
-                <?php
-                $bulkUserRecord = \App\Helpers\Auth::user();
-                $bulkSigState = $bulkUserRecord ? \App\Models\User::getSignatureState($bulkUserRecord) : [];
-                $bulkHasSig = !empty($bulkSigState['active_cert']);
-                ?>
                 <?php if (!$bulkHasSig): ?>
-                    <div class="alert alert-warning py-2 px-3 mb-3 small" role="alert" id="bulkMissingSigBanner" style="font-size: 12.5px;">
-                        <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>
-                        <strong>Master TTD belum tersedia.</strong> Silakan atur di <a href="/master-ttd" class="fw-semibold text-decoration-underline" style="color: inherit;">Master TTD &amp; PIN</a> atau pilih mode <em>Kode QR Saja</em>.
+                    <div class="alert alert-light border py-2 px-3 mb-3 small" role="note" id="bulkMissingSigBanner" style="font-size: 12.5px;">
+                        <i class="fa-solid fa-qrcode me-1 text-primary" aria-hidden="true"></i>
+                        <strong>Mode Kode QR Saja aktif.</strong> Anda belum memiliki Master TTD visual — pengesahan massal menggunakan Kode QR. <a href="/master-ttd" class="fw-semibold text-decoration-underline text-primary">Buat TTD di Master TTD &amp; PIN</a> bila ingin menambahkan tanda tangan visual.
                     </div>
                 <?php endif; ?>
 
@@ -126,22 +132,23 @@ $bulkLockFormatted = sprintf('%02d:%02d', (int) floor($bulkLockSeconds / 60), $b
                     id="btnConfirmBulkSign"
                     data-has-sig="<?= $bulkHasSig ? '1' : '0' ?>"
                     data-pin-locked="<?= $isBulkPinLocked ? '1' : '0' ?>"
-                    <?= ($isBulkPinLocked || !$bulkHasSig) ? 'disabled aria-disabled="true"' : '' ?>
+                    <?= $isBulkPinLocked ? 'disabled aria-disabled="true"' : '' ?>
                 >
                     Konfirmasi TTD
                 </button>
                 <script>
                 (function () {
                     var sel = document.getElementById('bulkVisualMode');
-                    var warn = document.getElementById('bulkMissingSigBanner');
                     var btn = document.getElementById('btnConfirmBulkSign');
                     if (!sel || !btn) return;
                     var hasSig = btn.getAttribute('data-has-sig') === '1';
                     var locked = btn.getAttribute('data-pin-locked') === '1';
                     function syncBulkQrMode() {
+                        if (!hasSig && sel.value !== 'qr_only') {
+                            sel.value = 'qr_only';
+                        }
                         var isQrOnly = sel.value === 'qr_only';
                         var needSig = !hasSig && !isQrOnly;
-                        if (warn) warn.classList.toggle('d-none', !needSig);
                         if (!locked) {
                             btn.disabled = needSig;
                             btn.setAttribute('aria-disabled', needSig ? 'true' : 'false');

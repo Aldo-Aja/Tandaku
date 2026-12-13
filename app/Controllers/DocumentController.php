@@ -1093,6 +1093,13 @@ class DocumentController extends Controller
             return;
         }
 
+        // Hanya pengaju (pemilik dokumen) yang boleh mengunduh berkas; penandatangan hanya boleh melihat pratinjau
+        if (!Document::isOwnerUser($doc, $user)) {
+            Session::setFlash('danger', 'Akses ditolak: Hanya pengaju (pemilik dokumen) yang dapat mengunduh berkas. Penandatangan hanya dapat melihat pratinjau.');
+            $this->redirect('/dokumen');
+            return;
+        }
+
         $requestedFile = $this->scalarInput($_GET, 'file');
         $resolved = $this->resolveDocumentPdf($doc, $requestedFile);
         if (!$resolved['ok']) {
@@ -1140,6 +1147,13 @@ class DocumentController extends Controller
         $doc = Document::findForUser($docId, $user);
         if ($doc === null) {
             Session::setFlash('danger', 'Dokumen tidak ditemukan atau Anda tidak memiliki hak akses untuk mengunduh berkas ini.');
+            $this->redirect('/dokumen');
+            return;
+        }
+
+        // Hanya pengaju (pemilik dokumen) yang boleh mengunduh berkas; penandatangan hanya boleh melihat pratinjau
+        if (!Document::isOwnerUser($doc, $user)) {
+            Session::setFlash('danger', 'Akses ditolak: Hanya pengaju (pemilik dokumen) yang dapat mengunduh berkas. Penandatangan hanya dapat melihat pratinjau.');
             $this->redirect('/dokumen');
             return;
         }
