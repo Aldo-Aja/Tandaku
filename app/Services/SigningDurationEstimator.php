@@ -199,6 +199,7 @@ class SigningDurationEstimator
         $isParallel = in_array($modeNorm, ['parallel', 'paralel'], true);
 
         $hoursList = [];
+        $manualCount = 0;
         $histCount = 0;
         $stageCount = 0;
         $slaCount = 0;
@@ -206,7 +207,9 @@ class SigningDurationEstimator
         foreach ($cleanIds as $uid) {
             $entry = $map[$uid] ?? self::buildDefaultEntry();
             $hoursList[] = (float) $entry['avg_hours'];
-            if ($entry['source'] === 'user_history') {
+            if ($entry['source'] === 'dosen_manual') {
+                $manualCount++;
+            } elseif ($entry['source'] === 'user_history') {
                 $histCount++;
             } elseif ($entry['source'] === 'stage_history') {
                 $stageCount++;
@@ -220,13 +223,17 @@ class SigningDurationEstimator
         $totalDays = round($totalHours / 24.0, 2);
 
         $totalSigners = count($cleanIds);
-        if ($histCount === $totalSigners) {
+        if ($manualCount === $totalSigners) {
+            $sourceSummary = "Berdasarkan estimasi langsung {$manualCount} penandatangan";
+        } elseif ($histCount === $totalSigners) {
             $sourceSummary = "Berdasarkan riwayat TTD {$histCount} penandatangan";
         } elseif ($slaCount === $totalSigners) {
             $sourceSummary = 'Berdasarkan standar SLA prodi (3 Hari per tahap)';
         } else {
-            $actualCount = $histCount + $stageCount;
-            $sourceSummary = "Kombinasi {$actualCount} estimasi riwayat & {$slaCount} standar SLA prodi";
+            $actualCount = $manualCount + $histCount + $stageCount;
+            $sourceSummary = $slaCount > 0
+                ? "Kombinasi {$actualCount} estimasi penandatangan & {$slaCount} standar SLA prodi"
+                : "Berdasarkan estimasi {$actualCount} penandatangan";
         }
 
         return [

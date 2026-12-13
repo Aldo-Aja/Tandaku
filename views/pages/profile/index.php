@@ -198,33 +198,117 @@ if ($posRecord !== null && !empty($posRecord['position_name'])) {
                 <?php endif; ?>
 
                 <?php if (in_array($roleKey, ['dosen', 'mahasiswa_berpangkat'], true)):
-                    $curEstHours = $userRecord['signing_estimate_hours'] ?? null;
-                    $curEstVal = ($curEstHours !== null && is_numeric($curEstHours) && (float) $curEstHours > 0)
-                        ? (string) (float) $curEstHours
-                        : '';
-                    $curEstNote = (string) ($userRecord['signing_estimate_note'] ?? '');
                     $estPresets = [
-                        ''   => 'Gunakan SLA Standar Prodi (3 Hari)',
-                        '1'  => '± 1 Jam',
-                        '3'  => '± 3 Jam',
-                        '6'  => '± 6 Jam',
-                        '12' => '± 12 Jam',
-                        '24' => '± 1 Hari (24 Jam)',
-                        '48' => '± 2 Hari (48 Jam)',
-                        '72' => '± 3 Hari (72 Jam)',
+                        ''       => 'Gunakan SLA Standar Prodi (3 Hari)',
+                        '1'      => '± 1 Jam',
+                        '3'      => '± 3 Jam',
+                        '6'      => '± 6 Jam',
+                        '12'     => '± 12 Jam',
+                        '24'     => '± 1 Hari (24 Jam)',
+                        '48'     => '± 2 Hari (48 Jam)',
+                        '72'     => '± 3 Hari (72 Jam)',
+                        'custom' => 'Pilihan Sendiri (Atur Manual)...',
                     ];
+
+                    $selectedEstOption = '';
+                    $customEstValue = '';
+                    $customEstUnit = 'hours';
+
+                    if (array_key_exists('signing_estimate_hours', $oldProf)) {
+                        $selectedEstOption = (string) $oldProf['signing_estimate_hours'];
+                        $customEstValue = (string) ($oldProf['signing_estimate_custom_value'] ?? '');
+                        $customEstUnit = in_array((string) ($oldProf['signing_estimate_custom_unit'] ?? 'hours'), ['hours', 'days'], true)
+                            ? (string) $oldProf['signing_estimate_custom_unit']
+                            : 'hours';
+                        $curEstNote = (string) ($oldProf['signing_estimate_note'] ?? '');
+                    } else {
+                        $curEstHours = $userRecord['signing_estimate_hours'] ?? null;
+                        $curEstNote = (string) ($userRecord['signing_estimate_note'] ?? '');
+                        if ($curEstHours !== null && is_numeric($curEstHours) && (float) $curEstHours > 0) {
+                            $curEstFloat = round((float) $curEstHours, 2);
+                            $matchedPreset = null;
+                            foreach (['1', '3', '6', '12', '24', '48', '72'] as $pKey) {
+                                if (abs((float) $pKey - $curEstFloat) < 0.001) {
+                                    $matchedPreset = $pKey;
+                                    break;
+                                }
+                            }
+                            if ($matchedPreset !== null) {
+                                $selectedEstOption = $matchedPreset;
+                            } else {
+                                $selectedEstOption = 'custom';
+                                if ($curEstFloat >= 24.0 && abs(fmod($curEstFloat, 24.0)) < 0.001) {
+                                    $customEstUnit = 'days';
+                                    $customEstValue = (string) (int) round($curEstFloat / 24.0);
+                                } else {
+                                    $customEstUnit = 'hours';
+                                    $customEstValue = rtrim(rtrim(number_format($curEstFloat, 2, '.', ''), '0'), '.');
+                                }
+                            }
+                        }
+                    }
+                    $isCustomEstimate = ($selectedEstOption === 'custom');
                 ?>
                     <div class="account-form-group">
-                        <label for="profileSigningEstimate" class="account-form-label">
-                            Estimasi Waktu Tanda Tangan Anda
-                        </label>
-                        <select id="profileSigningEstimate" name="signing_estimate_hours" class="account-form-control">
+                        <div class="account-label-row">
+                            <label for="profileSigningEstimate" class="account-form-label">
+                                Estimasi Waktu Tanda Tangan Anda
+                            </label>
+                        </div>
+                        <select
+                            id="profileSigningEstimate"
+                            name="signing_estimate_hours"
+                            class="account-form-control <?= !empty($profErrors['signing_estimate']) ? 'is-invalid' : '' ?>"
+                            <?= !empty($profErrors['signing_estimate']) ? 'aria-invalid="true" aria-describedby="errProfileSigningEstimate"' : '' ?>
+                        >
                             <?php foreach ($estPresets as $hVal => $hLabel):
                                 $hValStr = (string) $hVal;
                             ?>
-                                <option value="<?= e($hValStr) ?>" <?= $curEstVal === $hValStr ? 'selected' : '' ?>><?= e($hLabel) ?></option>
+                                <option value="<?= e($hValStr) ?>" <?= $selectedEstOption === $hValStr ? 'selected' : '' ?>><?= e($hLabel) ?></option>
                             <?php endforeach; ?>
                         </select>
+
+                        <div
+                            id="customSigningEstimateWrap"
+                            class="account-custom-estimate-row mt-2 <?= $isCustomEstimate ? '' : 'd-none' ?>"
+                        >
+                            <div class="account-custom-estimate-inputs">
+                                <input
+                                    type="number"
+                                    id="profileSigningEstimateCustomValue"
+                                    name="signing_estimate_custom_value"
+                                    class="account-form-control <?= !empty($profErrors['signing_estimate']) ? 'is-invalid' : '' ?>"
+                                    value="<?= e($customEstValue) ?>"
+                                    min="<?= $customEstUnit === 'days' ? '1' : '0.5' ?>"
+                                    max="<?= $customEstUnit === 'days' ? '30' : '720' ?>"
+                                    step="any"
+                                    placeholder="<?= $customEstUnit === 'days' ? 'Mis. 4 atau 5' : 'Mis. 2 atau 4' ?>"
+                                    aria-label="Nilai estimasi waktu tanda tangan pilihan sendiri"
+                                    <?= $isCustomEstimate ? 'required' : '' ?>
+                                >
+                                <select
+                                    id="profileSigningEstimateCustomUnit"
+                                    name="signing_estimate_custom_unit"
+                                    class="account-form-control account-custom-estimate-unit"
+                                    aria-label="Satuan waktu estimasi tanda tangan"
+                                >
+                                    <option value="hours" <?= $customEstUnit === 'hours' ? 'selected' : '' ?>>Jam</option>
+                                    <option value="days" <?= $customEstUnit === 'days' ? 'selected' : '' ?>>Hari</option>
+                                </select>
+                            </div>
+                            <div id="customSigningEstimatePreview" class="account-field-hint">
+                                <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                                <span>Rentang yang diizinkan: 0,5 jam (30 menit) hingga 30 hari (720 jam).</span>
+                            </div>
+                        </div>
+
+                        <?php if (!empty($profErrors['signing_estimate'])): ?>
+                            <div id="errProfileSigningEstimate" class="account-field-error" role="alert">
+                                <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                                <span><?= e((string) $profErrors['signing_estimate']) ?></span>
+                            </div>
+                        <?php endif; ?>
+
                         <input
                             type="text"
                             id="profileSigningEstimateNote"
@@ -453,6 +537,69 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (newPwd) newPwd.addEventListener('input', updatePasswordHints);
     if (confirmPwd) confirmPwd.addEventListener('input', updatePasswordHints);
+
+    const estSelect = document.getElementById('profileSigningEstimate');
+    const customEstWrap = document.getElementById('customSigningEstimateWrap');
+    const customEstVal = document.getElementById('profileSigningEstimateCustomValue');
+    const customEstUnit = document.getElementById('profileSigningEstimateCustomUnit');
+    const customEstPreview = document.getElementById('customSigningEstimatePreview');
+
+    function syncCustomEstimateUI() {
+        if (!estSelect || !customEstWrap || !customEstVal || !customEstUnit) {
+            return;
+        }
+        const isCustom = estSelect.value === 'custom';
+        customEstWrap.classList.toggle('d-none', !isCustom);
+        customEstVal.required = isCustom;
+
+        const isDays = customEstUnit.value === 'days';
+        customEstVal.min = isDays ? '0.5' : '0.5';
+        customEstVal.max = isDays ? '30' : '720';
+        customEstVal.placeholder = isDays ? 'Mis. 4 atau 5' : 'Mis. 2 atau 4';
+
+        if (!isCustom || !customEstPreview) {
+            return;
+        }
+        const previewSpan = customEstPreview.querySelector('span');
+        if (!previewSpan) {
+            return;
+        }
+        const raw = parseFloat((customEstVal.value || '').replace(',', '.'));
+        if (!Number.isFinite(raw) || raw <= 0) {
+            customEstPreview.className = 'account-field-hint';
+            previewSpan.textContent = 'Rentang yang diizinkan: 0,5 jam (30 menit) hingga 30 hari (720 jam).';
+            return;
+        }
+        const totalHours = isDays ? raw * 24 : raw;
+        if (totalHours < 0.5 || totalHours > 720) {
+            customEstPreview.className = 'account-field-hint is-invalid';
+            previewSpan.textContent = 'Di luar rentang: harus antara 0,5 jam (30 menit) hingga 30 hari (720 jam).';
+            return;
+        }
+        customEstPreview.className = 'account-field-hint is-valid';
+        let label = '';
+        if (totalHours < 1) {
+            label = '± < 1 Jam';
+        } else if (totalHours < 24) {
+            label = '± ' + Math.min(23, Math.max(1, Math.round(totalHours))) + ' Jam';
+        } else {
+            const daysVal = (totalHours / 24).toFixed(1).replace('.', ',');
+            label = '± ' + daysVal + ' Hari';
+        }
+        previewSpan.textContent = 'Pratinjau ke mahasiswa: ' + label;
+    }
+
+    if (estSelect) {
+        estSelect.addEventListener('change', function () {
+            syncCustomEstimateUI();
+            if (estSelect.value === 'custom' && customEstVal) {
+                customEstVal.focus();
+            }
+        });
+    }
+    if (customEstVal) customEstVal.addEventListener('input', syncCustomEstimateUI);
+    if (customEstUnit) customEstUnit.addEventListener('change', syncCustomEstimateUI);
+    syncCustomEstimateUI();
 
     document.querySelectorAll('#profileInfoForm, #profilePasswordForm').forEach(function (form) {
         form.addEventListener('submit', function () {

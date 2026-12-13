@@ -92,25 +92,91 @@ class ProfileController extends Controller
         // Program Studi selalu terkunci di halaman /profil (hanya diubah Administrator via /peran)
         $prodi = (string) ($user['prodi'] ?? '');
 
+        $roleLower = strtolower(trim((string) ($user['role'] ?? '')));
+        $canSetEstimate = in_array($roleLower, ['dosen', 'mahasiswa_berpangkat'], true)
+            && array_key_exists('signing_estimate_hours', $_POST);
+
+        $rawEstSelect = $canSetEstimate ? $this->scalarInput($_POST, 'signing_estimate_hours') : '';
+        $rawCustomVal = $canSetEstimate ? $this->scalarInput($_POST, 'signing_estimate_custom_value') : '';
+        $rawCustomUnit = $canSetEstimate ? $this->scalarInput($_POST, 'signing_estimate_custom_unit') : 'hours';
+        if (!in_array($rawCustomUnit, ['hours', 'days'], true)) {
+            $rawCustomUnit = 'hours';
+        }
+        $estNote = $canSetEstimate ? $this->scalarInput($_POST, 'signing_estimate_note') : '';
+
+        $estHours = null;
+        $estimateError = '';
+
+        if ($canSetEstimate) {
+            if ($rawEstSelect === '') {
+                $estHours = null;
+            } elseif ($rawEstSelect === 'custom') {
+                $normalizedCustom = str_replace(',', '.', $rawCustomVal);
+                if ($normalizedCustom === '' || !is_numeric($normalizedCustom)) {
+                    $estimateError = 'Masukkan angka estimasi waktu tanda tangan pilihan sendiri yang valid.';
+                } else {
+                    $numVal = (float) $normalizedCustom;
+                    $computedHours = $rawCustomUnit === 'days' ? ($numVal * 24.0) : $numVal;
+                    if (!is_finite($computedHours) || $computedHours < 0.5 || $computedHours > 720.0) {
+                        $estimateError = 'Estimasi waktu tanda tangan pilihan sendiri harus antara 0,5 jam (30 menit) hingga 720 jam (30 hari).';
+                    } else {
+                        $estHours = round($computedHours, 2);
+                    }
+                }
+            } elseif (is_numeric($rawEstSelect)) {
+                $presetHours = (float) $rawEstSelect;
+                if (!is_finite($presetHours) || $presetHours < 0.5 || $presetHours > 720.0) {
+                    $estimateError = 'Pilihan estimasi waktu tanda tangan tidak valid.';
+                } else {
+                    $estHours = round($presetHours, 2);
+                }
+            } else {
+                $estimateError = 'Pilihan estimasi waktu tanda tangan tidak valid.';
+            }
+
+            if ($estimateError === '' && mb_strlen($estNote, 'UTF-8') > 120) {
+                $estimateError = 'Catatan ketersediaan maksimal 120 karakter.';
+            }
+        }
+
+        $oldInputPayload = ['name' => $name];
+        if ($canSetEstimate) {
+            $oldInputPayload['signing_estimate_hours'] = $rawEstSelect;
+            $oldInputPayload['signing_estimate_custom_value'] = $rawCustomVal;
+            $oldInputPayload['signing_estimate_custom_unit'] = $rawCustomUnit;
+            $oldInputPayload['signing_estimate_note'] = $estNote;
+        }
+
+        if ($estimateError !== '') {
+            Session::set(self::SESSION_PROFILE_ERRORS, ['signing_estimate' => $estimateError]);
+            Session::set(self::SESSION_PROFILE_OLD, $oldInputPayload);
+            Session::setFlash('danger', $estimateError);
+            $this->redirect('/profil');
+            return;
+        }
+
         $result = User::updateProfile((int) ($user['id'] ?? 0), $name, $prodi);
         if (!$result['ok']) {
             $errors = $result['errors'] ?? ['general' => 'Gagal memperbarui profil akun.'];
             Session::set(self::SESSION_PROFILE_ERRORS, $errors);
-            Session::set(self::SESSION_PROFILE_OLD, [
-                'name' => $name,
-            ]);
+            Session::set(self::SESSION_PROFILE_OLD, $oldInputPayload);
             Session::setFlash('danger', (string) reset($errors));
             $this->redirect('/profil');
             return;
         }
 
         // Simpan estimasi waktu TTD langsung dari Dosen / Mahasiswa Berpangkat
-        $roleLower = strtolower(trim((string) ($user['role'] ?? '')));
-        if (in_array($roleLower, ['dosen', 'mahasiswa_berpangkat'], true) && array_key_exists('signing_estimate_hours', $_POST)) {
-            $rawEstHours = $this->scalarInput($_POST, 'signing_estimate_hours');
-            $estHours = is_numeric($rawEstHours) && (float) $rawEstHours > 0 ? (float) $rawEstHours : null;
-            $estNote = $this->scalarInput($_POST, 'signing_estimate_note');
-            User::updateSigningEstimate((int) ($user['id'] ?? 0), $estHours, $estNote);
+        if ($canSetEstimate) {
+            $savedEst = User::updateSigningEstimate((int) ($user['id'] ?? 0), $estHours, $estNote);
+            if (!$savedEst) {
+                Session::set(self::SESSION_PROFILE_ERRORS, [
+                    'signing_estimate' => 'Gagal menyimpan estimasi waktu tanda tangan. Silakan coba lagi.',
+                ]);
+                Session::set(self::SESSION_PROFILE_OLD, $oldInputPayload);
+                Session::setFlash('danger', 'Gagal menyimpan estimasi waktu tanda tangan. Silakan coba lagi.');
+                $this->redirect('/profil');
+                return;
+            }
         }
 
         Auth::clearUserCache();

@@ -23,6 +23,7 @@ $sigState = $signatureState ?? [
 $previewSrc = (string) ($sigState['preview_src'] ?? '');
 $activeCert = is_array($sigState['active_cert'] ?? null) ? $sigState['active_cert'] : null;
 $certHistory = is_array($sigState['history'] ?? null) ? $sigState['history'] : [];
+$hasSignature = ($previewSrc !== '');
 
 $pag = $pagination ?? [
     'total'       => count($documents ?? []),
@@ -153,7 +154,7 @@ $formatCountdown = static function (int $secs): string {
                     <?php else: ?>
                         <div class="master-ttd-preview-empty" id="activeSignaturePreviewEmpty">
                             <i class="fa-solid fa-pen-nib mb-2" aria-hidden="true"></i>
-                            <span>Belum ada TTD tersimpan. Klik <strong>Perbarui TTD</strong> untuk menggambar.</span>
+                            <span>Belum ada TTD tersimpan. Klik <strong>Buat TTD</strong> untuk menggambar.</span>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -166,7 +167,7 @@ $formatCountdown = static function (int $secs): string {
                 data-bs-toggle="modal"
                 data-bs-target="#updateTtdModal"
             >
-                Perbarui TTD
+                <?= $hasSignature ? 'Perbarui TTD' : 'Buat TTD' ?>
             </button>
         </article>
 
@@ -239,7 +240,7 @@ $formatCountdown = static function (int $secs): string {
                                 <span class="master-ttd-cert-badge is-inactive">NonAktif</span>
                                 <span class="master-ttd-cert-title">Masa Aktif Sertifikat TTD</span>
                             </div>
-                            <p class="master-ttd-cert-sub mb-0">Belum ada sertifikat aktif. Silakan perbarui TTD.</p>
+                            <p class="master-ttd-cert-sub mb-0">Belum ada sertifikat aktif. Silakan <?= $hasSignature ? 'perbarui TTD' : 'buat TTD' ?>.</p>
                         </div>
                     <?php endif; ?>
 
@@ -435,9 +436,11 @@ $formatCountdown = static function (int $secs): string {
 
                 <div class="master-modal-body">
                     <div class="master-modal-head">
-                        <h2 class="master-modal-title" id="updateTtdModalLabel">Tanda Tangan</h2>
+                        <h2 class="master-modal-title" id="updateTtdModalLabel"><?= $hasSignature ? 'Perbarui Tanda Tangan' : 'Buat Tanda Tangan' ?></h2>
                         <p class="master-modal-subtitle mb-0">
-                            Goreskan tanda tangan digital baru pada kanvas di bawah ini.
+                            <?= $hasSignature
+                                ? 'Goreskan tanda tangan digital baru pada kanvas di bawah ini untuk memperbarui TTD aktif Anda.'
+                                : 'Goreskan tanda tangan digital Anda pada kanvas di bawah ini untuk membuat TTD aktif.' ?>
                         </p>
                     </div>
 

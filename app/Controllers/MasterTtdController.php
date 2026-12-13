@@ -93,6 +93,7 @@ class MasterTtdController extends Controller
         $validUntil = $this->scalarInput($_POST, 'valid_until');
         $pin = $this->extractPinFromPost($_POST, 'pin', 'pin_digits');
 
+        $hadSignatureBefore = (string) (User::getSignatureState($user)['preview_src'] ?? '') !== '';
         $result = User::updateSignature($user, $signatureData, $validUntil, $pin);
         if (!$result['ok']) {
             Session::set('_master_ttd_open_modal', 'ttd');
@@ -108,7 +109,12 @@ class MasterTtdController extends Controller
             return;
         }
 
-        Session::setFlash('success', 'Tanda tangan digital dan masa berlaku sertifikat berhasil diperbarui.');
+        Session::setFlash(
+            'success',
+            $hadSignatureBefore
+                ? 'Tanda tangan digital dan masa berlaku sertifikat berhasil diperbarui.'
+                : 'Tanda tangan digital dan masa berlaku sertifikat berhasil dibuat.'
+        );
         $this->redirect('/master-ttd');
     }
 

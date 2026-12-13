@@ -236,6 +236,22 @@
   gap: 6px;
 }
 
+.account-custom-estimate-inputs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.account-custom-estimate-inputs > input[type="number"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.account-custom-estimate-unit {
+  flex: 0 0 120px;
+  width: 120px;
+}
+
 .account-info-banner {
   display: flex;
   align-items: flex-start;

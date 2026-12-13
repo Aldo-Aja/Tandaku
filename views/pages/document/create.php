@@ -48,6 +48,10 @@ $formatSignerBadge = static function (array $signer): string {
     $estLabel = (string) ($signer['estimate_label'] ?? '± 3,0 Hari');
     $samples = (int) ($signer['sample_count'] ?? 0);
     $source = (string) ($signer['estimate_source'] ?? 'default_sla');
+    if ($source === 'dosen_manual') {
+        $basis = trim((string) ($signer['estimate_basis'] ?? ''));
+        return $basis !== '' ? "Estimasi {$estLabel} | {$basis}" : "Estimasi {$estLabel} | Diatur Penandatangan";
+    }
     if ($samples >= 1 && $source === 'user_history') {
         return "Estimasi {$estLabel} | Histori {$samples} berkas";
     }
