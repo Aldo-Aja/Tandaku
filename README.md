@@ -15,7 +15,7 @@
 [![UI](https://img.shields.io/badge/UI-Bootstrap_5_%2B_Vanilla_JS-5E4AE3?style=for-the-badge)](https://getbootstrap.com/)
 [![License](https://img.shields.io/badge/License-Proprietary-blue?style=for-the-badge)](composer.json)
 
-**Jurusan Teknik Informatika dan Komputer (TIK) — Politeknik Negeri Jakarta (PNJ)**
+**Jurusan Teknik Informatika dan Komputer (TIK), Politeknik Negeri Jakarta (PNJ)**
 
 </div>
 
@@ -33,7 +33,6 @@
 - [Penggunaan](#-penggunaan)
 - [Routing & Endpoints](#-routing--endpoints)
 - [Testing](#-testing)
-- [Lisensi](#-lisensi)
 
 ---
 
@@ -60,10 +59,10 @@ Proses birokrasi pengesahan dokumen akademik dan kemahasiswaan di perguruan ting
 
 **Tandaku** menjawab permasalahan tersebut melalui satu ekosistem pengesahan dokumen digital dari **mahasiswa → penandatangan berjenjang → sistem kriptografi → verifikasi publik**:
 
-1. **Pengajuan Terstruktur** — Mahasiswa mengajukan dokumen PDF (atau menggunakan template resmi) yang otomatis memetakan rantai penandatangan sesuai role dan jabatan.
-2. **Persetujuan Berjenjang & PIN 6-Digit** — Dosen maupun Mahasiswa Berpangkat meninjau, membubuhkan tanda tangan kanvas, atau meminta revisi dengan validasi PIN rahasia 6-digit.
-3. **Finalisasi Kriptografis Otomatis** — Setelah tahap terakhir disahkan, sistem otomatis menghitung **SHA-256 Hash Chain antar-halaman** dan mengenkripsi berkas final dengan **AES-256-GCM** (`.enc`).
-4. **Verifikasi Publik Terbuka** — Pihak eksternal (Guest) dapat memvalidasi keaslian dokumen tanpa login cukup dengan mengunggah PDF atau memasukkan kode verifikasi unik.
+1. **Pengajuan Terstruktur**: Mahasiswa mengajukan dokumen PDF (atau menggunakan template resmi) yang otomatis memetakan rantai penandatangan sesuai role dan jabatan.
+2. **Persetujuan Berjenjang & PIN 6-Digit**: Dosen maupun Mahasiswa Berpangkat meninjau, membubuhkan tanda tangan kanvas, atau meminta revisi dengan validasi PIN rahasia 6-digit.
+3. **Finalisasi Kriptografis Otomatis**: Setelah tahap terakhir disahkan, sistem otomatis menghitung **SHA-256 Hash Chain antar-halaman** dan mengenkripsi berkas final dengan **AES-256-GCM** (`.enc`).
+4. **Verifikasi Publik Terbuka**: Pihak eksternal (Guest) dapat memvalidasi keaslian dokumen tanpa login cukup dengan mengunggah PDF atau memasukkan kode verifikasi unik.
 
 ### Tujuan Proyek
 
@@ -90,11 +89,11 @@ Proses birokrasi pengesahan dokumen akademik dan kemahasiswaan di perguruan ting
 
 ### Fitur Tambahan
 
-- **Pelacakan Berkas Real-Time** — Timeline interaktif menampilkan posisi tahap aktif, penanggung jawab, estimasi durasi, dan histori aksi.
-- **Notifikasi Real-Time Antar-Role** — Pemberitahuan otomatis saat dokumen diajukan, disetujui, diminta revisi, maupun pengingat SLA dari pemantauan.
-- **Pemantauan & Pengingat SLA** — Penandatangan/pemantau dapat mengirim pengingat untuk dokumen yang menunggu pengesahan.
-- **Proteksi Bot (Google reCAPTCHA v2)** — Melindungi halaman autentikasi dan verifikasi publik dari penyalahgunaan otomatis.
-- **PDF Viewer & Stamping Otomatis** — Pratinjau PDF terintegrasi di dalam aplikasi beserta pembubuhan tanda tangan digital pada halaman dokumen.
+- **Pelacakan Berkas Real-Time**: Timeline interaktif menampilkan posisi tahap aktif, penanggung jawab, estimasi durasi, dan histori aksi.
+- **Notifikasi Real-Time Antar-Role**: Pemberitahuan otomatis saat dokumen diajukan, disetujui, diminta revisi, maupun pengingat SLA dari pemantauan.
+- **Pemantauan & Pengingat SLA**: Penandatangan/pemantau dapat mengirim pengingat untuk dokumen yang menunggu pengesahan.
+- **Proteksi Bot (Google reCAPTCHA v2)**: Melindungi halaman autentikasi dan verifikasi publik dari penyalahgunaan otomatis.
+- **PDF Viewer & Stamping Otomatis**: Pratinjau PDF terintegrasi di dalam aplikasi beserta pembubuhan tanda tangan digital pada halaman dokumen.
 
 ---
 
@@ -468,21 +467,3 @@ php tests/DocumentWorkflowTest.php
 4. Pengesahan & Master TTD/PIN    : Validasi kanvas TTD, tanggal berlaku sertifikat, & PIN 6-digit
 5. Live HTTP & Multi-Role E2E     : Siklus penuh Pengajuan -> Tanda Tangan Berjenjang -> Kriptografi -> Verifikasi
 ```
-
----
-
-## 📄 Lisensi
-
-Proyek ini dikembangkan untuk kebutuhan akademik dan digitalisasi administrasi di:
-**Jurusan Teknik Informatika dan Komputer (TIK)**  
-**Politeknik Negeri Jakarta (PNJ)** — Jl. Prof. Dr. G.A. Siwabessy, Kampus UI Depok.
-
-Hak cipta dilindungi berdasarkan lisensi `proprietary` (`composer.json`).
-
----
-
-<div align="center">
-
-**Made with ❤️ for Jurusan TIK Politeknik Negeri Jakarta**
-
-</div>
