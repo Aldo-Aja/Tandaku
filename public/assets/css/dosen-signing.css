@@ -315,7 +315,7 @@
   opacity: 0.48;
   cursor: not-allowed;
   pointer-events: none;
-  box-shadow:none;
+  box-shadow: none;
 }
 
 .dosen-visual-select:focus {
@@ -378,6 +378,7 @@
 }
 
 @media (max-width: 767.98px) {
+
   .dosen-bulk-pill-btn,
   .btn-open-bulk-pin-modal,
   .signing-detail-page .btn-confirm-ttd,

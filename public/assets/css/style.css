@@ -1726,25 +1726,6 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   cursor: pointer;
 }
 
-.document-table,
-.audit-signer-table,
-.role-users-table,
-.role-list-table,
-.dashboard-table-card .table,
-.card-custom .table {
-  --bs-table-bg: var(--color-bg-app);
-  --bs-table-accent-bg: transparent;
-}
-
-.dashboard-table-card > .table-responsive,
-.document-list-card > .document-table-responsive,
-.role-users-card > .table-responsive,
-.dashboard-table-card > #bulkSignForm > .table-responsive,
-.audit-log-card > .card-body,
-.audit-signer-card > .card-body {
-  background-color: var(--color-bg-app);
-}
-
 .document-table {
   border-collapse: separate;
   border-spacing: 0;
@@ -1765,7 +1746,6 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
 
 .document-table tbody td {
   padding: 16px;
-  background-color: var(--color-bg-app);
   border-bottom: 1px solid var(--color-border);
   font-size: 13px;
   color: var(--color-text-body);
@@ -3188,13 +3168,13 @@ table .role-status-badge {
 }
 
 .metric-icon-badge {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  font-size: 14px;
   flex-shrink: 0;
 }
 
@@ -3219,16 +3199,9 @@ table .role-status-badge {
 }
 
 .summary-card-sub {
-  display: block;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--color-text-muted);
-  line-height: 18px;
-}
-
-.audit-summary-strip {
-  --bs-gutter-x: 20px;
-  --bs-gutter-y: 20px;
-  margin-top: 4px;
+  line-height: 1.4;
 }
 
 .audit-summary-card.audit-metric-clean,
@@ -3236,30 +3209,28 @@ table .role-status-badge {
   background-color: var(--color-surface) !important;
   border: 1px solid rgba(15, 23, 42, 0.08) !important;
   border-radius: 16px !important;
-  padding: 24px 26px !important;
-  min-height: 170px;
+  padding: 18px 20px !important;
   box-shadow: none !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: flex-start !important;
-  justify-content: space-between !important;
+  justify-content: flex-start !important;
   text-align: left !important;
-  gap: 12px !important;
+  gap: 8px !important;
   height: 100%;
 }
 
 .audit-summary-card.audit-metric-clean .summary-card-label,
 .role-summary-card .role-summary-label {
-  font-size: 12px;
   margin-bottom: 0 !important;
   text-align: left !important;
 }
 
 .audit-summary-card.audit-metric-clean .summary-card-val,
 .role-summary-card .role-summary-val {
-  font-size: 30px !important;
+  font-size: 24px !important;
   font-weight: 800 !important;
-  line-height: 36px !important;
+  line-height: 1.15 !important;
   letter-spacing: -0.02em;
   margin: 0 !important;
 }
@@ -6825,27 +6796,23 @@ table .role-status-badge {
     flex-direction: column;
   }
 
-  .app-content-container > .d-none.d-md-block {
+  .app-content-container>.d-none.d-md-block {
     display: flex !important;
     flex-direction: column;
     flex: 1 1 auto;
     min-height: 0;
   }
 
-  .app-content-container > .dashboard-page,
-  .app-content-container > .document-page,
-  .app-content-container > .antrean-page,
-  .app-content-container > .signing-page,
-  .app-content-container > .revision-page,
-  .app-content-container > .notif-page,
-  .app-content-container > .role-page,
-  .app-content-container > .role-users-page,
-  .app-content-container > .audit-page,
-  .app-content-container > .audit-trail-page,
-  .app-content-container > .template-page,
-  .app-content-container > .tracking-page,
-  .app-content-container > .tracking-main-page,
-  .app-content-container > .d-none.d-md-block > .dashboard-page {
+  .app-content-container>.dashboard-page,
+  .app-content-container>.document-page,
+  .app-content-container>.antrean-page,
+  .app-content-container>.revision-page,
+  .app-content-container>.notif-page,
+  .app-content-container>.role-page,
+  .app-content-container>.audit-page,
+  .app-content-container>.template-page,
+  .app-content-container>.tracking-page,
+  .app-content-container>.d-none.d-md-block>.dashboard-page {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
@@ -6856,10 +6823,7 @@ table .role-status-badge {
   .document-list-card,
   .revision-empty-card,
   .role-list-card,
-  .role-users-card,
-  .audit-table-card,
-  .audit-trail-page > .dashboard-hero + .audit-log-card:last-child,
-  .audit-trail-page > .dashboard-hero + .audit-signer-card:last-child {
+  .audit-table-card {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
@@ -6871,27 +6835,16 @@ table .role-status-badge {
     min-height: 460px;
   }
 
-  .dashboard-table-card > .table-responsive,
-  .document-list-card > .table-responsive,
-  .role-users-card > .table-responsive,
-  .dashboard-table-card > .empty-state-slot,
-  .document-list-card > .empty-state-slot,
-  .dashboard-table-card > .template-empty-wrap,
-  .revision-empty-card > .template-empty-wrap,
-  .dashboard-table-card > #bulkSignForm,
-  .dashboard-table-card > #bulkSignForm > .table-responsive,
-  .dashboard-table-card > #bulkSignForm > .empty-state-slot,
-  .audit-trail-page > .dashboard-hero + .audit-log-card:last-child > .card-body,
-  .audit-trail-page > .dashboard-hero + .audit-signer-card:last-child > .card-body,
-  .audit-trail-page > .dashboard-hero + .audit-log-card:last-child > .card-body > .table-responsive,
-  .audit-trail-page > .dashboard-hero + .audit-signer-card:last-child > .card-body > .table-responsive {
+  .dashboard-table-card>.table-responsive,
+  .document-list-card>.table-responsive,
+  .dashboard-table-card>.empty-state-slot,
+  .document-list-card>.empty-state-slot,
+  .dashboard-table-card>.template-empty-wrap,
+  .revision-empty-card>.template-empty-wrap,
+  .dashboard-table-card>#bulkSignForm,
+  .dashboard-table-card>#bulkSignForm>.table-responsive,
+  .dashboard-table-card>#bulkSignForm>.empty-state-slot {
     flex: 1 1 auto;
-  }
-
-  .audit-trail-page > .dashboard-hero + .audit-log-card:last-child > .card-body,
-  .audit-trail-page > .dashboard-hero + .audit-signer-card:last-child > .card-body {
-    display: flex;
-    flex-direction: column;
   }
 
   .dashboard-table-card .empty-state-slot,
@@ -6903,81 +6856,181 @@ table .role-status-badge {
   }
 
   .dashboard-table-card .table-responsive:has(.document-empty-cell),
-  .document-list-card .table-responsive:has(.document-empty-cell),
-  .role-users-card .table-responsive:has(.document-empty-cell),
-  .audit-log-card .table-responsive:has(.document-empty-cell) {
+  .document-list-card .table-responsive:has(.document-empty-cell) {
     display: flex;
     flex-direction: column;
   }
 
-  .dashboard-table-card .table-responsive:has(.document-empty-cell) > table,
-  .document-list-card .table-responsive:has(.document-empty-cell) > table,
-  .role-users-card .table-responsive:has(.document-empty-cell) > table,
-  .audit-log-card .table-responsive:has(.document-empty-cell) > table {
+  .dashboard-table-card .table-responsive:has(.document-empty-cell)>table,
+  .document-list-card .table-responsive:has(.document-empty-cell)>table {
     flex: 1 1 auto;
     height: 100%;
   }
 
   .dashboard-table-card .pagination-card-footer,
-  .dashboard-table-card .dashboard-table-footer,
   .document-list-card .pagination-card-footer,
-  .document-list-card .dashboard-table-footer,
   .role-list-card .pagination-card-footer,
-  .role-list-card .dashboard-table-footer,
-  .role-users-card .pagination-card-footer,
-  .role-users-card .dashboard-table-footer,
-  .audit-table-card .pagination-card-footer,
-  .audit-table-card .dashboard-table-footer,
-  .audit-log-card .dashboard-table-footer,
-  .audit-signer-card .dashboard-table-footer {
+  .audit-table-card .pagination-card-footer {
     margin-top: auto;
-    border-top: 1px solid var(--color-border);
   }
 }
 
 /* ==========================================================================
-   Flash Alert Auto-Dismiss 10 Detik + Countdown Progress Bar
+   Bootstrap 5.3 Button & Control Palette Overrides (Tandaku Standardized)
    ========================================================================== */
-.custom-alert-timed {
-  position: relative;
-  overflow: hidden;
-  transition: opacity 0.25s ease, transform 0.25s ease;
+.btn-primary {
+  --bs-btn-color: #FFFFFF;
+  --bs-btn-bg: var(--color-primary);
+  --bs-btn-border-color: var(--color-primary);
+  --bs-btn-hover-color: #FFFFFF;
+  --bs-btn-hover-bg: var(--color-primary-hover);
+  --bs-btn-hover-border-color: var(--color-primary-hover);
+  --bs-btn-focus-shadow-rgb: 94, 74, 227;
+  --bs-btn-active-color: #FFFFFF;
+  --bs-btn-active-bg: #4C38CC;
+  --bs-btn-active-border-color: #4C38CC;
+  --bs-btn-disabled-color: #FFFFFF;
+  --bs-btn-disabled-bg: var(--color-primary);
+  --bs-btn-disabled-border-color: var(--color-primary);
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
 }
 
-.custom-alert-timed.is-dismissing {
-  opacity: 0;
-  transform: translateY(-6px);
+.btn-outline-primary {
+  --bs-btn-color: var(--color-primary);
+  --bs-btn-bg: var(--color-surface);
+  --bs-btn-border-color: var(--color-primary-border);
+  --bs-btn-hover-color: var(--color-primary);
+  --bs-btn-hover-bg: var(--color-primary-soft);
+  --bs-btn-hover-border-color: var(--color-primary);
+  --bs-btn-focus-shadow-rgb: 94, 74, 227;
+  --bs-btn-active-color: #FFFFFF;
+  --bs-btn-active-bg: var(--color-primary);
+  --bs-btn-active-border-color: var(--color-primary);
+  --bs-btn-disabled-color: var(--color-primary);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: var(--color-primary-border);
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
 }
 
-.alert-countdown-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 32px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  background-color: rgba(15, 23, 42, 0.08);
-  color: currentColor;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
+.btn-outline-secondary {
+  --bs-btn-color: var(--color-text-body);
+  --bs-btn-bg: var(--color-surface);
+  --bs-btn-border-color: var(--color-border-strong);
+  --bs-btn-hover-color: var(--color-text);
+  --bs-btn-hover-bg: var(--color-bg-app);
+  --bs-btn-hover-border-color: var(--color-primary);
+  --bs-btn-focus-shadow-rgb: 94, 74, 227;
+  --bs-btn-active-color: var(--color-text);
+  --bs-btn-active-bg: var(--color-primary-soft);
+  --bs-btn-active-border-color: var(--color-primary);
+  --bs-btn-disabled-color: var(--color-text-muted);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: var(--color-border);
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
 }
 
-.alert-countdown-track {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  background-color: rgba(15, 23, 42, 0.08);
+.btn-danger {
+  --bs-btn-color: #FFFFFF;
+  --bs-btn-bg: var(--color-danger);
+  --bs-btn-border-color: var(--color-danger);
+  --bs-btn-hover-color: #FFFFFF;
+  --bs-btn-hover-bg: #A10F0F;
+  --bs-btn-hover-border-color: #A10F0F;
+  --bs-btn-focus-shadow-rgb: 194, 19, 19;
+  --bs-btn-active-color: #FFFFFF;
+  --bs-btn-active-bg: #8E0D0D;
+  --bs-btn-active-border-color: #8E0D0D;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
 }
 
-.alert-countdown-bar {
-  height: 100%;
-  width: 100%;
-  background-color: currentColor;
-  opacity: 0.45;
+.btn-outline-danger {
+  --bs-btn-color: var(--color-danger);
+  --bs-btn-bg: var(--color-surface);
+  --bs-btn-border-color: var(--color-danger-border);
+  --bs-btn-hover-color: var(--color-danger);
+  --bs-btn-hover-bg: var(--color-danger-bg);
+  --bs-btn-hover-border-color: var(--color-danger);
+  --bs-btn-focus-shadow-rgb: 194, 19, 19;
+  --bs-btn-active-color: #FFFFFF;
+  --bs-btn-active-bg: var(--color-danger);
+  --bs-btn-active-border-color: var(--color-danger);
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+.btn-success {
+  --bs-btn-color: #FFFFFF;
+  --bs-btn-bg: var(--color-success);
+  --bs-btn-border-color: var(--color-success);
+  --bs-btn-hover-color: #FFFFFF;
+  --bs-btn-hover-bg: #118A4E;
+  --bs-btn-hover-border-color: #118A4E;
+  --bs-btn-focus-shadow-rgb: 20, 163, 92;
+  --bs-btn-active-color: #FFFFFF;
+  --bs-btn-active-bg: #0E7843;
+  --bs-btn-active-border-color: #0E7843;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+.btn-outline-success {
+  --bs-btn-color: var(--color-success-text);
+  --bs-btn-bg: var(--color-surface);
+  --bs-btn-border-color: var(--color-success-border);
+  --bs-btn-hover-color: var(--color-success-text);
+  --bs-btn-hover-bg: var(--color-success-bg);
+  --bs-btn-hover-border-color: var(--color-success);
+  --bs-btn-focus-shadow-rgb: 20, 163, 92;
+  --bs-btn-active-color: #FFFFFF;
+  --bs-btn-active-bg: var(--color-success);
+  --bs-btn-active-border-color: var(--color-success);
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+.btn-warning {
+  --bs-btn-color: var(--color-warning-text);
+  --bs-btn-bg: var(--color-warning-bg);
+  --bs-btn-border-color: var(--color-warning-border);
+  --bs-btn-hover-color: var(--color-warning-text);
+  --bs-btn-hover-bg: #FEF3C7;
+  --bs-btn-hover-border-color: #F59E0B;
+  --bs-btn-focus-shadow-rgb: 146, 64, 14;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+.btn-outline-warning {
+  --bs-btn-color: var(--color-warning-text);
+  --bs-btn-bg: var(--color-surface);
+  --bs-btn-border-color: var(--color-warning-border);
+  --bs-btn-hover-color: var(--color-warning-text);
+  --bs-btn-hover-bg: var(--color-warning-bg);
+  --bs-btn-hover-border-color: var(--color-warning);
+  --bs-btn-focus-shadow-rgb: 146, 64, 14;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+.form-check-input:checked {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.form-check-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(94, 74, 227, 0.18);
 }
