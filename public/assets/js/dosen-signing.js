@@ -196,7 +196,6 @@
         bulkSignForm.dataset.bound = '1';
 
         const btnBulkSignToggle = document.getElementById('btnBulkSignToggle');
-        const bulkBackRow = document.getElementById('bulkBackRow');
         const bulkHeaderCol = document.getElementById('bulkHeaderCol');
         const antreanAksiHeader = document.getElementById('antreanAksiHeader');
         const filterModeInput = document.getElementById('filterModeInput');
@@ -256,7 +255,6 @@
         const BULK_STORAGE_KEY = 'tandaku_bulk_selected_ids_v1';
         const BULK_MODE_KEY = 'tandaku_bulk_mode_active_v1';
         const antreanListCard = antreanTable.closest('.antrean-list-card') || document;
-        const bulkBackLink = document.getElementById('bulkBackLink');
         const queueResetLink = document.getElementById('queueResetLink');
 
         function loadStoredBulkIds() {
@@ -370,12 +368,6 @@
             selectedBulkIds.clear();
         }
 
-        if (bulkBackLink) {
-            bulkBackLink.addEventListener('click', () => {
-                clearStoredBulkIds();
-                selectedBulkIds.clear();
-            });
-        }
         if (queueResetLink) {
             queueResetLink.addEventListener('click', () => {
                 clearStoredBulkIds();
@@ -394,9 +386,6 @@
             antreanTable.classList.toggle('is-bulk-mode', isBulkMode);
             antreanTable.classList.toggle('has-bulk-selection', hasSelection);
 
-            if (bulkBackRow) {
-                bulkBackRow.classList.toggle('d-none', !isBulkMode);
-            }
             if (bulkHeaderCol) {
                 bulkHeaderCol.classList.toggle('d-none', !isBulkMode);
             }

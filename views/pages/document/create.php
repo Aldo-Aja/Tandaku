@@ -75,6 +75,8 @@ $renderSignerOptions = static function (string $selectedId = '') use ($signersLi
         ?>
         <option
             value="<?= e($sid) ?>"
+            data-signer-name="<?= e((string) ($signer['name'] ?? '')) ?>"
+            data-signer-role="<?= e($roleLabel) ?>"
             data-estimate-hours="<?= e($estHours) ?>"
             data-estimate-label="<?= e($estLabel) ?>"
             data-estimate-short="<?= e($estShort) ?>"

@@ -706,3 +706,170 @@
 .template-modal-estimate-summary strong {
   font-weight: 700;
 }
+
+/* ==========================================================================
+   Searchable Signer Combobox (/minta — Pencarian %nama_dosen% & Status Terpilih)
+   ========================================================================== */
+.signer-step-item.is-combobox-open {
+  z-index: 45;
+  border-color: var(--color-primary);
+}
+
+.signer-select-wrapper.is-combobox-ready .signer-dropdown-select {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.signer-combobox-trigger {
+  height: 38px;
+  width: 100%;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text);
+  padding: 0 40px 0 15px;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.signer-combobox-trigger:hover,
+.signer-combobox-trigger:focus-visible {
+  border-color: var(--color-primary);
+  outline: none;
+}
+
+.signer-combobox-trigger.is-placeholder {
+  color: var(--color-text-muted);
+}
+
+.signer-combobox-trigger.is-invalid-field {
+  border-color: var(--color-danger) !important;
+}
+
+.signer-combobox-trigger-text {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.signer-combobox-input {
+  height: 38px;
+  width: 100%;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text);
+  padding: 0 40px 0 15px;
+  outline: none;
+}
+
+.signer-combobox-input::placeholder {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.signer-combobox-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  padding: 6px;
+  max-height: 248px;
+  overflow-y: auto;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.signer-combobox-option {
+  width: 100%;
+  border: none;
+  border-radius: 10px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.signer-combobox-option:hover:not(:disabled),
+.signer-combobox-option.is-highlighted:not(:disabled) {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.signer-combobox-option.is-current {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.signer-combobox-option.is-taken,
+.signer-combobox-option:disabled {
+  background-color: var(--color-bg-app);
+  color: #94A3B8;
+  cursor: not-allowed;
+  opacity: 0.85;
+}
+
+.signer-option-main {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.signer-option-status {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.signer-combobox-option.is-current .signer-option-status {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.signer-combobox-option.is-taken .signer-option-status {
+  background-color: #E2E8F0;
+  color: #64748B;
+}
+
+.signer-combobox-empty {
+  padding: 12px 10px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}

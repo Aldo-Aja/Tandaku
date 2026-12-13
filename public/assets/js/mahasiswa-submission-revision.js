@@ -309,6 +309,321 @@
             });
         }
 
+        const signerComboboxControllers = new WeakMap();
+
+        function scoreSignerQueryMatch(optEl, rawQuery) {
+            const q = String(rawQuery || '').trim().toLowerCase();
+            if (q === '') {
+                return 0;
+            }
+            const fullText = (optEl.textContent || '').trim().toLowerCase();
+            const rawName = (optEl.dataset.signerName || fullText.split(' (')[0] || '').trim().toLowerCase();
+            const rawRole = (optEl.dataset.signerRole || '').trim().toLowerCase();
+
+            const nameIdx = rawName.indexOf(q);
+            if (nameIdx !== -1) {
+                if (nameIdx === 0) {
+                    return 0;
+                }
+                const prevCh = rawName.charAt(nameIdx - 1);
+                if (/[\s.,-]/.test(prevCh)) {
+                    return 100 + nameIdx;
+                }
+                return 500 + nameIdx;
+            }
+            const roleIdx = rawRole.indexOf(q);
+            if (roleIdx !== -1) {
+                return 1000 + roleIdx;
+            }
+            const fullIdx = fullText.indexOf(q);
+            return fullIdx !== -1 ? 1500 + fullIdx : -1;
+        }
+
+        function ensureSignerCombobox(stepEl) {
+            const wrapper = stepEl.querySelector('.signer-select-wrapper');
+            const selectEl = stepEl.querySelector('.signer-dropdown-select');
+            if (!wrapper || !selectEl) {
+                return null;
+            }
+            const existing = signerComboboxControllers.get(stepEl);
+            if (existing) {
+                return existing;
+            }
+
+            wrapper.classList.add('is-combobox-ready');
+            selectEl.tabIndex = -1;
+            selectEl.setAttribute('aria-hidden', 'true');
+
+            const triggerBtn = document.createElement('button');
+            triggerBtn.type = 'button';
+            triggerBtn.className = 'signer-combobox-trigger';
+            triggerBtn.setAttribute('aria-haspopup', 'listbox');
+            triggerBtn.setAttribute('aria-expanded', 'false');
+            const triggerTextSpan = document.createElement('span');
+            triggerTextSpan.className = 'signer-combobox-trigger-text';
+            triggerBtn.appendChild(triggerTextSpan);
+
+            const searchInput = document.createElement('input');
+            searchInput.type = 'text';
+            searchInput.className = 'signer-combobox-input d-none';
+            searchInput.placeholder = 'Ketik nama dosen...';
+            searchInput.autocomplete = 'off';
+            searchInput.setAttribute('aria-label', 'Cari nama dosen penandatangan');
+
+            const menuEl = document.createElement('div');
+            menuEl.className = 'signer-combobox-menu d-none';
+            menuEl.setAttribute('role', 'listbox');
+
+            const chevronEl = wrapper.querySelector('.signer-select-chevron');
+            if (chevronEl) {
+                wrapper.insertBefore(triggerBtn, chevronEl);
+                wrapper.insertBefore(searchInput, chevronEl);
+            } else {
+                wrapper.appendChild(triggerBtn);
+                wrapper.appendChild(searchInput);
+            }
+            wrapper.appendChild(menuEl);
+
+            let isOpen = false;
+            let highlightIdx = -1;
+
+            function getChosenByOtherSteps() {
+                const map = new Map();
+                if (!signerStepsContainer) {
+                    return map;
+                }
+                const allSteps = Array.from(signerStepsContainer.querySelectorAll('.signer-step-item'));
+                allSteps.forEach((otherStep, otherIdx) => {
+                    if (otherStep === stepEl) {
+                        return;
+                    }
+                    const otherSel = otherStep.querySelector('.signer-dropdown-select');
+                    if (otherSel && otherSel.value !== '') {
+                        map.set(otherSel.value, otherIdx + 1);
+                    }
+                });
+                return map;
+            }
+
+            function syncDisplay() {
+                const selectedOpt = selectEl.selectedIndex >= 0 ? selectEl.options[selectEl.selectedIndex] : null;
+                const hasVal = selectEl.value !== '' && selectedOpt;
+                triggerTextSpan.textContent = hasVal
+                    ? selectedOpt.textContent.trim()
+                    : 'Pilih dosen untuk ditanda tangani';
+                triggerBtn.classList.toggle('is-placeholder', !hasVal);
+                triggerBtn.classList.toggle('is-invalid-field', selectEl.classList.contains('is-invalid-field'));
+                if (isOpen) {
+                    renderMenu(searchInput.value);
+                }
+            }
+
+            function renderMenu(query) {
+                menuEl.textContent = '';
+                const chosenMap = getChosenByOtherSteps();
+                const ownVal = selectEl.value;
+                const realOptions = Array.from(selectEl.options)
+                    .map((opt, idx) => ({ opt, idx }))
+                    .filter((item) => item.opt.value !== '');
+
+                const matched = [];
+                realOptions.forEach((item) => {
+                    const score = scoreSignerQueryMatch(item.opt, query);
+                    if (score >= 0) {
+                        matched.push({ opt: item.opt, idx: item.idx, score });
+                    }
+                });
+
+                if (String(query || '').trim() !== '') {
+                    matched.sort((a, b) => (a.score - b.score) || (a.idx - b.idx));
+                }
+
+                if (matched.length === 0) {
+                    const emptyEl = document.createElement('div');
+                    emptyEl.className = 'signer-combobox-empty';
+                    emptyEl.textContent = 'Dosen tidak ditemukan.';
+                    menuEl.appendChild(emptyEl);
+                    highlightIdx = -1;
+                    return;
+                }
+
+                const optionBtns = [];
+                matched.forEach((entry) => {
+                    const optVal = entry.opt.value;
+                    const isCurrent = optVal === ownVal;
+                    const takenStepNum = chosenMap.get(optVal);
+                    const isTaken = Boolean(takenStepNum) && !isCurrent;
+
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'signer-combobox-option';
+                    btn.setAttribute('role', 'option');
+                    btn.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
+                    btn.dataset.value = optVal;
+                    if (isCurrent) {
+                        btn.classList.add('is-current');
+                    }
+                    if (isTaken) {
+                        btn.classList.add('is-taken');
+                        btn.disabled = true;
+                        btn.setAttribute('aria-disabled', 'true');
+                    }
+
+                    const mainSpan = document.createElement('span');
+                    mainSpan.className = 'signer-option-main';
+                    mainSpan.textContent = entry.opt.textContent.trim();
+                    btn.appendChild(mainSpan);
+
+                    if (isCurrent) {
+                        const stSpan = document.createElement('span');
+                        stSpan.className = 'signer-option-status';
+                        stSpan.textContent = 'Dipilih';
+                        btn.appendChild(stSpan);
+                    } else if (isTaken) {
+                        const stSpan = document.createElement('span');
+                        stSpan.className = 'signer-option-status';
+                        stSpan.textContent = `Urutan ${takenStepNum}`;
+                        btn.appendChild(stSpan);
+                    }
+
+                    btn.addEventListener('mousedown', (ev) => {
+                        ev.preventDefault();
+                    });
+                    btn.addEventListener('click', () => {
+                        if (isTaken) {
+                            return;
+                        }
+                        selectEl.value = optVal;
+                        closeSearch(true);
+                        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+
+                    menuEl.appendChild(btn);
+                    if (!isTaken) {
+                        optionBtns.push(btn);
+                    }
+                });
+
+                highlightIdx = optionBtns.length > 0 ? 0 : -1;
+                if (highlightIdx === 0 && optionBtns[0]) {
+                    optionBtns[0].classList.add('is-highlighted');
+                }
+            }
+
+            function openSearch(initialText) {
+                if (signerStepsContainer) {
+                    signerStepsContainer.querySelectorAll('.signer-step-item').forEach((otherStep) => {
+                        if (otherStep !== stepEl) {
+                            const ctrl = signerComboboxControllers.get(otherStep);
+                            if (ctrl) {
+                                ctrl.close(false);
+                            }
+                        }
+                    });
+                }
+                isOpen = true;
+                stepEl.classList.add('is-combobox-open');
+                triggerBtn.classList.add('d-none');
+                triggerBtn.setAttribute('aria-expanded', 'true');
+                searchInput.classList.remove('d-none');
+                searchInput.value = typeof initialText === 'string' ? initialText : '';
+                menuEl.classList.remove('d-none');
+                renderMenu(searchInput.value);
+                searchInput.focus();
+            }
+
+            function closeSearch(restoreFocusToTrigger) {
+                if (!isOpen) {
+                    return;
+                }
+                isOpen = false;
+                stepEl.classList.remove('is-combobox-open');
+                searchInput.classList.add('d-none');
+                searchInput.value = '';
+                menuEl.classList.add('d-none');
+                triggerBtn.classList.remove('d-none');
+                triggerBtn.setAttribute('aria-expanded', 'false');
+                syncDisplay();
+                if (restoreFocusToTrigger) {
+                    triggerBtn.focus();
+                }
+            }
+
+            triggerBtn.addEventListener('click', () => {
+                openSearch('');
+            });
+
+            triggerBtn.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openSearch('');
+                } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                    e.preventDefault();
+                    openSearch(e.key);
+                }
+            });
+
+            searchInput.addEventListener('input', () => {
+                renderMenu(searchInput.value);
+            });
+
+            searchInput.addEventListener('keydown', (e) => {
+                const enabledOpts = Array.from(menuEl.querySelectorAll('.signer-combobox-option:not(:disabled)'));
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeSearch(true);
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (enabledOpts.length > 0) {
+                        highlightIdx = (highlightIdx + 1) % enabledOpts.length;
+                        enabledOpts.forEach((b, i) => b.classList.toggle('is-highlighted', i === highlightIdx));
+                        enabledOpts[highlightIdx].scrollIntoView({ block: 'nearest' });
+                    }
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (enabledOpts.length > 0) {
+                        highlightIdx = highlightIdx <= 0 ? enabledOpts.length - 1 : highlightIdx - 1;
+                        enabledOpts.forEach((b, i) => b.classList.toggle('is-highlighted', i === highlightIdx));
+                        enabledOpts[highlightIdx].scrollIntoView({ block: 'nearest' });
+                    }
+                } else if (e.key === 'Enter') {
+                    if (enabledOpts.length > 0) {
+                        e.preventDefault();
+                        const targetBtn = enabledOpts[highlightIdx >= 0 ? highlightIdx : 0] || enabledOpts[0];
+                        if (targetBtn) {
+                            targetBtn.click();
+                        }
+                    }
+                }
+            });
+
+            searchInput.addEventListener('blur', () => {
+                setTimeout(() => {
+                    if (isOpen && document.activeElement !== searchInput && !menuEl.contains(document.activeElement)) {
+                        closeSearch(false);
+                    }
+                }, 120);
+            });
+
+            document.addEventListener('click', (e) => {
+                if (isOpen && !stepEl.contains(e.target)) {
+                    closeSearch(false);
+                }
+            });
+
+            const controller = {
+                triggerBtn,
+                searchInput,
+                menuEl,
+                syncDisplay,
+                open: openSearch,
+                close: closeSearch,
+            };
+            signerComboboxControllers.set(stepEl, controller);
+            syncDisplay();
+            return controller;
+        }
+
         function syncSignerControls() {
             if (!signerStepsContainer) {
                 return;
@@ -352,6 +667,11 @@
                         }
                         opt.disabled = opt.value !== ownValue && chosenValues.includes(opt.value);
                     });
+                }
+
+                const comboCtrl = ensureSignerCombobox(stepEl);
+                if (comboCtrl) {
+                    comboCtrl.syncDisplay();
                 }
 
                 const removeBtn = stepEl.querySelector('.btn-remove-step');
@@ -507,10 +827,15 @@
         }
 
         function bindStepEvents(stepEl) {
+            ensureSignerCombobox(stepEl);
             const selectEl = stepEl.querySelector('.signer-dropdown-select');
             if (selectEl) {
                 selectEl.addEventListener('change', () => {
                     clearFieldError(signerError, selectEl);
+                    const ctrl = signerComboboxControllers.get(stepEl);
+                    if (ctrl && ctrl.triggerBtn) {
+                        ctrl.triggerBtn.classList.remove('is-invalid-field');
+                    }
                     syncSignerControls();
                 });
             }
@@ -557,8 +882,11 @@
                 bindStepEvents(newStep);
                 syncSignerControls();
 
+                const newCombo = signerComboboxControllers.get(newStep);
                 const newSelect = newStep.querySelector('.signer-dropdown-select');
-                if (newSelect) {
+                if (newCombo && newCombo.triggerBtn) {
+                    newCombo.triggerBtn.focus();
+                } else if (newSelect) {
                     newSelect.focus();
                 }
             });
@@ -617,13 +945,21 @@
                 }
             });
 
+            if (emptySelect || duplicateSelect) {
+                syncSignerControls();
+            }
+
             if (emptySelect) {
                 showFieldError(signerError, null, 'Harap pilih penandatangan untuk setiap urutan yang ditambahkan.');
-                firstInvalidFocus = firstInvalidFocus || emptySelect;
+                const emptyStep = emptySelect.closest('.signer-step-item');
+                const emptyCtrl = emptyStep ? signerComboboxControllers.get(emptyStep) : null;
+                firstInvalidFocus = firstInvalidFocus || (emptyCtrl ? emptyCtrl.triggerBtn : emptySelect);
                 hasError = true;
             } else if (duplicateSelect) {
                 showFieldError(signerError, null, 'Setiap urutan penandatangan harus dipilih untuk orang yang berbeda.');
-                firstInvalidFocus = firstInvalidFocus || duplicateSelect;
+                const dupStep = duplicateSelect.closest('.signer-step-item');
+                const dupCtrl = dupStep ? signerComboboxControllers.get(dupStep) : null;
+                firstInvalidFocus = firstInvalidFocus || (dupCtrl ? dupCtrl.triggerBtn : duplicateSelect);
                 hasError = true;
             } else {
                 clearFieldError(signerError, null);

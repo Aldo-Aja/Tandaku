@@ -406,19 +406,6 @@ $statusOptions = [
     <div class="page-header-strip antrean-header-strip mb-4">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3">
             <div>
-                <div class="signing-back-row <?= $isBulkMode ? '' : 'd-none' ?>" id="bulkBackRow">
-                    <a href="/pengesahan" class="signing-back-link" id="bulkBackLink">
-                        <img
-                            src="/assets/images/icon_back_chevron.svg"
-                            alt=""
-                            width="6.92627"
-                            height="12.0525"
-                            class="signing-back-chevron"
-                            aria-hidden="true"
-                        >
-                        <span>Semua Antrean</span>
-                    </a>
-                </div>
                 <h1 class="page-title antrean-page-title mb-1">Antrean Dokumen</h1>
                 <p class="page-subtitle mb-0"><?= e($userName ?? 'Pengguna') ?> | Jurusan Teknik Informatika &amp; Komputer PNJ</p>
             </div>
