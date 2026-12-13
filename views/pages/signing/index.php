@@ -392,10 +392,11 @@ $signableCount = count(array_filter(
 $bulkBtnDisabled = ($signableCount === 0 && !$isBulkMode);
 
 $statusOptions = [
-    'MENUNGGU TTD' => 'Menunggu TTD',
-    'PERLU REVISI' => 'Perlu Revisi',
-    'DIPROSES'     => 'Diproses',
-    'SELESAI'      => 'Selesai',
+    'MENUNGGU TTD'         => 'Menunggu TTD',
+    'SUDAH DITANDATANGANI' => 'Sudah Ditandatangani',
+    'PERLU REVISI'         => 'Perlu Revisi',
+    'DIPROSES'             => 'Diproses',
+    'SELESAI'              => 'Selesai',
 ];
 ?>
 <div class="document-page antrean-dosen-page">

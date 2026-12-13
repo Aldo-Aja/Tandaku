@@ -77,9 +77,35 @@ document.addEventListener('DOMContentLoaded', () => {
       prevBtn.type = 'button';
       prevBtn.className = 'mhs-dp-nav-btn';
       prevBtn.setAttribute('aria-label', 'Bulan sebelumnya');
+      const attrMinIso = String(wrap.getAttribute('data-dp-min') || '').trim();
+      const attrMaxIso = String(wrap.getAttribute('data-dp-max') || '').trim();
+      const pairedFromInput = form && (hiddenInput.name === 'date_to' || hiddenInput.name === 'valid_until')
+        ? form.querySelector(hiddenInput.name === 'date_to' ? 'input[name="date_from"]' : 'input[name="valid_from"]')
+        : null;
+      const pairedToInput = form && (hiddenInput.name === 'date_from' || hiddenInput.name === 'valid_from')
+        ? form.querySelector(hiddenInput.name === 'date_from' ? 'input[name="date_to"]' : 'input[name="valid_until"]')
+        : null;
+      const pairedMinIso = pairedFromInput && /^\d{4}-\d{2}-\d{2}$/.test(pairedFromInput.value) ? pairedFromInput.value : '';
+      const pairedMaxIso = pairedToInput && /^\d{4}-\d{2}-\d{2}$/.test(pairedToInput.value) ? pairedToInput.value : '';
+      const effectiveMinIso = attrMinIso !== '' && pairedMinIso !== '' ? (attrMinIso > pairedMinIso ? attrMinIso : pairedMinIso) : (attrMinIso || pairedMinIso);
+      const effectiveMaxIso = attrMaxIso !== '' && pairedMaxIso !== '' ? (attrMaxIso < pairedMaxIso ? attrMaxIso : pairedMaxIso) : (attrMaxIso || pairedMaxIso);
+
+      const prevMonthLastDate = new Date(viewYear, viewMonth, 0);
+      const prevMonthLastIso = `${prevMonthLastDate.getFullYear()}-${pad2(prevMonthLastDate.getMonth() + 1)}-${pad2(prevMonthLastDate.getDate())}`;
+      const nextMonthFirstDate = new Date(viewYear, viewMonth + 1, 1);
+      const nextMonthFirstIso = `${nextMonthFirstDate.getFullYear()}-${pad2(nextMonthFirstDate.getMonth() + 1)}-${pad2(nextMonthFirstDate.getDate())}`;
+      const prevDisabled = effectiveMinIso !== '' && prevMonthLastIso < effectiveMinIso;
+      const nextDisabled = effectiveMaxIso !== '' && nextMonthFirstIso > effectiveMaxIso;
+
       prevBtn.innerHTML = '<i class="fa-solid fa-chevron-left" aria-hidden="true"></i>';
+      if (prevDisabled) {
+        prevBtn.disabled = true;
+        prevBtn.style.opacity = '0.35';
+        prevBtn.style.cursor = 'not-allowed';
+      }
       prevBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (prevDisabled) return;
         viewMonth -= 1;
         if (viewMonth < 0) {
           viewMonth = 11;
@@ -97,8 +123,14 @@ document.addEventListener('DOMContentLoaded', () => {
       nextBtn.className = 'mhs-dp-nav-btn';
       nextBtn.setAttribute('aria-label', 'Bulan berikutnya');
       nextBtn.innerHTML = '<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>';
+      if (nextDisabled) {
+        nextBtn.disabled = true;
+        nextBtn.style.opacity = '0.35';
+        nextBtn.style.cursor = 'not-allowed';
+      }
       nextBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (nextDisabled) return;
         viewMonth += 1;
         if (viewMonth > 11) {
           viewMonth = 0;
@@ -133,10 +165,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const today = new Date();
       const todayIso = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
       const currentSelected = hiddenInput.value || '';
-      const pairedFromInput = form && hiddenInput.name === 'date_to' ? form.querySelector('input[name="date_from"]') : null;
-      const pairedToInput = form && hiddenInput.name === 'date_from' ? form.querySelector('input[name="date_to"]') : null;
-      const effectiveMinIso = pairedFromInput && /^\d{4}-\d{2}-\d{2}$/.test(pairedFromInput.value) ? pairedFromInput.value : '';
-      const effectiveMaxIso = pairedToInput && /^\d{4}-\d{2}-\d{2}$/.test(pairedToInput.value) ? pairedToInput.value : '';
 
       for (let i = 0; i < firstDayOfMonth; i++) {
         const dayNum = prevMonthDays - firstDayOfMonth + 1 + i;

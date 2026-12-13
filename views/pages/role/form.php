@@ -417,7 +417,7 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                     </h2>
                     <p class="role-form-section-desc">
                         <?php if ($isDosen): ?>
-                            Opsional. Jabatan digunakan untuk memetakan tahap tanda tangan berjenjang (mis. Dosen Pembimbing, Koordinator Prodi, Ketua Jurusan TIK).
+                            Opsional. Pilih jabatan dosen untuk memetakan tahap tanda tangan berjenjang (Ketua Jurusan, Sekretaris Jurusan, Admin Jurusan, Kepala Program Studi, Admin, atau Dosen Biasa).
                         <?php else: ?>
                             Wajib diisi untuk Mahasiswa Berpangkat. Wewenang tanda tangan kemahasiswaan aktif selama tanggal berlaku masih berjalan.
                         <?php endif; ?>
@@ -431,18 +431,60 @@ $showPositionFields = ($isDosen || (!$isAdminGroup && $currentRole === 'mahasisw
                                     <span class="text-danger" id="positionRequiredStar" aria-hidden="true">*</span>
                                 <?php endif; ?>
                             </label>
-                            <input
-                                type="text"
-                                name="position_name"
-                                id="positionName"
-                                class="form-control role-field-control <?= $err('position_name') !== '' ? 'is-invalid' : '' ?>"
-                                value="<?= e($val('position_name')) ?>"
-                                placeholder="<?= e($isDosen ? 'Contoh: Dosen Pembimbing / Koordinator Prodi' : 'Contoh: Ketua Himpunan Mahasiswa TIK') ?>"
-                                minlength="2"
-                                maxlength="255"
-                                <?= (!$isDosen && $currentRole === 'mahasiswa_berpangkat') ? 'required' : '' ?>
-                                <?= $err('position_name') !== '' ? 'aria-invalid="true" aria-describedby="err_position_name"' : '' ?>
-                            >
+                            <?php if ($isDosen):
+                                $rawDosenPos = trim($val('position_name'));
+                                $normalizedDosenPos = \App\Models\User::normalizeAllowedDosenPosition($rawDosenPos);
+                                $isPresetDosenPos = ($normalizedDosenPos !== '' && in_array($normalizedDosenPos, \App\Models\User::ALLOWED_DOSEN_POSITIONS, true));
+                                $isCustomDosenPos = ($rawDosenPos !== '' && !$isPresetDosenPos);
+                                $selectDosenVal = $isCustomDosenPos ? '__custom__' : ($isPresetDosenPos ? $normalizedDosenPos : '');
+                                $resolvedDosenVal = $isCustomDosenPos ? $rawDosenPos : ($isPresetDosenPos ? $normalizedDosenPos : '');
+                            ?>
+                                <input
+                                    type="hidden"
+                                    name="position_name"
+                                    id="positionName"
+                                    value="<?= e($resolvedDosenVal) ?>"
+                                >
+                                <select
+                                    id="dosenPositionSelect"
+                                    class="form-select role-field-control <?= $err('position_name') !== '' ? 'is-invalid' : '' ?>"
+                                    <?= $err('position_name') !== '' ? 'aria-invalid="true" aria-describedby="err_position_name"' : '' ?>
+                                >
+                                    <option value="">-- Pilih Jabatan Dosen --</option>
+                                    <?php foreach (\App\Models\User::ALLOWED_DOSEN_POSITIONS as $optPos): ?>
+                                        <option value="<?= e($optPos) ?>" <?= $selectDosenVal === $optPos ? 'selected' : '' ?>>
+                                            <?= e($optPos) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                    <option value="__custom__" <?= $isCustomDosenPos ? 'selected' : '' ?>>
+                                        Lainnya (Ketik Sendiri)...
+                                    </option>
+                                </select>
+                                <input
+                                    type="text"
+                                    name="position_name_custom"
+                                    id="dosenPositionCustomInput"
+                                    class="form-control role-field-control mt-2 <?= $isCustomDosenPos ? '' : 'd-none' ?> <?= $err('position_name') !== '' ? 'is-invalid' : '' ?>"
+                                    value="<?= e($isCustomDosenPos ? $rawDosenPos : '') ?>"
+                                    placeholder="Ketik nama jabatan dosen (mis. Kepala Lab Jaringan)"
+                                    minlength="2"
+                                    maxlength="255"
+                                    aria-label="Nama jabatan dosen lainnya"
+                                >
+                            <?php else: ?>
+                                <input
+                                    type="text"
+                                    name="position_name"
+                                    id="positionName"
+                                    class="form-control role-field-control <?= $err('position_name') !== '' ? 'is-invalid' : '' ?>"
+                                    value="<?= e($val('position_name')) ?>"
+                                    placeholder="Contoh: Ketua Himpunan Mahasiswa TIK"
+                                    minlength="2"
+                                    maxlength="255"
+                                    <?= ($currentRole === 'mahasiswa_berpangkat') ? 'required' : '' ?>
+                                    <?= $err('position_name') !== '' ? 'aria-invalid="true" aria-describedby="err_position_name"' : '' ?>
+                                >
+                            <?php endif; ?>
                             <?php if ($err('position_name') !== ''): ?>
                                 <div id="err_position_name" class="role-field-error" role="alert"><?= e($err('position_name')) ?></div>
                             <?php endif; ?>

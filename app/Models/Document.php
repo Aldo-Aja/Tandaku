@@ -1933,7 +1933,8 @@ class Document
         bool $prioritizePendingQueue = false
     ): array {
         $statusFilter = strtoupper(self::scalarString($query['status'] ?? ''));
-        if (!in_array($statusFilter, self::ALLOWED_STATUSES, true)) {
+        $allowedStatusFilters = array_merge(self::ALLOWED_STATUSES, ['SUDAH DITANDATANGANI']);
+        if (!in_array($statusFilter, $allowedStatusFilters, true)) {
             $statusFilter = '';
         }
 
@@ -1966,8 +1967,20 @@ class Document
             $searchLower,
             $useSignedField
         ): bool {
-            if ($statusFilter !== '' && strtoupper((string) ($doc['status'] ?? '')) !== $statusFilter) {
-                return false;
+            if ($statusFilter !== '') {
+                $rawStatus = strtoupper((string) ($doc['status'] ?? ''));
+                $dispStatus = strtoupper((string) ($doc['display_status'] ?? $rawStatus));
+                if ($statusFilter === 'SUDAH DITANDATANGANI') {
+                    if (empty($doc['viewer_has_signed']) && $dispStatus !== 'SUDAH DITANDATANGANI') {
+                        return false;
+                    }
+                } elseif ($statusFilter === 'MENUNGGU TTD') {
+                    if ($rawStatus !== 'MENUNGGU TTD' || $dispStatus === 'SUDAH DITANDATANGANI') {
+                        return false;
+                    }
+                } elseif ($rawStatus !== $statusFilter) {
+                    return false;
+                }
             }
 
             if ($categoryFilter !== '' && (string) ($doc['category'] ?? '') !== $categoryFilter) {

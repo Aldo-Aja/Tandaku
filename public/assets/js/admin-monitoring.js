@@ -132,13 +132,55 @@
                 var header = document.createElement('div');
                 header.className = 'admin-dp-header';
 
+                var parentForm = container.closest('form');
+                var attrMinIso = String(container.getAttribute('data-dp-min') || '').trim();
+                var attrMaxIso = String(container.getAttribute('data-dp-max') || '').trim();
+                var pairedMinIso = '';
+                var pairedMaxIso = '';
+                if (parentForm) {
+                    var pairFrom = null;
+                    var pairTo = null;
+                    if (hiddenInput.name === 'date_to') {
+                        pairFrom = parentForm.querySelector('input[name="date_from"]');
+                    } else if (hiddenInput.name === 'date_from') {
+                        pairTo = parentForm.querySelector('input[name="date_to"]');
+                    } else if (hiddenInput.name === 'valid_until') {
+                        pairFrom = parentForm.querySelector('input[name="valid_from"]');
+                    } else if (hiddenInput.name === 'valid_from') {
+                        pairTo = parentForm.querySelector('input[name="valid_until"]');
+                    }
+                    if (pairFrom && /^\d{4}-\d{2}-\d{2}$/.test(pairFrom.value)) {
+                        pairedMinIso = pairFrom.value;
+                    }
+                    if (pairTo && /^\d{4}-\d{2}-\d{2}$/.test(pairTo.value)) {
+                        pairedMaxIso = pairTo.value;
+                    }
+                }
+                var effectiveMinIso = attrMinIso !== '' && pairedMinIso !== ''
+                    ? (attrMinIso > pairedMinIso ? attrMinIso : pairedMinIso)
+                    : (attrMinIso || pairedMinIso);
+                var effectiveMaxIso = attrMaxIso !== '' && pairedMaxIso !== ''
+                    ? (attrMaxIso < pairedMaxIso ? attrMaxIso : pairedMaxIso)
+                    : (attrMaxIso || pairedMaxIso);
+
+                var prevMonthLastIso = toIsoDate(new Date(viewYear, viewMonth, 0));
+                var nextMonthFirstIso = toIsoDate(new Date(viewYear, viewMonth + 1, 1));
+                var prevDisabled = effectiveMinIso !== '' && prevMonthLastIso < effectiveMinIso;
+                var nextDisabled = effectiveMaxIso !== '' && nextMonthFirstIso > effectiveMaxIso;
+
                 var prevBtn = document.createElement('button');
                 prevBtn.type = 'button';
                 prevBtn.className = 'admin-dp-nav-btn';
                 prevBtn.setAttribute('aria-label', 'Bulan sebelumnya');
                 prevBtn.textContent = '\u2039';
+                if (prevDisabled) {
+                    prevBtn.disabled = true;
+                    prevBtn.style.opacity = '0.35';
+                    prevBtn.style.cursor = 'not-allowed';
+                }
                 prevBtn.addEventListener('click', function (e) {
                     e.stopPropagation();
+                    if (prevDisabled) return;
                     viewMonth -= 1;
                     if (viewMonth < 0) {
                         viewMonth = 11;
@@ -156,8 +198,14 @@
                 nextBtn.className = 'admin-dp-nav-btn';
                 nextBtn.setAttribute('aria-label', 'Bulan berikutnya');
                 nextBtn.textContent = '\u203A';
+                if (nextDisabled) {
+                    nextBtn.disabled = true;
+                    nextBtn.style.opacity = '0.35';
+                    nextBtn.style.cursor = 'not-allowed';
+                }
                 nextBtn.addEventListener('click', function (e) {
                     e.stopPropagation();
+                    if (nextDisabled) return;
                     viewMonth += 1;
                     if (viewMonth > 11) {
                         viewMonth = 0;
@@ -192,28 +240,6 @@
 
                 var todayIso = toIsoDate(new Date());
                 var selectedIso = selectedDate ? toIsoDate(selectedDate) : '';
-                var parentForm = container.closest('form');
-                var effectiveMinIso = '';
-                var effectiveMaxIso = '';
-                if (parentForm) {
-                    var pairFrom = null;
-                    var pairTo = null;
-                    if (hiddenInput.name === 'date_to') {
-                        pairFrom = parentForm.querySelector('input[name="date_from"]');
-                    } else if (hiddenInput.name === 'date_from') {
-                        pairTo = parentForm.querySelector('input[name="date_to"]');
-                    } else if (hiddenInput.name === 'valid_until') {
-                        pairFrom = parentForm.querySelector('input[name="valid_from"]');
-                    } else if (hiddenInput.name === 'valid_from') {
-                        pairTo = parentForm.querySelector('input[name="valid_until"]');
-                    }
-                    if (pairFrom && /^\d{4}-\d{2}-\d{2}$/.test(pairFrom.value)) {
-                        effectiveMinIso = pairFrom.value;
-                    }
-                    if (pairTo && /^\d{4}-\d{2}-\d{2}$/.test(pairTo.value)) {
-                        effectiveMaxIso = pairTo.value;
-                    }
-                }
 
                 // Leading days from previous month
                 for (var i = firstDayOfMonth - 1; i >= 0; i--) {

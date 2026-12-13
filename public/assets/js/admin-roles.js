@@ -133,6 +133,38 @@ document.addEventListener('DOMContentLoaded', function () {
     syncRolePositionUI();
   }
 
+  /* 2b. Dropdown Jabatan Dosen + Opsi Ketik Sendiri */
+  var dosenPosSelect = document.getElementById('dosenPositionSelect');
+  var dosenPosCustom = document.getElementById('dosenPositionCustomInput');
+  if (dosenPosSelect && positionName) {
+    var syncDosenPositionValue = function (shouldFocusCustom) {
+      var isCustom = dosenPosSelect.value === '__custom__';
+      if (dosenPosCustom) {
+        dosenPosCustom.classList.toggle('d-none', !isCustom);
+        if (isCustom) {
+          positionName.value = (dosenPosCustom.value || '').trim();
+          if (shouldFocusCustom) {
+            dosenPosCustom.focus();
+          }
+        } else {
+          dosenPosCustom.value = '';
+          positionName.value = (dosenPosSelect.value || '').trim();
+        }
+      } else {
+        positionName.value = isCustom ? '' : (dosenPosSelect.value || '').trim();
+      }
+    };
+    dosenPosSelect.addEventListener('change', function () {
+      syncDosenPositionValue(true);
+    });
+    if (dosenPosCustom) {
+      dosenPosCustom.addEventListener('input', function () {
+        syncDosenPositionValue(false);
+      });
+    }
+    syncDosenPositionValue(false);
+  }
+
   /* 3. Toggle Visibilitas Password & Verifikasi Password */
   document.querySelectorAll('.role-toggle-secret').forEach(function (btn) {
     btn.addEventListener('click', function () {

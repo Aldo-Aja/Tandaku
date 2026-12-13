@@ -97,13 +97,37 @@ document.addEventListener('DOMContentLoaded', function () {
       var header = document.createElement('div');
       header.className = 'dosen-dp-header';
 
+      var pairedFrom = form && (hiddenInput.name === 'date_to' || hiddenInput.name === 'valid_until')
+        ? form.querySelector(hiddenInput.name === 'date_to' ? 'input[name="date_from"]' : 'input[name="valid_from"]')
+        : null;
+      var pairedTo = form && (hiddenInput.name === 'date_from' || hiddenInput.name === 'valid_from')
+        ? form.querySelector(hiddenInput.name === 'date_from' ? 'input[name="date_to"]' : 'input[name="valid_until"]')
+        : null;
+      var pairedMinIso = pairedFrom && /^\d{4}-\d{2}-\d{2}$/.test(pairedFrom.value) ? pairedFrom.value : '';
+      var pairedMaxIso = pairedTo && /^\d{4}-\d{2}-\d{2}$/.test(pairedTo.value) ? pairedTo.value : '';
+      var effectiveMinIso = minIso !== '' && pairedMinIso !== '' ? (minIso > pairedMinIso ? minIso : pairedMinIso) : (minIso || pairedMinIso);
+      var effectiveMaxIso = maxIso !== '' && pairedMaxIso !== '' ? (maxIso < pairedMaxIso ? maxIso : pairedMaxIso) : (maxIso || pairedMaxIso);
+
+      var prevMonthLastD = new Date(viewYear, viewMonth, 0);
+      var prevMonthLastIso = prevMonthLastD.getFullYear() + '-' + pad2(prevMonthLastD.getMonth() + 1) + '-' + pad2(prevMonthLastD.getDate());
+      var nextMonthFirstD = new Date(viewYear, viewMonth + 1, 1);
+      var nextMonthFirstIso = nextMonthFirstD.getFullYear() + '-' + pad2(nextMonthFirstD.getMonth() + 1) + '-' + pad2(nextMonthFirstD.getDate());
+      var prevDisabled = effectiveMinIso !== '' && prevMonthLastIso < effectiveMinIso;
+      var nextDisabled = effectiveMaxIso !== '' && nextMonthFirstIso > effectiveMaxIso;
+
       var prevBtn = document.createElement('button');
       prevBtn.type = 'button';
       prevBtn.className = 'dosen-dp-nav-btn';
       prevBtn.setAttribute('aria-label', 'Bulan sebelumnya');
       prevBtn.innerHTML = '<i class="fa-solid fa-chevron-left" aria-hidden="true"></i>';
+      if (prevDisabled) {
+        prevBtn.disabled = true;
+        prevBtn.style.opacity = '0.35';
+        prevBtn.style.cursor = 'not-allowed';
+      }
       prevBtn.addEventListener('click', function (e) {
         e.stopPropagation();
+        if (prevDisabled) return;
         viewMonth -= 1;
         if (viewMonth < 0) {
           viewMonth = 11;
@@ -121,8 +145,14 @@ document.addEventListener('DOMContentLoaded', function () {
       nextBtn.className = 'dosen-dp-nav-btn';
       nextBtn.setAttribute('aria-label', 'Bulan berikutnya');
       nextBtn.innerHTML = '<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>';
+      if (nextDisabled) {
+        nextBtn.disabled = true;
+        nextBtn.style.opacity = '0.35';
+        nextBtn.style.cursor = 'not-allowed';
+      }
       nextBtn.addEventListener('click', function (e) {
         e.stopPropagation();
+        if (nextDisabled) return;
         viewMonth += 1;
         if (viewMonth > 11) {
           viewMonth = 0;
@@ -155,12 +185,6 @@ document.addEventListener('DOMContentLoaded', function () {
       var today = new Date();
       var todayIso = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
       var currentSelected = hiddenInput.value || '';
-      var pairedFrom = form && hiddenInput.name === 'date_to' ? form.querySelector('input[name="date_from"]') : null;
-      var pairedTo = form && hiddenInput.name === 'date_from' ? form.querySelector('input[name="date_to"]') : null;
-      var pairedMinIso = pairedFrom && /^\d{4}-\d{2}-\d{2}$/.test(pairedFrom.value) ? pairedFrom.value : '';
-      var pairedMaxIso = pairedTo && /^\d{4}-\d{2}-\d{2}$/.test(pairedTo.value) ? pairedTo.value : '';
-      var effectiveMinIso = minIso !== '' && pairedMinIso !== '' ? (minIso > pairedMinIso ? minIso : pairedMinIso) : (minIso || pairedMinIso);
-      var effectiveMaxIso = maxIso !== '' && pairedMaxIso !== '' ? (maxIso < pairedMaxIso ? maxIso : pairedMaxIso) : (maxIso || pairedMaxIso);
 
       for (var i = 0; i < firstDayOfMonth; i++) {
         var prevDayBtn = document.createElement('button');

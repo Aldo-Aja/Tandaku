@@ -569,7 +569,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
-  box-shadow:none;
+  box-shadow: none;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
 
@@ -675,7 +675,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
 .input-field-custom {
   border: none !important;
   outline: none !important;
-  box-shadow:none !important;
+  box-shadow: none !important;
   background: transparent;
   width: 100%;
   font-size: 14px;
@@ -687,7 +687,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
 .input-field-custom:focus,
 .input-field-custom:focus-visible {
   outline: none !important;
-  box-shadow:none !important;
+  box-shadow: none !important;
   border: none !important;
 }
 
@@ -1298,7 +1298,7 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   flex-wrap: wrap;
 }
 
-.page-header-with-search > :first-child {
+.page-header-with-search> :first-child {
   min-width: 0;
   flex: 1 1 280px;
 }
@@ -1867,7 +1867,7 @@ table .role-status-badge {
   padding: 0 !important;
   min-width: 0 !important;
   border-radius: 0 !important;
-  box-shadow:none !important;
+  box-shadow: none !important;
 }
 
 /* Responsive Tablet & Mobile */
@@ -2044,7 +2044,7 @@ table .role-status-badge {
     line-height: 1.4;
   }
 
-  .page-header-with-search > :first-child {
+  .page-header-with-search> :first-child {
     flex: 1 1 180px;
     min-width: 0;
   }
@@ -2867,12 +2867,12 @@ table .role-status-badge {
   flex-direction: column;
 }
 
-.document-table-responsive > .document-table:has(.document-empty-cell) {
+.document-table-responsive>.document-table:has(.document-empty-cell) {
   flex: 1 1 auto;
   height: 100%;
 }
 
-.document-table-responsive > .document-table tbody tr:has(.document-empty-cell) {
+.document-table-responsive>.document-table tbody tr:has(.document-empty-cell) {
   height: 100%;
 }
 
@@ -3176,10 +3176,25 @@ table .role-status-badge {
   flex-shrink: 0;
 }
 
-.metric-icon-badge.is-purple  { background-color: var(--color-primary-soft); color: #5E4AE3; }
-.metric-icon-badge.is-amber   { background-color: var(--color-warning-bg); color: var(--color-warning); }
-.metric-icon-badge.is-rose    { background-color: var(--color-danger-bg); color: var(--color-danger); }
-.metric-icon-badge.is-emerald { background-color: var(--color-success-bg); color: var(--color-success); }
+.metric-icon-badge.is-purple {
+  background-color: var(--color-primary-soft);
+  color: #5E4AE3;
+}
+
+.metric-icon-badge.is-amber {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.metric-icon-badge.is-rose {
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.metric-icon-badge.is-emerald {
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
+}
 
 .summary-card-sub {
   font-size: 12px;
@@ -6093,7 +6108,7 @@ table .role-status-badge {
   color: var(--color-text-muted);
   cursor: not-allowed;
   opacity: 0.72;
-  box-shadow:none;
+  box-shadow: none;
 }
 
 .btn-master-primary-sm:disabled,
@@ -6104,7 +6119,7 @@ table .role-status-badge {
   opacity: 0.55;
   cursor: not-allowed;
   pointer-events: none;
-  box-shadow:none;
+  box-shadow: none;
 }
 
 .pin-lockout-countdown {
@@ -6767,4 +6782,140 @@ table .role-status-badge {
 .form-select,
 .form-select:focus {
   box-shadow: none !important;
+}
+
+/* ==========================================================================
+   Full-Height Main Cards — Kartu utama mengisi penuh sampai bawah viewport
+   di seluruh halaman (baik saat berisi data maupun saat kosong / blank)
+   ========================================================================== */
+@media (min-width: 992px) {
+  .app-content-container {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app-content-container > .d-none.d-md-block {
+    display: flex !important;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .app-content-container > .dashboard-page,
+  .app-content-container > .document-page,
+  .app-content-container > .antrean-page,
+  .app-content-container > .revision-page,
+  .app-content-container > .notif-page,
+  .app-content-container > .role-page,
+  .app-content-container > .audit-page,
+  .app-content-container > .template-page,
+  .app-content-container > .tracking-page,
+  .app-content-container > .d-none.d-md-block > .dashboard-page {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .dashboard-table-card,
+  .document-list-card,
+  .revision-empty-card,
+  .role-list-card,
+  .audit-table-card {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 460px;
+  }
+
+  .document-list-card:has(.document-empty-cell),
+  .document-list-card:has(.empty-state-wrapper) {
+    min-height: 460px;
+  }
+
+  .dashboard-table-card > .table-responsive,
+  .document-list-card > .table-responsive,
+  .dashboard-table-card > .empty-state-slot,
+  .document-list-card > .empty-state-slot,
+  .dashboard-table-card > .template-empty-wrap,
+  .revision-empty-card > .template-empty-wrap,
+  .dashboard-table-card > #bulkSignForm,
+  .dashboard-table-card > #bulkSignForm > .table-responsive,
+  .dashboard-table-card > #bulkSignForm > .empty-state-slot {
+    flex: 1 1 auto;
+  }
+
+  .dashboard-table-card .empty-state-slot,
+  .dashboard-table-card .template-empty-wrap,
+  .revision-empty-card .template-empty-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .dashboard-table-card .table-responsive:has(.document-empty-cell),
+  .document-list-card .table-responsive:has(.document-empty-cell) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dashboard-table-card .table-responsive:has(.document-empty-cell) > table,
+  .document-list-card .table-responsive:has(.document-empty-cell) > table {
+    flex: 1 1 auto;
+    height: 100%;
+  }
+
+  .dashboard-table-card .pagination-card-footer,
+  .document-list-card .pagination-card-footer,
+  .role-list-card .pagination-card-footer,
+  .audit-table-card .pagination-card-footer {
+    margin-top: auto;
+  }
+}
+
+/* ==========================================================================
+   Flash Alert Auto-Dismiss 10 Detik + Countdown Progress Bar
+   ========================================================================== */
+.custom-alert-timed {
+  position: relative;
+  overflow: hidden;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.custom-alert-timed.is-dismissing {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.alert-countdown-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  background-color: rgba(15, 23, 42, 0.08);
+  color: currentColor;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.alert-countdown-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background-color: rgba(15, 23, 42, 0.08);
+}
+
+.alert-countdown-bar {
+  height: 100%;
+  width: 100%;
+  background-color: currentColor;
+  opacity: 0.45;
 }

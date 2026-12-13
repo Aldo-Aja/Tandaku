@@ -179,23 +179,29 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-end">
-                                            <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
-                                                <a href="/template-admin/editor?id=<?= (int) $tpl['id'] ?>" class="btn-table-action">
+                                            <div class="tpl-action-group">
+                                                <a href="/template-admin/editor?id=<?= (int) $tpl['id'] ?>" class="btn-tpl-inline is-edit">
                                                     Atur &amp; Pratinjau
                                                 </a>
-                                                <form action="/template-admin/publish" method="POST" class="d-inline">
+                                                <form action="/template-admin/publish" method="POST" class="m-0 d-inline-flex">
                                                     <?= \App\Helpers\Csrf::field() ?>
                                                     <input type="hidden" name="id" value="<?= (int) $tpl['id'] ?>">
                                                     <input type="hidden" name="publish" value="<?= !empty($tpl['is_published']) ? '0' : '1' ?>">
-                                                    <button type="submit" class="btn-tpl-inline <?= !empty($tpl['is_published']) ? 'is-muted' : 'is-publish' ?>">
+                                                    <button type="submit" class="btn-tpl-inline is-toggle <?= !empty($tpl['is_published']) ? 'is-muted' : 'is-publish' ?>">
                                                         <?= !empty($tpl['is_published']) ? 'Tarik' : 'Terbitkan' ?>
                                                     </button>
                                                 </form>
-                                                <form action="/template-admin/delete" method="POST" class="d-inline" onsubmit="return confirm('Hapus template ini?');">
+                                                <form action="/template-admin/delete" method="POST" class="m-0 d-inline-flex" onsubmit="return confirm('Hapus template ini?');">
                                                     <?= \App\Helpers\Csrf::field() ?>
                                                     <input type="hidden" name="id" value="<?= (int) $tpl['id'] ?>">
-                                                    <button type="submit" class="btn-tpl-inline is-danger" title="Hapus template" aria-label="Hapus template">
-                                                        <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                                                    <button type="submit" class="btn-tpl-inline is-danger is-icon" title="Hapus template" aria-label="Hapus template">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                            <path d="M3 6h18"/>
+                                                            <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
+                                                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                                                            <line x1="10" y1="11" x2="10" y2="17"/>
+                                                            <line x1="14" y1="11" x2="14" y2="17"/>
+                                                        </svg>
                                                     </button>
                                                 </form>
                                             </div>
@@ -379,19 +385,39 @@ $publishedCount = count(array_filter($tplList, static fn(array $t): bool => !emp
     transition: background-color 0.15s ease;
 }
 .btn-tpl-primary:hover { background: var(--color-primary-hover); color: var(--color-surface); }
-.btn-tpl-inline {
-    height: 32px;
-    padding: 0 11px;
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 600;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text-body);
-    cursor: pointer;
+.tpl-action-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex-wrap: nowrap;
 }
-.btn-tpl-inline.is-publish { background: var(--color-success-bg); border-color: var(--color-success-border); color: var(--color-success); }
-.btn-tpl-inline.is-danger { background: var(--color-danger-bg); border-color: var(--color-danger-border); color: var(--color-danger); }
+.btn-tpl-inline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1;
+    border: 1px solid var(--color-border-strong);
+    background: var(--color-surface);
+    color: var(--color-text);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.btn-tpl-inline.is-edit:hover { border-color: var(--color-primary); color: var(--color-primary); background: var(--color-primary-soft); }
+.btn-tpl-inline.is-toggle { min-width: 86px; }
+.btn-tpl-inline.is-muted:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.btn-tpl-inline.is-publish { background: var(--color-success-bg); border-color: var(--color-success-border); color: var(--color-success-text); }
+.btn-tpl-inline.is-publish:hover { background: #DCFCE7; border-color: var(--color-success); }
+.btn-tpl-inline.is-danger { background: var(--color-danger-bg); border-color: var(--color-danger-border); color: var(--color-danger-text); }
+.btn-tpl-inline.is-danger:hover { background: #FEE2E2; border-color: var(--color-danger); color: var(--color-danger); }
+.btn-tpl-inline.is-icon { width: 34px; padding: 0; flex-shrink: 0; }
 </style>
 
 <script>

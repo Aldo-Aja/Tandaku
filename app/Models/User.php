@@ -14,6 +14,14 @@ class User
     public const MAX_PIN_ATTEMPTS = 5;
     public const PIN_LOCKOUT_SECONDS = 900;
     public const ALLOWED_EMAIL_DOMAIN = 'stu.pnj.ac.id';
+    public const ALLOWED_DOSEN_POSITIONS = [
+        'Ketua Jurusan',
+        'Sekretaris Jurusan',
+        'Admin Jurusan',
+        'Kepala Program Studi',
+        'Admin',
+        'Dosen Biasa',
+    ];
     public const ALLOWED_PRODI_LIST = [
         'Teknik Informatika',
         'Teknik Multimedia Jaringan',
@@ -28,6 +36,42 @@ class User
     ];
     public const ALLOWED_SEMESTERS = ['1', '2', '3', '4', '5', '6', '7', '8'];
     public const ALLOWED_CLASS_GROUPS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+    /**
+     * Normalisasi nama jabatan dosen (termasuk kompatibilitas data seed lama).
+     */
+    public static function normalizeAllowedDosenPosition(string $pos): string
+    {
+        $clean = trim($pos);
+        if ($clean === '') {
+            return '';
+        }
+        $lower = strtolower($clean);
+        foreach (self::ALLOWED_DOSEN_POSITIONS as $allowed) {
+            if (strtolower($allowed) === $lower) {
+                return $allowed;
+            }
+        }
+        if (str_contains($lower, 'ketua jurusan') || str_contains($lower, 'kajur')) {
+            return 'Ketua Jurusan';
+        }
+        if (str_contains($lower, 'sekretaris') || str_contains($lower, 'sekre')) {
+            return 'Sekretaris Jurusan';
+        }
+        if (str_contains($lower, 'admin jurusan')) {
+            return 'Admin Jurusan';
+        }
+        if (str_contains($lower, 'koordinator prodi') || str_contains($lower, 'kaprodi') || str_contains($lower, 'ka program') || str_contains($lower, 'kepala program')) {
+            return 'Kepala Program Studi';
+        }
+        if ($lower === 'admin') {
+            return 'Admin';
+        }
+        if (str_contains($lower, 'dosen')) {
+            return 'Dosen Biasa';
+        }
+        return $clean;
+    }
 
     /**
      * Normalisasi nama program studi (termasuk kompatibilitas penulisan lama "Teknik Multimedia dan Jaringan").
@@ -2556,9 +2600,12 @@ class User
                 $errors['valid_until'] = 'Tanggal berlaku sampai harus sama atau lebih besar dari tanggal mulai berlaku.';
             }
         } elseif ($role === 'dosen') {
+            if ($positionName === '__custom__') {
+                $positionName = self::scalarInput($input, 'position_name_custom');
+            }
             if ($positionName !== '') {
-                if (mb_strlen($positionName, 'UTF-8') > 255) {
-                    $errors['position_name'] = 'Nama jabatan maksimal 255 karakter.';
+                if (mb_strlen($positionName, 'UTF-8') < 2 || mb_strlen($positionName, 'UTF-8') > 255) {
+                    $errors['position_name'] = 'Nama jabatan dosen wajib terdiri dari 2 hingga 255 karakter.';
                 }
                 if ($validFrom === '' && $validUntil === '') {
                     $validFrom = (new DateTimeImmutable('today'))->format('Y-m-d');
