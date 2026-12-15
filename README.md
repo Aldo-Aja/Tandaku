@@ -44,7 +44,7 @@ Untuk surat pengantar magang, misalnya, mahasiswa mengunggah PDF dan memantau st
 
 ### Video demo
 
-https://github.com/Aldo-Aja/Tandaku/blob/main/docs/media/video-tandaku-kompres.mp4
+https://github.com/user-attachments/assets/2357dedc-d6cd-4033-8f9b-38f2b62458c0
 
 > Durasi: 48 detik · Resolusi: 1080p ([Unduh video langsung](docs/media/video-tandaku.mp4))
 
