@@ -115,16 +115,18 @@ body.sidebar-open {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Kompensasi global zoom (0.9) pada overlay fixed Bootstrap yang memakai 100vw / 100vh */
+/* Ikat backdrop ke empat tepi viewport, termasuk saat zoom desktop aktif. */
 .modal-backdrop,
 .offcanvas-backdrop {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  width: 100% !important;
-  height: 100% !important;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+
+/* Modal dan backdrop berada di body. Tahan popover halaman di bawah keduanya. */
+body.modal-open .app-layout {
+  isolation: isolate;
 }
 
 .modal {
