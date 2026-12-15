@@ -1,469 +1,350 @@
 <div align="center">
 
+<img src="public/assets/images/Logo_Tandaku.svg" alt="Logo Tandaku" width="132" />
+
 # Tandaku
-### Platform Tanda Tangan Digital Berjenjang & Verifikasi Kriptografis Kampus
 
-<img src="public/assets/images/Logo_Tandaku.svg" alt="Tandaku Logo" width="160"/>
+**Sistem Pengesahan Dokumen Digital dan Verifikasi PDF untuk Kampus**
 
-<br>
-<br>
+**[Tim Pengembang](#tim-dan-kontribusi)**<br>
+Muhammad Rafli · Revaldo Parikesit · Aldo Ahmad Hirzi · Muhammad Rasya Adira Aulia<br>
+Jurusan Teknik Informatika dan Komputer · Politeknik Negeri Jakarta
 
-[![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=for-the-badge&logo=php&logoColor=white)](https://www.php.net/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14%2B-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Architecture](https://img.shields.io/badge/Architecture-PHP_Native_MVC-orange?style=for-the-badge)](composer.json)
-[![Cryptography](https://img.shields.io/badge/Crypto-SHA--256_%7C_AES--256--GCM-success?style=for-the-badge)](#%EF%B8%8F-teknologi)
-[![UI](https://img.shields.io/badge/UI-Bootstrap_5_%2B_Vanilla_JS-5E4AE3?style=for-the-badge)](https://getbootstrap.com/)
-[![License](https://img.shields.io/badge/License-Proprietary-blue?style=for-the-badge)](composer.json)
+[![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=for-the-badge&logo=php&logoColor=white)](#persiapan)
+[![PostgreSQL 14+](https://img.shields.io/badge/PostgreSQL-14%2B-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](#persiapan)
+[![Bootstrap 5](https://img.shields.io/badge/UI-Bootstrap_5-5E4AE3?style=for-the-badge&logo=bootstrap&logoColor=white)](#4-arsitektur-dan-keamanan-dokumen)
+[![SHA-256 dan AES-256-GCM](https://img.shields.io/badge/Integritas-SHA--256_%7C_AES--256--GCM-success?style=for-the-badge)](#mekanisme-anti-tampering)
 
-**Jurusan Teknik Informatika dan Komputer (TIK), Politeknik Negeri Jakarta (PNJ)**
+**[Lihat video demo](#video-demo)** · **[Jalankan Tandaku](#2-tutorial-lokal)** · **[Lihat alur pengesahan](#siklus-pengesahan)**
 
 </div>
 
 ---
 
-## 📋 Daftar Isi
+## Abstrak
 
-- [Tim Developer](#-tim-developer)
-- [Tentang Proyek](#-tentang-proyek)
-- [Fitur Unggulan](#-fitur-unggulan)
-- [Demo & Screenshot](#-demo--screenshot)
-- [Teknologi](#-teknologi)
-- [Arsitektur Sistem](#-arsitektur-sistem)
-- [Instalasi & Setup](#-instalasi--setup)
-- [Penggunaan](#-penggunaan)
-- [Routing & Endpoints](#-routing--endpoints)
-- [Testing](#-testing)
+Surat magang, lembar pengesahan tugas akhir, dan dokumen kemahasiswaan sering memerlukan persetujuan beberapa pihak. Saat berkas berpindah tangan, pengaju perlu tahu siapa yang sedang meninjau dan versi mana yang harus diperbaiki. Tandaku menghimpun pengajuan, pelacakan, catatan revisi, dan persetujuan dengan PIN dalam satu aplikasi.
 
----
+Sesudah seluruh tahap selesai, Tandaku menghitung hash berantai per halaman dan menyimpan PDF final terenkripsi. Penerima dokumen dapat memeriksa file yang dipegang dengan mengunggahnya, atau mencari catatan pengesahan menggunakan kode verifikasi dari PDF final.
 
-## 👥 Tim Developer
+**Kata kunci** · Pengesahan berjenjang · Integritas PDF · SHA-256 · AES-256-GCM · Verifikasi publik
 
-| Nama | Peran | GitHub |
-|------|-------|--------|
-| **Revaldo Parikesit** | Full Stack Developer | `[@Aldo-Aja](https://github.com/Aldo-Aja)` |
+## Daftar isi
 
+1. [Ringkasan dan demo](#1-ringkasan-dan-demo)
+2. [Tutorial lokal](#2-tutorial-lokal)
+3. [Panduan menurut peran](#3-panduan-menurut-peran)
+4. [Arsitektur dan keamanan dokumen](#4-arsitektur-dan-keamanan-dokumen)
+5. [Referensi teknis](#5-referensi-teknis)
+6. [Pengujian, pemecahan masalah, dan batasan](#6-pengujian-pemecahan-masalah-dan-batasan)
 
----
+## 1. Ringkasan dan demo
 
-## 🎯 Tentang Proyek
+Untuk surat pengantar magang, misalnya, mahasiswa mengunggah PDF dan memantau statusnya dari **Dokumen Saya**. Admin prodi menerima berkas, dosen memberi persetujuan atau catatan perbaikan, lalu mahasiswa mengunduh hasil akhir untuk diserahkan kepada pihak magang. Penerima dapat membuka portal verifikasi tanpa membuat akun.
 
-### Latar Belakang
+### Video demo
 
-Proses birokrasi pengesahan dokumen akademik dan kemahasiswaan di perguruan tinggi secara konvensional sering menghadapi berbagai kendala:
-- **Waktu tunggu lama**: Berkas fisik tertahan berhari-hari saat dosen pembimbing, koordinator prodi, atau ketua jurusan sedang bertugas di luar kampus.
-- **Rentan pemalsuan & manipulasi**: Tanda tangan basah dan stempel mudah dipindai atau ditiru, dan isi dokumen multi-halaman sulit dipastikan keutuhannya setelah ditandatangani.
-- **Minim transparansi pelacakan**: Mahasiswa tidak mengetahui berkas berada di meja siapa atau alasan penolakan/revisi secara *real-time*.
-- **Sulit diverifikasi pihak luar**: Perusahaan magang, instansi beasiswa, maupun mitra eksternal tidak memiliki sarana cepat untuk memastikan keaslian dokumen PDF yang diserahkan.
+[Tonton atau unduh video demo Tandaku](docs/media/video-tandaku.mp4) · MP4 · 48 detik · 1080p
 
-### Solusi yang Ditawarkan
+### Fitur utama
 
-**Tandaku** menjawab permasalahan tersebut melalui satu ekosistem pengesahan dokumen digital dari **mahasiswa → penandatangan berjenjang → sistem kriptografi → verifikasi publik**:
+| Bagian | Yang dapat dilakukan |
+| --- | --- |
+| Pengajuan | Unggah PDF melalui **Minta TTD** atau buat pengajuan dari template resmi melalui **Ajukan TTD**. |
+| Pelacakan | Lihat tahap aktif, penandatangan, status, estimasi durasi, versi dokumen, dan catatan revisi. |
+| Pengesahan | Tinjau PDF, pilih posisi gambar tanda tangan atau QR, konfirmasi dengan PIN enam digit, atau minta perbaikan. Penandatangan yang berwenang juga dapat memakai **TTD Massal**. |
+| Pengelolaan | Terima pengajuan manual, pantau antrean, kirim pengingat, dan kelola akun sesuai cakupan peran admin. Super Admin juga mengelola template resmi. |
+| Verifikasi | Unggah PDF final untuk dicocokkan dengan hash yang tersimpan atau gunakan kode verifikasi untuk mencari catatan dokumen yang telah disahkan. |
 
-1. **Pengajuan Terstruktur**: Mahasiswa mengajukan dokumen PDF (atau menggunakan template resmi) yang otomatis memetakan rantai penandatangan sesuai role dan jabatan.
-2. **Persetujuan Berjenjang & PIN 6-Digit**: Dosen maupun Mahasiswa Berpangkat meninjau, membubuhkan tanda tangan kanvas, atau meminta revisi dengan validasi PIN rahasia 6-digit.
-3. **Finalisasi Kriptografis Otomatis**: Setelah tahap terakhir disahkan, sistem otomatis menghitung **SHA-256 Hash Chain antar-halaman** dan mengenkripsi berkas final dengan **AES-256-GCM** (`.enc`).
-4. **Verifikasi Publik Terbuka**: Pihak eksternal (Guest) dapat memvalidasi keaslian dokumen tanpa login cukup dengan mengunggah PDF atau memasukkan kode verifikasi unik.
+Server lokal menggunakan [halaman login](http://localhost:8000/login) dan [portal verifikasi](http://localhost:8000/verifikasi).
 
-### Tujuan Proyek
+### Akun demo
 
-- 🎯 **Tujuan Utama**: Mengotomatisasi, mempercepat, dan mengamankan alur tanda tangan dokumen akademik serta kemahasiswaan di Jurusan TIK PNJ dengan pembuktian integritas kriptografis.
-- 📊 **Target Pengguna**: Mahasiswa reguler, Mahasiswa Berpangkat (Ketua Himpunan/KSM), Dosen (Pembimbing, Koordinator Prodi, Kajur), Admin Prodi, Super Admin Jurusan, serta pihak eksternal/publik.
-- 💡 **Value Proposition**: Dibangun dengan **PHP Native 8.x + PostgreSQL** tanpa bloatware framework, memadukan *Page-by-Page SHA-256 Hash Chain*, enkripsi *at-rest* **AES-256-GCM** dengan *key wrapping*, serta kontrol akses berbasis role dan jabatan aktif (*Separation of Duties*).
+Akun berikut dibuat oleh [seed lokal](database/seed.sql). Kata sandi awal semua akun demo adalah **`password123`**. Tabel mencantumkan PIN awal jika seed menyediakan PIN untuk akun tersebut. Gunakan akun ini di lingkungan lokal dengan data contoh.
 
----
+| Peran | Email | Jabatan atau cakupan | PIN awal |
+| --- | --- | --- | --- |
+| Super Admin | `admin@stu.pnj.ac.id` | Jurusan TIK | — |
+| Admin Prodi | `admin.prodi@stu.pnj.ac.id` | Teknik Informatika | — |
+| Dosen | `dosen@stu.pnj.ac.id` | Dosen Pembimbing / Koordinator Prodi | `123456` |
+| Dosen | `budi.santoso@stu.pnj.ac.id` | Koordinator Prodi Teknik Informatika | `123456` |
+| Dosen | `rusmadi@stu.pnj.ac.id` | Ketua Jurusan TIK | `123456` |
+| Dosen | `iwan.sonjaya@stu.pnj.ac.id` | Dosen Pengampu, Teknik Multimedia dan Jaringan | `123456` |
+| Mahasiswa Berpangkat | `kahim@stu.pnj.ac.id` | Ketua Himpunan Mahasiswa TIK | `123456` |
+| Mahasiswa | `mahasiswa@stu.pnj.ac.id` | Pengaju dari Teknik Informatika | `123456` |
 
-## ✨ Fitur Unggulan
+Seed menyiapkan akun, profil, jabatan, PIN, dan izin awal. Untuk mencoba pengesahan bergambar, penandatangan perlu membuat tanda tangan aktif di **Kelola TTD & PIN**. Jabatan demo memiliki masa berlaku. Jika hak tanda tangan Mahasiswa Berpangkat sudah kedaluwarsa, perbarui masa jabatan akun uji melalui admin yang berwenang.
 
-### Fitur Utama
+## 2. Tutorial lokal
 
-| Fitur | Deskripsi | Keunggulan |
-|-------|-----------|------------|
-| **Pengajuan & Template Dokumen** | Pengajuan berkas PDF (`DOC-YYYY-XXXXX`) dengan metadata lengkap dan dukungan template surat resmi | Alur penandatangan ditentukan otomatis oleh server berdasarkan role & jabatan aktif |
-| **Persetujuan Berjenjang & Bulk Sign** | Antrean pengesahan bertingkat (mis. *Dosen Pembimbing → Koordinator Prodi → Kajur*) dengan fitur tanda tangan massal | Penandatangan dapat mengesahkan banyak dokumen sekaligus atau meminta revisi dengan catatan spesifik |
-| **Otorisasi PIN 6-Digit & Kanvas TTD** | Input tanda tangan HTML5 Canvas (*Master TTD*) dan pengamanan aksi tanda tangan dengan PIN 6-digit | Mencegah penyalahgunaan sesi; PIN di-hash (`password_hash`) dengan pembatasan percobaan gagal |
-| **Hash Chain Antar-Halaman (SHA-256)** | Pembentukan rantai hash `H1..Hn` pada seluruh halaman PDF final sebelum enkripsi | Mengubah satu karakter, menukar urutan, atau menambah/menghapus halaman otomatis terdeteksi **Tidak Sah** |
-| **Enkripsi At-Rest (AES-256-GCM)** | Penyimpanan berkas final terenkripsi `.enc` di luar webroot dengan IV 12-byte acak dan `auth_tag` | Kunci AES per dokumen dibungkus (*key wrapping*) oleh `APP_KEY` server; kunci plaintext tidak pernah disimpan |
-| **Revisi & Versioning (`v1`, `v2`, ...)** | Penolakan dokumen menghasilkan kode revisi (`REV-XXXX`) dan memungkinkan unggah ulang versi terbaru | Riwayat revisi tercatat lengkap tanpa menimpa jejak audit versi sebelumnya |
-| **Verifikasi Publik (Tanpa Login)** | Validasi keaslian PDF lewat unggah berkas atau lookup kode verifikasi | Siapa saja (perusahaan/instansi) dapat mengecek keabsahan dokumen tanpa membocorkan data sensitif |
-| **Audit Trail Hash & Manajemen Peran** | Pemantauan log audit *append-only*, metrik durasi proses, manajemen akun, jabatan, dan status `active`/`inactive` | Pemisahan tugas ketat (*Separation of Duties*): Admin tidak bisa menandatangani atau membuka isi PDF pribadi |
+Tutorial ini menghasilkan satu PDF yang selesai disahkan dan dapat diperiksa sebagai pengunjung. Gunakan database dan PDF contoh.
 
-### Fitur Tambahan
+### Persiapan
 
-- **Pelacakan Berkas Real-Time**: Timeline interaktif menampilkan posisi tahap aktif, penanggung jawab, estimasi durasi, dan histori aksi.
-- **Notifikasi Real-Time Antar-Role**: Pemberitahuan otomatis saat dokumen diajukan, disetujui, diminta revisi, maupun pengingat SLA dari pemantauan.
-- **Pemantauan & Pengingat SLA**: Penandatangan/pemantau dapat mengirim pengingat untuk dokumen yang menunggu pengesahan.
-- **Proteksi Bot (Google reCAPTCHA v2)**: Melindungi halaman autentikasi dan verifikasi publik dari penyalahgunaan otomatis.
-- **PDF Viewer & Stamping Otomatis**: Pratinjau PDF terintegrasi di dalam aplikasi beserta pembubuhan tanda tangan digital pada halaman dokumen.
+- Git, PHP 8.2 atau lebih baru sebagai target lingkungan lokal, Composer 2, dan PostgreSQL 14 atau lebih baru.
+- Ekstensi PHP `pdo_pgsql`, `openssl`, `mbstring`, `fileinfo`, dan `zlib`. Pastikan PHP yang digunakan Composer memuat ekstensi yang sama dengan PHP server.
+- Akses ke PostgreSQL dan izin untuk membuat objek skema. Siapkan database terlebih dahulu jika akun PostgreSQL tidak boleh membuat database baru.
+- Browser modern. Koneksi internet diperlukan untuk aset antarmuka yang dimuat dari CDN atau untuk CAPTCHA eksternal jika diaktifkan.
 
----
+### Jalankan aplikasi
 
-## 📸 Demo & Screenshot
+1. Ambil kode sumber dan siapkan autoloader.
 
-### Akses Lokal
+   ```bash
+   git clone https://github.com/Aldo-Aja/Tandaku.git
+   cd Tandaku
+   composer install
+   ```
 
-| Layanan | URL |
-|---------|-----|
-| 🌐 Aplikasi Web | `http://localhost:8000` |
-| 🔍 Verifikasi Publik | `http://localhost:8000/verifikasi` |
+2. Salin konfigurasi contoh dengan perintah PowerShell berikut.
 
-### Screenshot Aplikasi
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-> Letakkan hasil tangkapan layar aplikasi Anda pada folder `docs/screenshots/` atau gunakan aset pratinjau yang tersedia:
+   Di Linux atau macOS, gunakan perintah berikut.
 
-- Halaman Login (`public/assets/images/LoginImage.png`)
-- Pratinjau Dokumen (`public/assets/images/sample_doc_preview.png`)
+   ```bash
+   cp .env.example .env
+   ```
 
-*(Opsional: tambahkan screenshot Dasbor Mahasiswa, Antrean Pengesahan Dosen, Pelacakan Berkas, Audit Trail Hash, dan Verifikasi Publik pada `docs/screenshots/` lalu tampilkan di bagian ini.)*
+3. Buka `.env`. Isi `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, dan `DB_PASS` sesuai PostgreSQL lokal. Gunakan `APP_ENV=local`, `APP_URL=http://localhost:8000`, dan `RECAPTCHA_ENABLED=false` untuk tutorial ini. Buat nilai acak bagi `APP_KEY` dengan perintah berikut, lalu simpan hasilnya di `.env`.
 
----
+   ```bash
+   php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'
+   ```
 
-## 🛠️ Teknologi
+4. Terapkan skema, rutin PostgreSQL, dan akun demo. Jalankan server dari root proyek.
 
-### Tech Stack
+   ```bash
+   composer migrate
+   composer serve
+   ```
 
-#### Frontend
-```text
-Templating   : PHP Native Views (Layouts & Reusable Partials)
-UI Library   : Bootstrap 5.3 + Font Awesome 6 + Vanilla JavaScript
-Typography   : Plus Jakarta Sans (UI) & JetBrains Mono (ID Dokumen, Hash, Kode)
-Signature    : HTML5 Canvas (Input Tanda Tangan Digital)
+5. Buka [http://localhost:8000/login](http://localhost:8000/login). Jalankan proses PHP dengan izin menulis ke `storage/`. Aplikasi membuat direktori penyimpanan yang dibutuhkan ketika fitur terkait digunakan.
+
+### Coba satu pengajuan sampai selesai
+
+1. Masuk sebagai `mahasiswa@stu.pnj.ac.id`. Pilih **Minta TTD**, masukkan judul dan kategori, pilih **Berjenjang** dengan satu penandatangan, lalu pilih akun dosen demo `dosen@stu.pnj.ac.id` dari katalog. Unggah PDF contoh berukuran maksimal 2 MB dan kirim pengajuan.
+2. Masuk sebagai `admin.prodi@stu.pnj.ac.id`. Buka **Dokumen** dan terima pengajuan mahasiswa yang baru dibuat. Catatan pelacakan mahasiswa akan menunjukkan tahap penandatangan berikutnya.
+3. Masuk sebagai `dosen@stu.pnj.ac.id`. Buat tanda tangan aktif di **Kelola TTD & PIN**, lalu buka **Pengesahan PDF**. Pilih dokumen tadi, periksa isi dan posisi tanda tangan, lalu konfirmasi menggunakan PIN demo `123456` jika belum diubah.
+4. Masuk kembali sebagai mahasiswa. Temukan dokumen berstatus **Selesai** di **Dokumen Saya** dan unduh PDF final.
+5. Buka [portal verifikasi](http://localhost:8000/verifikasi) dari sesi tanpa login. Unggah PDF final yang baru diunduh dan periksa hasil **Dokumen Sah**. Untuk mencoba jalur kedua, gunakan kode verifikasi dari footer atau tautan QR apabila tersedia pada hasil final.
+
+Mulai dengan satu penandatangan untuk memeriksa alur dasar. Uji lebih lanjut dengan menambahkan tahap, mengaktifkan mode paralel, atau meminta revisi sebelum pengesahan.
+
+## 3. Panduan menurut peran
+
+| Peran | Tugas dan cakupan |
+| --- | --- |
+| Mahasiswa (`mahasiswa`) | Mengajukan dan melacak dokumen milik sendiri, menjawab catatan revisi, serta mengunduh hasil. |
+| Mahasiswa Berpangkat (`mahasiswa_berpangkat`) | Menjalankan alur pengaju dan dapat mengesahkan dokumen lain ketika menjadi penandatangan tahap aktif dengan jabatan yang masih berlaku. |
+| Dosen (`dosen`) | Meninjau dan mengesahkan dokumen yang ditugaskan, meminta revisi, mengelola gambar tanda tangan dan PIN, serta mengajukan dokumen jika izin pengajuan diaktifkan. |
+| Admin Prodi (`admin_prodi`) | Menerima pengajuan, memantau antrean dan audit dalam prodi sendiri, serta mengelola akun mahasiswa dan dosen di cakupan prodinya. |
+| Super Admin (`super_admin`) | Mengelola akun, peran, hak akses, template resmi, penerimaan pengajuan, pemantauan, dan audit lintas prodi. Peran warisan `admin_jurusan` diperlakukan sebagai Super Admin. |
+| Pengunjung | Menggunakan portal verifikasi publik untuk PDF atau kode verifikasi. |
+
+### Mengajukan dan melacak dokumen
+
+- **Minta TTD** menerima satu PDF unggahan. Pengaju memilih satu sampai empat orang yang berbeda dari katalog penandatangan yang disediakan aplikasi. Mode **Berjenjang** mengaktifkan tahap sesuai urutan. Mode **Paralel** membuka tahap yang ditugaskan secara bersamaan. Jalur manual menunggu penerimaan admin sebelum masuk ke antrean penandatangan.
+- **Ajukan TTD** menampilkan template yang dipublikasikan Super Admin. Pengajuan instan mengisi field yang telah dikonfigurasi dengan data profil, memakai daftar penandatangan dari katalog, dan langsung diteruskan ke antrean.
+- **Pelacakan Berkas** menampilkan posisi dokumen, riwayat tahap, dan catatan peninjau. Jika status menjadi **Perlu Revisi**, buka **Catatan Revisi**, pilih catatan terkait, unggah PDF perbaikan, dan tambahkan penjelasan jika diperlukan. Sistem membuat versi baru dan mengulang seluruh tahap tanda tangan untuk versi tersebut.
+- **Dokumen Saya** menyediakan pratinjau dan unduhan sesuai hak akses. Untuk verifikasi pihak ketiga, bagikan PDF final asli atau kode verifikasinya.
+
+### Meninjau dan mengesahkan
+
+1. Siapkan gambar tanda tangan dan masa berlakunya di **Kelola TTD & PIN** jika ingin membubuhkan gambar. Menu ini juga menyediakan perubahan PIN dan pemulihan PIN dengan konfirmasi kata sandi akun.
+2. Buka **Pengesahan PDF**, pilih tugas aktif, lalu periksa halaman dan posisi pembubuhan. Tampilan tanda tangan saja, QR saja, atau kombinasi keduanya dipilih pada halaman pengesahan.
+3. Konfirmasi dengan PIN enam digit. Gunakan **Tolak / Minta Revisi** untuk mengembalikan PDF kepada pengaju disertai catatan perbaikan.
+4. Untuk **TTD Massal**, pilih dokumen yang memenuhi syarat di antrean, periksa pilihan, lalu konfirmasi dengan satu PIN. Tahap aktif dan kelayakan setiap dokumen diperiksa saat operasi dijalankan.
+
+Pengaju tidak dapat menandatangani dokumennya sendiri melalui antrean. Akses untuk meninjau tahap berbeda dari hak mengunduh, yang diperiksa berdasarkan kepemilikan dokumen.
+
+### Mengelola dan memantau
+
+- **Dokumen** bagi admin menampilkan pengajuan yang perlu diterima. Cakupan Admin Prodi ditentukan dari prodi akun. Pratinjau sumber dapat tersedia untuk penerimaan berdasarkan cakupan tersebut selama berkas unggahan masih tersimpan. Unduhan isi dokumen dan dekripsi PDF final diperuntukkan bagi jalur pengguna yang berwenang.
+- **Pemantauan Berkas** menampilkan antrean dan menyediakan **Ingatkan** untuk pengajuan yang memenuhi kondisi pengingat. **Audit Trail Hash** menampilkan riwayat aktivitas dan metrik durasi. Estimasi menggunakan data yang tersedia, dengan nilai bawaan tiga hari jika riwayat atau pengaturan yang relevan belum tersedia.
+- **Manajemen Pengguna** menangani profil akun, jabatan, dan status `active`, `inactive`, atau `suspended`. Super Admin dapat mengelola akun admin dan matriks izin. Admin Prodi berfokus pada mahasiswa dan dosen di prodinya.
+- **Template Dokumen** memungkinkan Super Admin mengunggah PDF template, menempatkan field yang akan diisi, mengatur penandatangan, dan mempublikasikannya ke katalog.
+
+## 4. Arsitektur dan keamanan dokumen
+
+Tandaku memakai **PHP native dengan pola MVC**, PostgreSQL melalui PDO, Bootstrap 5, JavaScript, Canvas untuk tanda tangan, dan PDF.js untuk pratinjau PDF. Perubahan tahap, versi, dan audit juga dijalankan melalui rutin PostgreSQL. Berkas PDF diproses melalui layanan PHP dan disimpan di luar direktori publik.
+
+| Lokasi | Tanggung jawab |
+| --- | --- |
+| [`public/index.php`](public/index.php) | Front controller, rute aplikasi, bootstrap sesi, dan penanganan error. |
+| [`app/Controllers/`](app/Controllers/) dan [`app/Models/`](app/Models/) | Menghubungkan aksi pengguna dengan otorisasi, data, dan transaksi. |
+| [`app/Helpers/`](app/Helpers/) dan [`app/Core/`](app/Core/) | Sesi, CSRF, kontrol akses, pembatasan percobaan, konfigurasi, koneksi, dan rendering view. |
+| [`app/Services/`](app/Services/) | Pemrosesan PDF, QR, estimasi tanda tangan, hash, dan enkripsi. |
+| [`views/`](views/) dan [`public/assets/`](public/assets/) | Layout, halaman, komponen UI, stylesheet, JavaScript, dan aset browser. |
+| [`database/`](database/) | Skema, trigger, prosedur, migrasi, dan akun demo. |
+| `storage/uploads/`, `storage/templates/`, dan `storage/encrypted/` | Unggahan sumber, PDF template, dan PDF final dalam berkas `.enc`. Direktori ini berada di luar `public/` dan dikecualikan dari Git. |
+
+### Siklus pengesahan
+
+```mermaid
+flowchart LR
+    A[Unggah PDF manual] --> B[Penerimaan admin]
+    B --> D[Antrean tanda tangan]
+    C[Pengajuan instan dari template] --> D
+    D --> E{Hasil peninjauan}
+    E -->|Minta revisi| F[Unggah PDF versi baru]
+    F --> D
+    E -->|Tahap disahkan| G{Masih ada tahap}
+    G -->|Ya| D
+    G -->|Semua selesai| H[Finalisasi PDF dan hash]
+    H --> I[Enkripsi, status selesai, dan audit]
+    I --> J[Unduh oleh pengaju]
+    I --> K[Verifikasi publik]
 ```
 
-#### Backend & Kriptografi
-```text
-Runtime      : PHP 8.2+ (MVC Native, PSR-4 Autoloading via Composer)
-Database     : PostgreSQL 14+ dengan PDO_PGSQL (Prepared Statements, Emulate Prepares = false)
-Cryptography : OpenSSL (AES-256-GCM + Key Wrapping), SHA-256 Page Hash Chain
-PDF Engine   : PdfSignatureStamper (Stamping & Pemisahan Halaman Deterministik)
-Security     : CSRF Token, Session Hardening (HttpOnly, SameSite), Google reCAPTCHA v2
-```
+*Gambar 1. Alur pengajuan, revisi, pengesahan, dan verifikasi PDF di Tandaku.*
 
-#### Testing & Tooling
-```text
-Dependency   : Composer 2.0+
-Testing      : Custom PHP E2E & Integration Suite (tests/DocumentWorkflowTest.php)
-CLI Scripts  : composer serve, composer migrate, composer migrate:fresh, composer db:empty
-```
+| Status dokumen | Arti |
+| --- | --- |
+| `MENUNGGU TTD` | Persetujuan masih tertunda. **Menunggu ACC Admin** adalah label tampilan untuk pengajuan manual yang belum diterima. |
+| `DIPROSES` | Status antara yang dikenali skema dan filter. Gunakan tahap aktif pada Pelacakan Berkas untuk mengetahui posisi pengajuan. |
+| `PERLU REVISI` | Penandatangan meminta perbaikan. Pengaju dapat membuat versi baru. |
+| `SELESAI` | Seluruh tahap telah disahkan dan metadata finalisasi tersimpan. |
 
-### Alasan Pemilihan Teknologi
+### Model data
 
-| Teknologi | Alasan Pemilihan |
-|-----------|------------------|
-| **PHP Native 8.x (MVC)** | Ringan tanpa overhead framework eksternal, kontrol penuh atas siklus request, session, dan alur kriptografi. |
-| **PostgreSQL + PDO_PGSQL** | Mendukung transaksi ACID yang kuat, *CHECK constraint* ketat untuk status/role, dan *prepared statements* aman dari SQL Injection. |
-| **OpenSSL AES-256-GCM** | Standar enkripsi terautentikasi (*Authenticated Encryption*) yang menjamin kerahasiaan sekaligus integritas berkas `.enc`. |
-| **SHA-256 Hash Chain** | Menghubungkan hash antar-halaman secara berurutan sehingga modifikasi atau penukaran satu halaman pun langsung membatalkan keabsahan dokumen. |
-| **Bootstrap 5 + Vanilla JS** | Antarmuka responsif, cepat dimuat, dan mudah dipelihara dengan komponen partial yang reusable. |
+| Kelompok | Tabel | Hubungan utama |
+| --- | --- | --- |
+| Identitas dan akses | `users`, `user_positions`, `role_permissions` | Akun memiliki peran dan status. Jabatan menggunakan rentang tanggal dan izin fitur dikelola sesuai peran. |
+| Kredensial pengesahan | `user_pins`, `user_signatures` | Hash PIN, status penguncian PIN, serta gambar tanda tangan tersimpan dengan masa berlaku. |
+| Dokumen dan versi | `documents`, `document_versions`, `revision_notes` | Dokumen memiliki versi PDF. Catatan revisi menghubungkan permintaan perbaikan dengan versi yang diajukan kembali. |
+| Persetujuan | `signing_steps`, `signatures` | Tahap menetapkan urutan dan penandatangan yang ditugaskan. Bukti aksi disimpan per tahap dan versi. |
+| Integritas dan verifikasi | `document_page_hashes`, `verification_codes`, `document_export_variants` | Versi final memiliki hash kepala rantai, rincian hash halaman, kode publik, dan hash varian kompresi yang didaftarkan sistem. |
+| Operasional | `audit_logs`, `notifications`, `document_templates`, `rate_limits` | Audit kegiatan, notifikasi internal, template PDF, dan pencatatan pembatasan percobaan. |
 
-### Dependencies & Ekstensi Utama
+Definisi kolom, relasi, dan constraint ada di [schema.sql](database/schema.sql). Logika transaksi pengajuan, persetujuan, dan revisi ada di [routines.sql](database/routines.sql).
 
-Dari `composer.json` dan kebutuhan runtime PHP:
-- **Autoloading**: `psr-4` (`App\` → `app/`) & helper global `app/Helpers/functions.php`
-- **Ekstensi PHP Wajib**: `pdo_pgsql`, `openssl`, `mbstring`, `fileinfo`
+Gunakan kode `DOC-…` untuk merujuk pengajuan, kode `REV-…` untuk catatan revisi, dan kode `LOG-…` untuk aktivitas audit. Portal publik menerima kode verifikasi yang dibubuhkan pada PDF final, terpisah dari kode pengajuan.
 
----
+### Mekanisme anti-tampering
 
-## 🏗️ Arsitektur Sistem
+1. **Finalisasi PDF.** [ProsesKriptografi](app/Services/ProsesKriptografi.php) memproses PDF ketika tahap terakhir disahkan. Layanan membubuhkan tanda tangan atau QR sesuai pilihan yang tersimpan dan mencoba memasang watermark berisi identitas dokumen, kode verifikasi, serta waktu pengesahan pada footer.
+2. **Hash chain per halaman.** [HashMachine](app/Services/HashMachine.php) menghitung SHA-256 atas representasi halaman dalam urutan PDF final. Rantai memakai prefix domain `TANDAKU-PAGE-v1`. Hash sebelumnya diteruskan sebagai 32 byte biner, dan kepala rantai disimpan dalam bentuk heksadesimal pada `document_versions.document_hash`. `document_page_hashes` menyimpan hash setiap halaman dan posisi rantainya.
 
-### System Architecture
+   ```text
+   D  = "TANDAKU-PAGE-v1"
+   H1 = SHA-256(D || halaman_1)
+   Hi = SHA-256(D || H(i-1) || halaman_i)
+   document_hash = Hn
+   ```
 
-```text
-┌─────────────────────────────  CLIENT (Browser)  ──────────────────────────────┐
-│                                                                               │
-│  Login (reCAPTCHA) ──▶ Role-Based Portal                                      │
-│  ┌─────────────┐  ┌──────────────┐  ┌────────────────┐  ┌──────────────────┐  │
-│  │  MAHASISWA  │  │    DOSEN /   │  │  SUPER ADMIN / │  │  GUEST (PUBLIK)  │  │
-│  │  & KAHIM    │  │  PENANDATGN  │  │  ADMIN PRODI   │  │                  │  │
-│  │ • Dashboard │  │ • Antrean    │  │ • Audit Trail  │  │ • Verifikasi PDF │  │
-│  │ • Ajukan    │  │ • Pengesahan │  │ • Kelola Peran │  │ • Cek Kode Unik  │  │
-│  │ • Revisi    │  │ • Bulk Sign  │  │ • Kelola Akun  │  │                  │  │
-│  │ • Pelacakan │  │ • Master TTD │  │ • Monitoring   │  │                  │  │
-│  └─────────────┘  └──────────────┘  └────────────────┘  └──────────────────┘  │
-└───────────────────────────────────────┬───────────────────────────────────────┘
-                                        │ HTTP / Form + CSRF
-┌───────────────────────────────────────▼───────────────────────────────────────┐
-│                      PHP NATIVE MVC (public/index.php)                        │
-│                                                                               │
-│  Controllers (Auth, Document, Signing, Revision, Tracking, Audit, Role, dll.) │
-│  Helpers     (Auth Guard, Csrf, Session, Captcha)                             │
-│  Services    ┌─────────────────────────────────────────────────────────────┐  │
-│              │ ProsesKriptografi                                           │  │
-│              │  ├── HashMachine   (SHA-256 Page-by-Page Hash Chain)        │  │
-│              │  ├── EncryptMachine (AES-256-GCM + APP_KEY Key Wrapping)    │  │
-│              │  └── PdfSignatureStamper                                    │  │
-│              └─────────────────────────────────────────────────────────────┘  │
-└──────────────────┬────────────────────────────────────────┬───────────────────┘
-                   │ PDO_PGSQL                              │ File I/O (Non-Webroot)
-        ┌──────────▼──────────┐                  ┌──────────▼──────────┐
-        │   PostgreSQL 14+    │                  │  storage/           │
-        │   (14 Tabel Inti)   │                  │  ├── uploads/       │
-        └─────────────────────┘                  │  └── encrypted/     │
-                                                 │      (*.enc)        │
-                                                 └─────────────────────┘
-```
+   Pada PDF satu halaman yang berhasil diurai, representasinya adalah byte PDF itu sendiri. Untuk PDF dengan banyak halaman yang berhasil diurai, [PdfToolkit](app/Services/PdfToolkit.php) membaca urutan halaman dan memasukkan digest seluruh PDF pada representasi halaman terakhir. Untuk struktur yang tidak dapat dipisahkan lewat parser, helper memakai pemisahan cadangan atau satu representasi berisi seluruh byte. Finalisasi dan verifikasi memakai helper yang sama agar perubahan isi, urutan, atau byte PDF menghasilkan hash yang berbeda.
+3. **Enkripsi terautentikasi.** [EncryptMachine](app/Services/EncryptMachine.php) mengenkripsi PDF final dengan AES-256-GCM dan kunci acak per berkas. Database menyimpan nama berkas `.enc`, kunci dokumen terbungkus, IV, dan tag autentikasi. Master key berasal dari konfigurasi server. Dekripsi hanya berjalan melalui jalur yang memeriksa akses dokumen, dan perubahan ciphertext atau tag menyebabkan dekripsi gagal.
+4. **Pencatatan dan audit.** Prosedur PostgreSQL mencatat hasil finalisasi, perubahan status, dan entri audit dalam transaksi. Pengendali mencoba membersihkan berkas terenkripsi yang terlanjur dibuat jika pencatatan gagal. Audit memiliki rantai hash tersendiri, yang mengaitkan entri dengan hash sebelumnya. Trigger database menolak perubahan dan penghapusan biasa pada audit serta hash per halaman.
 
-### Database Schema (`database/schema.sql`)
+### Arti hasil verifikasi
 
-```text
-users                 -> id, name, email, password_hash, role, nim_nip, prodi, kelas, status
-user_positions        -> id, user_id, position_name, valid_from, valid_until
-user_pins             -> user_id, pin_hash, failed_attempts, locked_until
-user_signatures       -> id, user_id, signature_path, valid_until, is_active
-documents             -> id (DOC-YYYY-XXXXX), owner_id, title, category, status, current_version
-document_versions     -> id, document_id, version_no, document_hash, page_count, enc_path, encrypted_key, iv, auth_tag
-document_page_hashes  -> id, document_version_id, page_no, page_hash, chain_hash
-signing_steps         -> id, document_id, step_order, required_role, required_position, assigned_user_id, status
-signatures            -> id, document_version_id, step_id, signer_id, signed_at
-revision_notes        -> id, document_id, rev_code (REV-XXXX), author_id, note, created_at
-verification_codes    -> id, document_id, code, created_at
-audit_logs            -> id, log_code (LOG-XXXXX), actor_id, document_id, action, details, created_at (append-only)
-role_permissions      -> task_key, task_label, sort_order, allow_mahasiswa, allow_dosen, allow_admin, allow_admin_prodi
-notifications         -> id, user_id, document_id, rev_code, type, title, message, target_url, is_read
-```
+| Cara | Yang diperiksa |
+| --- | --- |
+| Unggah PDF | Server menghitung ulang hash berkas dan mencocokkannya dengan versi final atau varian kompresi yang didaftarkan Tandaku. Cara ini sesuai jika penerima ingin memeriksa file yang sedang dipegang. |
+| Kode verifikasi atau QR | Server mencari catatan versi final berdasarkan kode. Hasil menunjukkan bahwa catatan pengesahan ada. Untuk memeriksa isi suatu salinan PDF, gunakan verifikasi unggah terhadap salinan tersebut. |
+| Hasil sah | Portal menampilkan identitas dokumen, nama pengaju, email yang disamarkan, serta daftar dan waktu pengesahan penandatangan. |
+| Hasil tidak sah atau tidak ditemukan | Portal menampilkan pesan umum saat kode atau hash belum terdaftar sebagai versi final atau ketika isi PDF berbeda. |
 
-### Folder Structure
+Kontrol pendukung mencakup token CSRF pada formulir, regenerasi ID sesi saat login, hash kata sandi dan PIN, pemeriksaan akses berdasarkan peran dan dokumen, serta pembatasan percobaan login, PIN, dan verifikasi publik.
 
-```text
-Tandaku/
-├── app/
-│   ├── Controllers/          # Auth, Audit, Dashboard, Document, MasterTtd, Notification,
-│   │                         # Profile, Revision, Role, Signing, Tracking, Verification
-│   ├── Core/                 # Controller.php, Database.php, Env.php, View.php
-│   ├── Helpers/              # Auth.php, Captcha.php, Csrf.php, Session.php, functions.php
-│   ├── Models/               # Document.php, Notification.php, User.php
-│   └── Services/             # ProsesKriptografi.php, HashMachine.php, EncryptMachine.php,
-│                             # PdfSignatureStamper.php, SigningDurationEstimator.php
-├── database/
-│   ├── migrate.php           # Runner otomatis pembuatan DB, schema, dan seeding
-│   ├── schema.sql            # Definisi 14 tabel PostgreSQL & constraint
-│   └── seed.sql              # Data awal akun demo, jabatan, PIN, dan permission
-├── public/                   # Satu-satunya direktori yang dapat diakses web
-│   ├── index.php             # Front controller & router aplikasi
-│   ├── .htaccess             # URL rewriting Apache
-│   └── assets/               # CSS, JS modular per halaman, vendor, dan gambar/SVG
-├── storage/                  # Direktori aman di luar webroot
-│   ├── uploads/              # Unggahan PDF sementara/proses
-│   └── encrypted/            # Berkas final terenkripsi (.enc)
-├── tests/
-│   └── DocumentWorkflowTest.php  # Pengujian unit, RBAC/IDOR, kriptografi, dan E2E HTTP
-├── views/
-│   ├── layouts/              # main.php, auth.php, public.php
-│   ├── pages/                # audit, auth, dashboard, document, master_ttd, notification,
-│   │                         # profile, revision, role, signing, tracking, verification
-│   └── partials/             # sidebar, status-badge, pdf-viewer, pin-input, captcha, dll.
-├── .env.example              # Contoh konfigurasi environment
-├── AGENTS.md                 # Aturan arsitektur, role, keamanan, dan guardrail
-├── DESIGN.md                 # Spesifikasi token desain & komponen UI (Figma)
-├── composer.json             # Autoload PSR-4 dan skrip CLI
-└── README.md
-```
+## 5. Referensi teknis
 
----
+### Konfigurasi
 
-## ⚙️ Instalasi & Setup
+Lihat [.env.example](.env.example) untuk nama variabel yang tersedia. Simpan kredensial dan master key di konfigurasi lingkungan.
 
-### Prerequisites
+| Variabel | Kegunaan |
+| --- | --- |
+| `APP_ENV`, `APP_DEBUG` | Lingkungan dan tampilan error. Gunakan `production` dan `false` pada deployment. |
+| `APP_URL` | URL dasar aplikasi untuk tautan QR dan pengaturan cookie. Gunakan URL HTTPS yang benar pada lingkungan produksi. |
+| `SESSION_LIFETIME` | Batas idle sesi, dengan nilai bawaan 120 menit. |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` | Parameter koneksi PostgreSQL. |
+| `DB_SSLMODE` | Mode TLS koneksi PostgreSQL sesuai konfigurasi penyedia atau server database. |
+| `APP_MASTER_KEY`, `APP_KEY` | Rahasia master untuk pembungkusan kunci berkas. `APP_MASTER_KEY` dipakai lebih dahulu jika diisi. Simpan nilai ini bersama prosedur backup agar PDF final yang sudah terenkripsi dapat dibuka saat pemulihan. |
+| `RECAPTCHA_ENABLED`, `CAPTCHA_PROVIDER` | Mengaktifkan CAPTCHA di login dan memilih `recaptcha` atau `mtcaptcha`. |
+| `RECAPTCHA_VERSION`, `RECAPTCHA_MIN_SCORE`, `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY` | Pengaturan reCAPTCHA v2/v3. Ambang skor digunakan pada mode v3. |
+| `MTCAPTCHA_SITE_KEY`, `MTCAPTCHA_PRIVATE_KEY` | Pengaturan untuk penyedia MTCaptcha. |
+| `SSO_LOGIN_URL` | URL tombol menuju portal SSO jika dikonfigurasi. |
 
-Pastikan lingkungan lokal Anda telah terpasang:
-- **PHP** (`v8.1` atau `v8.2+`) dengan ekstensi aktif: `pdo_pgsql`, `openssl`, `mbstring`, `fileinfo`
-- **PostgreSQL** (`v14` atau lebih tinggi)
-- **Composer** (`v2.0+`)
-- **Git**
+Pada deployment, arahkan document root ke `public/`, siapkan penerusan rute ke `index.php`, dan berikan izin tulis `storage/` hanya kepada proses aplikasi yang membutuhkannya. Apache dapat memakai [public/.htaccess](public/.htaccess). Migrasi produksi menerapkan skema dan rutin tanpa akun demo, sehingga operator perlu menyiapkan akun admin awal melalui prosedur lingkungan tersebut.
 
-### Langkah Instalasi
+### Perintah
 
-#### 1. Clone Repository
+| Perintah | Operasi |
+| --- | --- |
+| `composer install` | Siapkan autoloader Composer. |
+| `composer serve` | Jalankan PHP server lokal pada `localhost:8000` dengan document root `public/`. |
+| `composer migrate` | Terapkan skema dan rutin. Dalam lingkungan lokal, isi data seed. |
+| `composer migrate:prod` | Terapkan skema dan rutin dengan `--no-seed`. |
+| `composer migrate:fresh` | Hapus dan buat ulang skema `public`, lalu jalankan migrasi. Gunakan hanya pada database uji yang memang boleh direset. |
+| `composer db:empty` | Kosongkan tabel skema `public` dan reset identitasnya. Operasi ini menghapus data termasuk akun. |
+
+### Rute aplikasi
+
+Tabel ini menjelaskan penggunaan rute oleh antarmuka browser. Rute mutasi menggunakan `POST`. Rincian parameter, alias, dan cabang respons ada pada [router aplikasi](public/index.php).
+
+| Area | Halaman atau pembacaan `GET` | Aksi `POST` |
+| --- | --- | --- |
+| Sesi dan profil | `/login`, `/dashboard`, `/profil` | `/login`, `/logout`, `/profil/update`, `/profil/password` |
+| Pengajuan dan template pengguna | `/ajukan`, `/ajukan/unduh`, `/minta` | `/ajukan/instant`, `/minta`, `/ajukan` |
+| Dokumen dan pelacakan | `/dokumen`, `/dokumen/pratinjau`, `/dokumen/unduh`, `/pelacakan`, `/pelacakan/detail` | `/dokumen/terima`, `/dokumen/unduh-kustom` |
+| Revisi | `/revisi` | `/revisi` |
+| Pengesahan | `/pengesahan`, `/pengesahan/detail`, `/pengesahan/preview`, `/pengesahan/qr-preview` | `/pengesahan`, `/pengesahan/sign`, `/pengesahan/bulk`, `/pengesahan/revisi` |
+| Tanda tangan dan PIN | `/master-ttd` | `/master-ttd/ttd`, `/master-ttd/pin`, `/master-ttd/pin/reset` |
+| Pemantauan dan audit | `/pemantauan`, `/audit-trail`, `/audit-trail/durasi-dosen`, `/audit-trail/riwayat` | `/pemantauan/ingatkan` |
+| Notifikasi | `/notifikasi` | `/notifikasi/baca`, `/notifikasi/buka`, `/notifikasi/baca-semua` |
+| Pengguna | `/peran`, `/peran/mahasiswa`, `/peran/dosen`, `/peran/admin`, formulir `/tambah` dan `/edit` pada tiap kelompok | Formulir `/tambah` dan `/edit` pada tiap kelompok, `/peran/status`, `/peran/hak-akses` |
+| Pengelolaan template | `/template-admin`, `/template-admin/editor`, `/template-admin/raw-pdf`, `/template-admin/preview-filled` | `/template-admin/store`, `/template-admin/save-fields`, `/template-admin/publish`, `/template-admin/delete` |
+| Verifikasi publik | `/verifikasi` | `/verifikasi` |
+
+Alias yang dipertahankan mencakup `/pengaturan-profil`, `/ajukan-ttd`, `/templates`, `/meminta`, `/ajukan/form`, `/catatan-revisi`, `/antrean`, `/pengesahan/tolak`, `/monitoring`, `/pengesahan/ingatkan`, `/master-ttd-pin`, `/pesan-notifikasi`, `/roles`, `/role-management`, `/manajemen-user`, dan `/verifikasi-publik`. Arahkan permintaan ke rute utama saat membuat tautan baru. `/pelacakan` tanpa `id` mengarahkan pengguna ke `/dokumen`. Rute detail memakai `id` dari kode pengajuan, dengan izin diperiksa lagi di server.
+
+## 6. Pengujian, pemecahan masalah, dan batasan
+
+### Pengujian
+
+[DocumentWorkflowTest.php](tests/DocumentWorkflowTest.php) memuat pemeriksaan model, kontrol akses, rendering, JavaScript, hash dan enkripsi, serta skenario HTTP. Jalankan dalam salinan proyek dan database uji terpisah. Skrip dapat mengosongkan tabel dokumen, mereset PIN, dan menghapus berkas pada `storage/uploads/` serta `storage/encrypted/`. Pengujian HTTP menggunakan PHP cURL, dan beberapa pemeriksaan UI menjalankan Node.js.
 
 ```bash
-git clone https://github.com/<username>/Tandaku.git
-cd Tandaku
-```
-
-#### 2. Install Autoloader Composer
-
-```bash
-composer install
-```
-
-#### 3. Konfigurasi Environment Variables
-
-Salin `.env.example` menjadi `.env`:
-
-```bash
-copy .env.example .env    # Windows (CMD/PowerShell)
-# cp .env.example .env    # Linux / macOS
-```
-
-Sesuaikan isi file `.env`:
-
-```ini
-APP_NAME=Tandaku
-APP_ENV=local
-APP_DEBUG=true
-APP_URL=http://localhost:8000
-
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_NAME=tandaku_db
-DB_USER=postgres
-DB_PASS=postgres
-
-# 32-byte Master Key untuk pembungkus enkripsi (Base64)
-APP_KEY=base64:dGVzdGtleXRlc3RrZXl0ZXN0a2V5dGVzdGtleTEyMzQ=
-
-# Google reCAPTCHA v2 (Kunci Uji Coba Resmi Google / Test Keys)
-RECAPTCHA_SITE_KEY=6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI
-RECAPTCHA_SECRET_KEY=6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe
-```
-
-#### 4. Migrasi & Seeding Database
-
-```bash
-composer migrate
-```
-
-> Skrip `database/migrate.php` akan otomatis membuat database `tandaku_db` jika belum ada, mengeksekusi `database/schema.sql`, dan mengisi data awal dari `database/seed.sql`.
-
----
-
-## 🚀 Penggunaan
-
-### Menjalankan Aplikasi
-
-```bash
-# Jalankan web server lokal PHP (http://localhost:8000)
-composer serve
-
-# Reset total database & jalankan seed ulang
-composer migrate:fresh
-
-# Kosongkan isi seluruh tabel tanpa menghapus struktur skema
-composer db:empty
-```
-
-### Akun Demo
-
-Seluruh akun seed menggunakan password: **`password123`** dan PIN otorisasi default: **`123456`** (untuk akun penandatangan).
-
-| Role | Email | Password | Jabatan / Keterangan |
-|------|-------|----------|----------------------|
-| **Super Admin** | `admin@stu.pnj.ac.id` | `password123` | Super Admin Jurusan TIK |
-| **Admin Prodi** | `admin.prodi@stu.pnj.ac.id` | `password123` | Admin Prodi Teknik Informatika |
-| **Dosen** | `dosen@stu.pnj.ac.id` | `password123` | Dosen Pembimbing / Koordinator Prodi |
-| **Dosen** | `budi.santoso@stu.pnj.ac.id` | `password123` | Koordinator Prodi Teknik Informatika |
-| **Dosen** | `rusmadi@stu.pnj.ac.id` | `password123` | Ketua Jurusan TIK |
-| **Dosen** | `iwan.sonjaya@stu.pnj.ac.id` | `password123` | Dosen Pengampu (TMJ) |
-| **Mahasiswa Berpangkat** | `kahim@stu.pnj.ac.id` | `password123` | Ketua Himpunan Mahasiswa TIK |
-| **Mahasiswa** | `mahasiswa@stu.pnj.ac.id` | `password123` | Mahasiswa Aktif Reguler (TI-3A) |
-
-### User Guide
-
-#### Untuk Mahasiswa & Mahasiswa Berpangkat
-1. **Login** di `/login`, lalu atur tanda tangan digital dan PIN pada menu **Master TTD & PIN** (`/master-ttd`).
-2. **Ajukan Dokumen** melalui `/ajukan` (pilih template atau unggah PDF baru via `/ajukan/form`).
-3. **Pantau Progres** di **Pelacakan** (`/pelacakan`). Jika ada catatan perbaikan, unggah versi revisi (`v2`, `v3`) di menu **Revisi** (`/revisi`).
-4. Khusus **Mahasiswa Berpangkat**, Anda juga dapat menandatangani dokumen kemahasiswaan pada tahap yang mensyaratkan jabatan aktif Anda di menu **Pengesahan** (`/pengesahan`).
-
-#### Untuk Dosen (Pembimbing / Koordinator Prodi / Kajur)
-1. **Atur Master TTD & PIN** di `/master-ttd` menggunakan kanvas HTML5 dan PIN 6-digit.
-2. **Periksa Antrean** di `/pengesahan` atau `/antrean`, pratinjau PDF, lalu **Sahkan dengan PIN** atau gunakan **Bulk Sign** (`/pengesahan/bulk`).
-3. Jika dokumen perlu diperbaiki, kirim **Catatan Revisi** melalui `/pengesahan/revisi`.
-
-#### Untuk Super Admin & Admin Prodi
-1. **Kelola Pengguna, Jabatan & Status** (`active` / `inactive`) di `/peran` (`Super Admin` lintas prodi; `Admin Prodi` khusus Mahasiswa & Dosen di prodi miliknya).
-2. **Pantau Audit Trail Hash** di `/audit-trail` dan dokumen masuk/pemantauan di `/dokumen` serta `/pemantauan`.
-3. Admin tidak dapat menandatangani dokumen maupun mengunduh/mendekripsi isi PDF pribadi pengguna.
-
-#### Untuk Guest (Publik)
-1. Buka `/verifikasi` tanpa perlu login.
-2. Unggah berkas PDF final atau masukkan **kode verifikasi** dokumen untuk mengecek status keaslian (**Sah** atau **Tidak sah / tidak ditemukan**).
-
----
-
-## 📚 Routing & Endpoints
-
-Seluruh permintaan web diarahkan melalui front controller `public/index.php`:
-
-#### Autentikasi & Profil
-```http
-GET|POST  /login                      # Halaman login & autentikasi pengguna (reCAPTCHA v2)
-GET       /logout                     # Keluar sesi & invalidasi session
-GET       /profil                     # Halaman pengaturan profil pengguna
-POST      /profil/update              # Perbarui data profil
-POST      /profil/password            # Ubah kata sandi pengguna
-```
-
-#### Dashboard, Dokumen & Pelacakan
-```http
-GET       /dashboard                  # Dasbor utama sesuai role pengguna
-GET       /dokumen                    # Daftar dokumen / dokumen masuk (Admin)
-POST      /dokumen/terima             # Terima dokumen masuk (Admin)
-GET       /dokumen/pratinjau          # Pratinjau berkas PDF terotorisasi
-GET       /dokumen/unduh              # Unduh berkas PDF final terdekripsi
-GET       /pelacakan                  # Daftar pelacakan status dokumen
-GET       /pelacakan/detail           # Detail timeline tahap pengesahan dokumen
-```
-
-#### Pengajuan & Revisi
-```http
-GET|POST  /ajukan                     # Katalog template & submit pengajuan dokumen
-GET|POST  /ajukan/form                # Form pengajuan dokumen PDF baru
-POST      /ajukan/instant             # Pengajuan instan dari template
-GET       /ajukan/unduh               # Unduh template dokumen
-GET|POST  /revisi                     # Daftar catatan revisi & unggah dokumen revisi (v2/v3)
-```
-
-#### Pengesahan, Bulk Sign & Master TTD
-```http
-GET|POST  /pengesahan                 # Antrean pengesahan & submit tanda tangan
-GET       /pengesahan/detail          # Detail dokumen yang akan ditandatangani
-GET       /pengesahan/preview         # Pratinjau PDF di halaman pengesahan
-POST      /pengesahan/sign            # Proses tanda tangan dengan validasi PIN 6-digit
-POST      /pengesahan/bulk            # Tanda tangan massal (Bulk Sign)
-POST      /pengesahan/revisi          # Tolak / minta revisi dengan catatan
-POST      /pemantauan/ingatkan        # Kirim pengingat SLA ke penandatangan aktif
-GET       /master-ttd                 # Halaman manajemen tanda tangan kanvas & PIN
-POST      /master-ttd/ttd             # Simpan/perbarui gambar tanda tangan
-POST      /master-ttd/pin             # Atur atau ubah PIN 6-digit
-```
-
-#### Manajemen Peran, Audit & Notifikasi (Admin & Sistem)
-```http
-GET       /peran                      # Manajemen peran, hak akses & pengguna
-GET|POST  /peran/mahasiswa            # Daftar, tambah (/tambah), & edit (/edit) mahasiswa
-GET|POST  /peran/dosen                # Daftar, tambah (/tambah), & edit (/edit) dosen
-GET|POST  /peran/admin                # Daftar, tambah (/tambah), & edit (/edit) admin
-POST      /peran/status               # Aktivasi / Deactive status akun pengguna
-POST      /peran/hak-akses            # Perbarui matriks hak akses role
-GET       /audit-trail                # Audit Trail Hash & metrik sistem
-GET       /notifikasi                 # Daftar notifikasi pengguna
-POST      /notifikasi/baca            # Tandai satu notifikasi sudah dibaca
-POST      /notifikasi/baca-semua      # Tandai semua notifikasi sudah dibaca
-```
-
-#### Verifikasi Publik
-```http
-GET|POST  /verifikasi                 # Portal verifikasi keaslian dokumen (Upload PDF / Kode)
-```
-
----
-
-## 🧪 Testing
-
-### Running Tests
-
-```bash
+php -l tests/DocumentWorkflowTest.php
 php tests/DocumentWorkflowTest.php
 ```
 
-> Pastikan PostgreSQL aktif dan konfigurasi `.env` sudah sesuai sebelum menjalankan suite pengujian, karena skrip akan menguji integrasi langsung ke database serta alur HTTP end-to-end.
+**Status suite pada checkout ini.** Pemeriksaan sintaks gagal pada blok `try` yang belum tertutup mulai baris 2253. Perbaiki sintaks sebelum menjalankan suite penuh. Langkah tutorial dapat dipakai sebagai pemeriksaan manual sementara.
 
-### Cakupan Pengujian (`tests/DocumentWorkflowTest.php`)
+| Pemeriksaan manual | Hasil yang diharapkan |
+| --- | --- |
+| Ajukan PDF manual lalu terima sebagai admin yang berwenang. | Berkas muncul pada antrean penandatangan yang ditugaskan. |
+| Selesaikan tahap pertama dari alur berjenjang. | Tahap berikutnya menjadi aktif, dan PDF final menunggu pengesahan terakhir. |
+| Minta revisi lalu unggah versi baru. | Versi bertambah dan semua tahap persetujuan diulang. |
+| Unduh PDF final lalu unggah ke portal. | Berkas asli berstatus **Sah**. Salinan yang isinya diedit gagal dicocokkan. |
+| Gunakan akun mahasiswa lain untuk membuka dokumen contoh. | Akses dokumen ditolak. |
+| Buka **Dokumen Saya**, **Pemantauan Berkas**, dan **Atur Unduh** di layar kecil. | Daftar tampil sekali, aksi utama dapat dijangkau, dan dialog tetap dapat digulir. |
 
-```text
-1. Unit & Access Control (IDOR)   : Isolasi akses dokumen antar-mahasiswa, jabatan kedaluwarsa, & role guard
-2. Pagination & Filter UI         : Kondisi banyak dokumen (>1 halaman), sedikit dokumen, & empty state
-3. Pelacakan & Revisi             : Timeline 4-tahap aktif, 100% selesai, & alur revisi v1 -> v2
-4. Pengesahan & Master TTD/PIN    : Validasi kanvas TTD, tanggal berlaku sertifikat, & PIN 6-digit
-5. Live HTTP & Multi-Role E2E     : Siklus penuh Pengajuan -> Tanda Tangan Berjenjang -> Kriptografi -> Verifikasi
-```
+### Pemecahan masalah
+
+| Gejala | Yang perlu diperiksa |
+| --- | --- |
+| PHP menampilkan `could not find driver`. | Jalankan `php --ini` dan `php --ri pdo_pgsql` untuk memeriksa konfigurasi CLI. Aktifkan driver PostgreSQL pada PHP yang menjalankan server. |
+| Koneksi database atau migrasi gagal. | Periksa layanan PostgreSQL, host, port, database, kredensial, `DB_SSLMODE`, dan izin skema. Lihat pesan terminal migrasi. |
+| Akun demo gagal masuk. | Pastikan seed lokal telah dijalankan pada database yang dipakai server dan akun masih aktif. Periksa pengaturan CAPTCHA login. |
+| Berkas belum muncul di antrean dosen. | Periksa penerimaan admin untuk pengajuan manual, identitas penandatangan, tahap aktif, dan masa berlaku jabatan jika berlaku. |
+| Tanda tangan atau PIN ditolak. | Periksa masa aktif gambar tanda tangan, format PIN enam digit, dan status penguncian PIN. Gunakan pemulihan PIN dengan kata sandi akun jika diperlukan. |
+| Unggah PDF ditolak. | Periksa ekstensi, MIME, struktur awal PDF, ukuran berkas, `upload_max_filesize`, dan `post_max_size` pada PHP server. |
+| QR mengarah ke alamat yang keliru. | Periksa `APP_URL` yang dipakai saat gambar QR dibuat. |
+| Unduhan PDF final gagal dibuka setelah pindah server. | Periksa kecocokan database, berkas `.enc`, dan master key yang digunakan saat finalisasi. |
+| PDF hasil unduhan gagal diverifikasi. | Coba PDF final asli yang sesuai dengan versi pengesahan. File hasil penggabungan, edit, atau ekspor ulang memiliki isi atau representasi yang berbeda. |
+
+### Batasan sistem
+
+- **Format dan ukuran.** Pengajuan manual, revisi, unggahan template admin, serta verifikasi unggah menerima PDF hingga **2 MB** pada konfigurasi kode saat ini. Batas efektif dapat lebih rendah karena pengaturan PHP. PDF yang diproteksi kata sandi atau memakai struktur yang tidak didukung parser dapat gagal diproses meskipun unggahannya diterima.
+- **Tanda tangan dan validasi.** Bukti persetujuan disimpan sebagai aksi, tahap, dan versi dokumen. Gambar dan QR menjadi penanda visual, sementara integritas PDF diperiksa dengan hash Tandaku. Dukungan penandatanganan berbasis sertifikat PKI/PAdES berada di luar cakupan implementasi ini.
+- **Versi dan ekspor.** Penggabungan PDF menghasilkan salinan turunan di luar registrasi hash verifikasi. Kompresi murni yang dihasilkan dan didaftarkan Tandaku dapat diperiksa sebagai varian resmi. Unggahan PDF sumber dapat dibersihkan setelah finalisasi, sehingga riwayat versi tidak selalu menyertakan berkas lama yang dapat diunduh.
+- **Berkas sumber hilang.** Jalur finalisasi saat ini bisa membentuk PDF ringkasan pengganti bila PDF sumber tidak dapat dibaca. Periksa isi PDF yang ditinjau dan hasil akhir jika penyimpanan unggahan mengalami gangguan.
+- **Katalog dan peran.** Seed belum membuat dokumen contoh atau mempublikasikan template. Katalog dapat kosong sampai Super Admin menerbitkan template. Mahasiswa Berpangkat bergantung pada masa berlaku jabatan. Jalur **Tolak / Minta Revisi** menghasilkan permintaan revisi dalam model status dokumen saat ini.
+- **Ketergantungan eksternal.** Aset antarmuka tertentu dimuat dari CDN. CAPTCHA login, bila diaktifkan, membutuhkan penyedia yang dapat dijangkau. Pratinjau PDF.js disertakan di dalam repo.
+
+Proyek ini dikembangkan untuk Jurusan TIK PNJ. Acuan antarmuka ada di [DESIGN.md](DESIGN.md), sedangkan konteks produk dan aturan pengembangan ada di [AGENTS.md](AGENTS.md). Metadata lisensi proyek tercantum sebagai `proprietary` di [composer.json](composer.json).

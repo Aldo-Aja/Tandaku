@@ -14,34 +14,34 @@ use Throwable;
  */
 final class RateLimiter
 {
-    private static bool $tableEnsured = false;
+  private static bool $tableEnsured = false;
 
-    public static function clientIp(): string
-    {
-        $remote = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
-        return $remote !== '' ? $remote : '0.0.0.0';
+  public static function clientIp(): string
+  {
+    $remote = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+    return $remote !== '' ? $remote : '0.0.0.0';
+  }
+
+  public static function key(string $scope, string $identifier): string
+  {
+    $cleanScope = preg_replace('/[^a-z0-9_\-]/i', '', $scope) ?: 'default';
+    return $cleanScope . ':' . hash('sha256', strtolower(trim($identifier)));
+  }
+
+  /**
+   * Periksa apakah bucket saat ini diperbolehkan tanpa menambah hitungan.
+   *
+   * @return array{allowed: bool, remaining: int, retry_after: int}
+   */
+  public static function check(string $bucketKey, int $maxAttempts, int $windowSeconds): array
+  {
+    $db = self::db();
+    if ($db === null) {
+      return self::checkSessionFallback($bucketKey, $maxAttempts, $windowSeconds);
     }
 
-    public static function key(string $scope, string $identifier): string
-    {
-        $cleanScope = preg_replace('/[^a-z0-9_\-]/i', '', $scope) ?: 'default';
-        return $cleanScope . ':' . hash('sha256', strtolower(trim($identifier)));
-    }
-
-    /**
-     * Periksa apakah bucket saat ini diperbolehkan tanpa menambah hitungan.
-     *
-     * @return array{allowed: bool, remaining: int, retry_after: int}
-     */
-    public static function check(string $bucketKey, int $maxAttempts, int $windowSeconds): array
-    {
-        $db = self::db();
-        if ($db === null) {
-            return self::checkSessionFallback($bucketKey, $maxAttempts, $windowSeconds);
-        }
-
-        try {
-            $stmt = $db->prepare("
+    try {
+      $stmt = $db->prepare("
                 SELECT attempts,
                        EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - window_started_at))::INT AS elapsed_sec,
                        CASE
@@ -53,49 +53,49 @@ final class RateLimiter
                 WHERE bucket_key = :k
                 LIMIT 1
             ");
-            $stmt->execute([':k' => $bucketKey]);
-            $row = $stmt->fetch();
-            if (!$row) {
-                return ['allowed' => true, 'remaining' => $maxAttempts, 'retry_after' => 0];
-            }
+      $stmt->execute([':k' => $bucketKey]);
+      $row = $stmt->fetch();
+      if (!$row) {
+        return ['allowed' => true, 'remaining' => $maxAttempts, 'retry_after' => 0];
+      }
 
-            $lockRemaining = (int) ($row['lock_remaining'] ?? 0);
-            if ($lockRemaining > 0) {
-                return ['allowed' => false, 'remaining' => 0, 'retry_after' => $lockRemaining];
-            }
+      $lockRemaining = (int) ($row['lock_remaining'] ?? 0);
+      if ($lockRemaining > 0) {
+        return ['allowed' => false, 'remaining' => 0, 'retry_after' => $lockRemaining];
+      }
 
-            $elapsed = (int) ($row['elapsed_sec'] ?? 0);
-            $attempts = (int) ($row['attempts'] ?? 0);
-            if ($elapsed >= $windowSeconds) {
-                return ['allowed' => true, 'remaining' => $maxAttempts, 'retry_after' => 0];
-            }
+      $elapsed = (int) ($row['elapsed_sec'] ?? 0);
+      $attempts = (int) ($row['attempts'] ?? 0);
+      if ($elapsed >= $windowSeconds) {
+        return ['allowed' => true, 'remaining' => $maxAttempts, 'retry_after' => 0];
+      }
 
-            $remaining = max(0, $maxAttempts - $attempts);
-            if ($remaining === 0) {
-                return ['allowed' => false, 'remaining' => 0, 'retry_after' => max(1, $windowSeconds - $elapsed)];
-            }
+      $remaining = max(0, $maxAttempts - $attempts);
+      if ($remaining === 0) {
+        return ['allowed' => false, 'remaining' => 0, 'retry_after' => max(1, $windowSeconds - $elapsed)];
+      }
 
-            return ['allowed' => true, 'remaining' => $remaining, 'retry_after' => 0];
-        } catch (Throwable) {
-            return self::checkSessionFallback($bucketKey, $maxAttempts, $windowSeconds);
-        }
+      return ['allowed' => true, 'remaining' => $remaining, 'retry_after' => 0];
+    } catch (Throwable) {
+      return self::checkSessionFallback($bucketKey, $maxAttempts, $windowSeconds);
+    }
+  }
+
+  /**
+   * Catat satu percobaan gagal / permintaan ke dalam bucket secara atomik di PostgreSQL.
+   *
+   * @return array{allowed: bool, remaining: int, retry_after: int, attempts: int}
+   */
+  public static function hit(string $bucketKey, int $maxAttempts, int $windowSeconds, int $lockoutSeconds = 0): array
+  {
+    $effectiveLock = $lockoutSeconds > 0 ? $lockoutSeconds : $windowSeconds;
+    $db = self::db();
+    if ($db === null) {
+      return self::hitSessionFallback($bucketKey, $maxAttempts, $windowSeconds, $effectiveLock);
     }
 
-    /**
-     * Catat satu percobaan gagal / permintaan ke dalam bucket secara atomik di PostgreSQL.
-     *
-     * @return array{allowed: bool, remaining: int, retry_after: int, attempts: int}
-     */
-    public static function hit(string $bucketKey, int $maxAttempts, int $windowSeconds, int $lockoutSeconds = 0): array
-    {
-        $effectiveLock = $lockoutSeconds > 0 ? $lockoutSeconds : $windowSeconds;
-        $db = self::db();
-        if ($db === null) {
-            return self::hitSessionFallback($bucketKey, $maxAttempts, $windowSeconds, $effectiveLock);
-        }
-
-        try {
-            $stmt = $db->prepare("
+    try {
+      $stmt = $db->prepare("
                 INSERT INTO rate_limits (bucket_key, attempts, window_started_at, locked_until, updated_at)
                 VALUES (
                     :k,
@@ -139,72 +139,72 @@ final class RateLimiter
                               ELSE 0
                           END AS lock_remaining
             ");
-            $stmt->execute([
-                ':k'         => $bucketKey,
-                ':max_init'  => $maxAttempts,
-                ':lock_init' => $effectiveLock,
-                ':win_sec'   => $windowSeconds,
-                ':win_sec2'  => $windowSeconds,
-                ':win_sec3'  => $windowSeconds,
-                ':max_upd'   => $maxAttempts,
-                ':lock_upd'  => $effectiveLock,
-            ]);
-            $row = $stmt->fetch() ?: ['attempts' => 1, 'lock_remaining' => 0];
-            $attempts = (int) ($row['attempts'] ?? 1);
-            $lockRemaining = (int) ($row['lock_remaining'] ?? 0);
-            $remaining = max(0, $maxAttempts - $attempts);
+      $stmt->execute([
+        ':k'         => $bucketKey,
+        ':max_init'  => $maxAttempts,
+        ':lock_init' => $effectiveLock,
+        ':win_sec'   => $windowSeconds,
+        ':win_sec2'  => $windowSeconds,
+        ':win_sec3'  => $windowSeconds,
+        ':max_upd'   => $maxAttempts,
+        ':lock_upd'  => $effectiveLock,
+      ]);
+      $row = $stmt->fetch() ?: ['attempts' => 1, 'lock_remaining' => 0];
+      $attempts = (int) ($row['attempts'] ?? 1);
+      $lockRemaining = (int) ($row['lock_remaining'] ?? 0);
+      $remaining = max(0, $maxAttempts - $attempts);
 
-            return [
-                'allowed'     => $lockRemaining === 0 && $attempts < $maxAttempts,
-                'remaining'   => $remaining,
-                'retry_after' => $lockRemaining,
-                'attempts'    => $attempts,
-            ];
-        } catch (Throwable) {
-            return self::hitSessionFallback($bucketKey, $maxAttempts, $windowSeconds, $effectiveLock);
-        }
+      return [
+        'allowed'     => $lockRemaining === 0 && $attempts < $maxAttempts,
+        'remaining'   => $remaining,
+        'retry_after' => $lockRemaining,
+        'attempts'    => $attempts,
+      ];
+    } catch (Throwable) {
+      return self::hitSessionFallback($bucketKey, $maxAttempts, $windowSeconds, $effectiveLock);
     }
+  }
 
-    /**
-     * Periksa sekaligus konsumsi 1 slot (untuk endpoint publik seperti /verifikasi).
-     */
-    public static function consume(string $bucketKey, int $maxAttempts, int $windowSeconds): bool
-    {
-        $status = self::check($bucketKey, $maxAttempts, $windowSeconds);
-        if (!$status['allowed']) {
-            return false;
-        }
-        self::hit($bucketKey, $maxAttempts, $windowSeconds, $windowSeconds);
-        return true;
+  /**
+   * Periksa sekaligus konsumsi 1 slot (untuk endpoint publik seperti /verifikasi).
+   */
+  public static function consume(string $bucketKey, int $maxAttempts, int $windowSeconds): bool
+  {
+    $status = self::check($bucketKey, $maxAttempts, $windowSeconds);
+    if (!$status['allowed']) {
+      return false;
     }
+    self::hit($bucketKey, $maxAttempts, $windowSeconds, $windowSeconds);
+    return true;
+  }
 
-    /**
-     * Hapus catatan rate limit setelah aksi berhasil (mis. login/reset PIN sukses).
-     */
-    public static function clear(string $bucketKey): void
-    {
-        Session::remove('_rl_' . md5($bucketKey));
-        $db = self::db();
-        if ($db === null) {
-            return;
-        }
-        try {
-            $stmt = $db->prepare('DELETE FROM rate_limits WHERE bucket_key = :k');
-            $stmt->execute([':k' => $bucketKey]);
-        } catch (Throwable) {
-            // Abaikan error pembersihan non-kritis
-        }
+  /**
+   * Hapus catatan rate limit setelah aksi berhasil (mis. login/reset PIN sukses).
+   */
+  public static function clear(string $bucketKey): void
+  {
+    Session::remove('_rl_' . md5($bucketKey));
+    $db = self::db();
+    if ($db === null) {
+      return;
     }
+    try {
+      $stmt = $db->prepare('DELETE FROM rate_limits WHERE bucket_key = :k');
+      $stmt->execute([':k' => $bucketKey]);
+    } catch (Throwable) {
+      // Abaikan error pembersihan non-kritis
+    }
+  }
 
-    private static function db(): ?PDO
-    {
-        $db = Database::getConnection();
-        if (!$db) {
-            return null;
-        }
-        if (!self::$tableEnsured) {
-            try {
-                $db->exec("
+  private static function db(): ?PDO
+  {
+    $db = Database::getConnection();
+    if (!$db) {
+      return null;
+    }
+    if (!self::$tableEnsured) {
+      try {
+        $db->exec("
                     CREATE TABLE IF NOT EXISTS rate_limits (
                         bucket_key VARCHAR(128) PRIMARY KEY,
                         attempts INT NOT NULL DEFAULT 0,
@@ -213,73 +213,73 @@ final class RateLimiter
                         updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                 ");
-                self::$tableEnsured = true;
-            } catch (Throwable) {
-                return null;
-            }
-        }
-        return $db;
+        self::$tableEnsured = true;
+      } catch (Throwable) {
+        return null;
+      }
     }
+    return $db;
+  }
 
-    /**
-     * @return array{allowed: bool, remaining: int, retry_after: int}
-     */
-    private static function checkSessionFallback(string $bucketKey, int $maxAttempts, int $windowSeconds): array
-    {
-        $sessKey = '_rl_' . md5($bucketKey);
-        $now = time();
-        $state = Session::get($sessKey, null);
-        if (!is_array($state)) {
-            return ['allowed' => true, 'remaining' => $maxAttempts, 'retry_after' => 0];
-        }
-        $lockedUntil = (int) ($state['locked_until'] ?? 0);
-        if ($lockedUntil > $now) {
-            return ['allowed' => false, 'remaining' => 0, 'retry_after' => $lockedUntil - $now];
-        }
-        $firstAt = (int) ($state['first_at'] ?? $now);
-        if (($now - $firstAt) >= $windowSeconds) {
-            Session::remove($sessKey);
-            return ['allowed' => true, 'remaining' => $maxAttempts, 'retry_after' => 0];
-        }
-        $attempts = (int) ($state['attempts'] ?? 0);
-        $remaining = max(0, $maxAttempts - $attempts);
-        return [
-            'allowed'     => $remaining > 0,
-            'remaining'   => $remaining,
-            'retry_after' => $remaining > 0 ? 0 : max(1, $windowSeconds - ($now - $firstAt)),
-        ];
+  /**
+   * @return array{allowed: bool, remaining: int, retry_after: int}
+   */
+  private static function checkSessionFallback(string $bucketKey, int $maxAttempts, int $windowSeconds): array
+  {
+    $sessKey = '_rl_' . md5($bucketKey);
+    $now = time();
+    $state = Session::get($sessKey, null);
+    if (!is_array($state)) {
+      return ['allowed' => true, 'remaining' => $maxAttempts, 'retry_after' => 0];
     }
+    $lockedUntil = (int) ($state['locked_until'] ?? 0);
+    if ($lockedUntil > $now) {
+      return ['allowed' => false, 'remaining' => 0, 'retry_after' => $lockedUntil - $now];
+    }
+    $firstAt = (int) ($state['first_at'] ?? $now);
+    if (($now - $firstAt) >= $windowSeconds) {
+      Session::remove($sessKey);
+      return ['allowed' => true, 'remaining' => $maxAttempts, 'retry_after' => 0];
+    }
+    $attempts = (int) ($state['attempts'] ?? 0);
+    $remaining = max(0, $maxAttempts - $attempts);
+    return [
+      'allowed'     => $remaining > 0,
+      'remaining'   => $remaining,
+      'retry_after' => $remaining > 0 ? 0 : max(1, $windowSeconds - ($now - $firstAt)),
+    ];
+  }
 
-    /**
-     * @return array{allowed: bool, remaining: int, retry_after: int, attempts: int}
-     */
-    private static function hitSessionFallback(string $bucketKey, int $maxAttempts, int $windowSeconds, int $lockoutSeconds): array
-    {
-        $sessKey = '_rl_' . md5($bucketKey);
-        $now = time();
-        $state = Session::get($sessKey, ['attempts' => 0, 'first_at' => $now, 'locked_until' => 0]);
-        if (!is_array($state)) {
-            $state = ['attempts' => 0, 'first_at' => $now, 'locked_until' => 0];
-        }
-        $firstAt = (int) ($state['first_at'] ?? $now);
-        $attempts = (int) ($state['attempts'] ?? 0);
-        if (($now - $firstAt) >= $windowSeconds) {
-            $attempts = 0;
-            $firstAt = $now;
-        }
-        $attempts++;
-        $lockedUntil = $attempts >= $maxAttempts ? ($now + $lockoutSeconds) : 0;
-        Session::set($sessKey, [
-            'attempts'     => $attempts,
-            'first_at'     => $firstAt,
-            'locked_until' => $lockedUntil,
-        ]);
-        $remaining = max(0, $maxAttempts - $attempts);
-        return [
-            'allowed'     => $lockedUntil === 0 && $remaining > 0,
-            'remaining'   => $remaining,
-            'retry_after' => $lockedUntil > $now ? ($lockedUntil - $now) : 0,
-            'attempts'    => $attempts,
-        ];
+  /**
+   * @return array{allowed: bool, remaining: int, retry_after: int, attempts: int}
+   */
+  private static function hitSessionFallback(string $bucketKey, int $maxAttempts, int $windowSeconds, int $lockoutSeconds): array
+  {
+    $sessKey = '_rl_' . md5($bucketKey);
+    $now = time();
+    $state = Session::get($sessKey, ['attempts' => 0, 'first_at' => $now, 'locked_until' => 0]);
+    if (!is_array($state)) {
+      $state = ['attempts' => 0, 'first_at' => $now, 'locked_until' => 0];
     }
+    $firstAt = (int) ($state['first_at'] ?? $now);
+    $attempts = (int) ($state['attempts'] ?? 0);
+    if (($now - $firstAt) >= $windowSeconds) {
+      $attempts = 0;
+      $firstAt = $now;
+    }
+    $attempts++;
+    $lockedUntil = $attempts >= $maxAttempts ? ($now + $lockoutSeconds) : 0;
+    Session::set($sessKey, [
+      'attempts'     => $attempts,
+      'first_at'     => $firstAt,
+      'locked_until' => $lockedUntil,
+    ]);
+    $remaining = max(0, $maxAttempts - $attempts);
+    return [
+      'allowed'     => $lockedUntil === 0 && $remaining > 0,
+      'remaining'   => $remaining,
+      'retry_after' => $lockedUntil > $now ? ($lockedUntil - $now) : 0,
+      'attempts'    => $attempts,
+    ];
+  }
 }

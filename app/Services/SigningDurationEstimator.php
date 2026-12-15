@@ -10,262 +10,262 @@ use Throwable;
 
 class SigningDurationEstimator
 {
-    public const DEFAULT_SLA_HOURS = 72.0;
+  public const DEFAULT_SLA_HOURS = 72.0;
 
-    /**
-     * Format durasi jam ke label bahasa Indonesia yang mudah dibaca.
-     */
-    public static function formatDuration(float $hours, bool $withPrefix = true): string
-    {
-        $safeHours = max(0.0, $hours);
-        $prefix = $withPrefix ? '± ' : '';
+  /**
+   * Format durasi jam ke label bahasa Indonesia yang mudah dibaca.
+   */
+  public static function formatDuration(float $hours, bool $withPrefix = true): string
+  {
+    $safeHours = max(0.0, $hours);
+    $prefix = $withPrefix ? '± ' : '';
 
-        if ($safeHours < 1.0) {
-            return $prefix . '< 1 Jam';
-        }
-
-        if ($safeHours < 24.0) {
-            $roundedHours = min(23, max(1, (int) round($safeHours)));
-            return $prefix . $roundedHours . ' Jam';
-        }
-
-        $days = $safeHours / 24.0;
-        return $prefix . number_format($days, 1, ',', '.') . ' Hari';
+    if ($safeHours < 1.0) {
+      return $prefix . '< 1 Jam';
     }
 
-    /**
-     * Format durasi jam ke versi ringkas untuk chip/dropdown UI.
-     */
-    public static function formatShort(float $hours): string
-    {
-        $safeHours = max(0.0, $hours);
-
-        if ($safeHours < 1.0) {
-            return '~<1j';
-        }
-
-        if ($safeHours < 24.0) {
-            $roundedHours = min(23, max(1, (int) round($safeHours)));
-            return '~' . $roundedHours . 'j';
-        }
-
-        $days = $safeHours / 24.0;
-        return '~' . number_format($days, 1, ',', '.') . 'h';
+    if ($safeHours < 24.0) {
+      $roundedHours = min(23, max(1, (int) round($safeHours)));
+      return $prefix . $roundedHours . ' Jam';
     }
 
-    /**
-     * Hitung estimasi durasi TTD per user secara batch (fallback: user_history -> stage_history -> default_sla).
-     *
-     * @param array<int, int|string> $userIds
-     * @param array<int, string> $stageByUser
-     * @return array<int, array{avg_hours: float, avg_days: float, sample_count: int, source: string, label: string, short_label: string, basis_text: string}>
-     */
-    public static function estimateMapForUsers(array $userIds, array $stageByUser = []): array
-    {
-        $cleanIds = [];
-        foreach ($userIds as $rawId) {
-            $uid = (int) $rawId;
-            if ($uid > 0 && !in_array($uid, $cleanIds, true)) {
-                $cleanIds[] = $uid;
-            }
-        }
+    $days = $safeHours / 24.0;
+    return $prefix . number_format($days, 1, ',', '.') . ' Hari';
+  }
 
-        if (empty($cleanIds)) {
-            return [];
-        }
+  /**
+   * Format durasi jam ke versi ringkas untuk chip/dropdown UI.
+   */
+  public static function formatShort(float $hours): string
+  {
+    $safeHours = max(0.0, $hours);
 
-        $normalizedStages = [];
-        foreach ($stageByUser as $rawUid => $rawStage) {
-            $uid = (int) $rawUid;
-            $stageName = trim((string) $rawStage);
-            if ($uid > 0 && $stageName !== '') {
-                $normalizedStages[$uid] = $stageName;
-            }
-        }
+    if ($safeHours < 1.0) {
+      return '~<1j';
+    }
 
-        $db = Database::getConnection();
-        if (!$db) {
-            $fallbackMap = [];
-            foreach ($cleanIds as $uid) {
-                $fallbackMap[$uid] = self::buildDefaultEntry();
-            }
-            return $fallbackMap;
-        }
+    if ($safeHours < 24.0) {
+      $roundedHours = min(23, max(1, (int) round($safeHours)));
+      return '~' . $roundedHours . 'j';
+    }
 
-        $manualEstimates = [];
+    $days = $safeHours / 24.0;
+    return '~' . number_format($days, 1, ',', '.') . 'h';
+  }
 
-        try {
-            $userPlaceholders = [];
-            $userParams = [];
-            foreach ($cleanIds as $idx => $uid) {
-                $ph = ':uid_' . $idx;
-                $userPlaceholders[] = $ph;
-                $userParams[$ph] = $uid;
-            }
-            $userInSql = implode(', ', $userPlaceholders);
+  /**
+   * Hitung estimasi durasi TTD per user secara batch (fallback: user_history -> stage_history -> default_sla).
+   *
+   * @param array<int, int|string> $userIds
+   * @param array<int, string> $stageByUser
+   * @return array<int, array{avg_hours: float, avg_days: float, sample_count: int, source: string, label: string, short_label: string, basis_text: string}>
+   */
+  public static function estimateMapForUsers(array $userIds, array $stageByUser = []): array
+  {
+    $cleanIds = [];
+    foreach ($userIds as $rawId) {
+      $uid = (int) $rawId;
+      if ($uid > 0 && !in_array($uid, $cleanIds, true)) {
+        $cleanIds[] = $uid;
+      }
+    }
 
-            $manualStmt = $db->prepare("
+    if (empty($cleanIds)) {
+      return [];
+    }
+
+    $normalizedStages = [];
+    foreach ($stageByUser as $rawUid => $rawStage) {
+      $uid = (int) $rawUid;
+      $stageName = trim((string) $rawStage);
+      if ($uid > 0 && $stageName !== '') {
+        $normalizedStages[$uid] = $stageName;
+      }
+    }
+
+    $db = Database::getConnection();
+    if (!$db) {
+      $fallbackMap = [];
+      foreach ($cleanIds as $uid) {
+        $fallbackMap[$uid] = self::buildDefaultEntry();
+      }
+      return $fallbackMap;
+    }
+
+    $manualEstimates = [];
+
+    try {
+      $userPlaceholders = [];
+      $userParams = [];
+      foreach ($cleanIds as $idx => $uid) {
+        $ph = ':uid_' . $idx;
+        $userPlaceholders[] = $ph;
+        $userParams[$ph] = $uid;
+      }
+      $userInSql = implode(', ', $userPlaceholders);
+
+      $manualStmt = $db->prepare("
                 SELECT id AS user_id, signing_estimate_hours, signing_estimate_note
                 FROM users
                 WHERE id IN ({$userInSql})
             ");
-            foreach ($userParams as $ph => $uid) {
-                $manualStmt->bindValue($ph, $uid, PDO::PARAM_INT);
-            }
-            $manualStmt->execute();
-            foreach ($manualStmt->fetchAll() as $row) {
-                $uid = (int) ($row['user_id'] ?? 0);
-                $rawH = $row['signing_estimate_hours'] ?? null;
-                if ($uid > 0 && $rawH !== null && is_numeric($rawH) && (float) $rawH > 0) {
-                    $manualEstimates[$uid] = [
-                        'hours' => round((float) $rawH, 2),
-                        'note'  => trim((string) ($row['signing_estimate_note'] ?? '')),
-                    ];
-                }
-            }
-        } catch (Throwable) {
-            // Kolom estimasi manual belum ada atau query gagal; gunakan fallback
+      foreach ($userParams as $ph => $uid) {
+        $manualStmt->bindValue($ph, $uid, PDO::PARAM_INT);
+      }
+      $manualStmt->execute();
+      foreach ($manualStmt->fetchAll() as $row) {
+        $uid = (int) ($row['user_id'] ?? 0);
+        $rawH = $row['signing_estimate_hours'] ?? null;
+        if ($uid > 0 && $rawH !== null && is_numeric($rawH) && (float) $rawH > 0) {
+          $manualEstimates[$uid] = [
+            'hours' => round((float) $rawH, 2),
+            'note'  => trim((string) ($row['signing_estimate_note'] ?? '')),
+          ];
         }
-
-        $result = [];
-        foreach ($cleanIds as $uid) {
-            if (isset($manualEstimates[$uid])) {
-                $estHours = $manualEstimates[$uid]['hours'];
-                $estNote = $manualEstimates[$uid]['note'];
-                $result[$uid] = [
-                    'avg_hours'    => $estHours,
-                    'avg_days'     => round($estHours / 24.0, 2),
-                    'sample_count' => 1,
-                    'source'       => 'dosen_manual',
-                    'label'        => self::formatDuration($estHours, true),
-                    'short_label'  => self::formatShort($estHours),
-                    'basis_text'   => $estNote !== '' ? $estNote : 'Estimasi diatur langsung oleh penandatangan',
-                ];
-                continue;
-            }
-
-            $result[$uid] = self::buildDefaultEntry();
-        }
-
-        return $result;
+      }
+    } catch (Throwable) {
+      // Kolom estimasi manual belum ada atau query gagal; gunakan fallback
     }
 
-    /**
-     * Estimasi durasi TTD untuk satu pengguna.
-     *
-     * @return array{avg_hours: float, avg_days: float, sample_count: int, source: string, label: string, short_label: string, basis_text: string}
-     */
-    public static function estimateForUser(int $userId, ?string $stageName = null): array
-    {
-        if ($userId <= 0) {
-            return self::buildDefaultEntry();
-        }
-
-        $stageMap = ($stageName !== null && trim($stageName) !== '')
-            ? [$userId => trim($stageName)]
-            : [];
-        $map = self::estimateMapForUsers([$userId], $stageMap);
-
-        return $map[$userId] ?? self::buildDefaultEntry();
-    }
-
-    /**
-     * Hitung estimasi total durasi untuk daftar penandatangan (sequential/berjenjang = jumlah, paralel = maksimum).
-     *
-     * @param array<int, int|string> $userIds
-     * @return array{total_hours: float, total_days: float, label: string, source_summary: string}
-     */
-    public static function estimateTotalForSigners(array $userIds, string $flowMode = 'sequential'): array
-    {
-        $cleanIds = [];
-        foreach ($userIds as $rawId) {
-            $uid = (int) $rawId;
-            if ($uid > 0 && !in_array($uid, $cleanIds, true)) {
-                $cleanIds[] = $uid;
-            }
-        }
-
-        if (empty($cleanIds)) {
-            return [
-                'total_hours'    => 0.0,
-                'total_days'     => 0.0,
-                'label'          => '± 0 Jam',
-                'source_summary' => 'Belum ada penandatangan dipilih',
-            ];
-        }
-
-        $map = self::estimateMapForUsers($cleanIds);
-        $modeNorm = strtolower(trim($flowMode));
-        $isParallel = in_array($modeNorm, ['parallel', 'paralel'], true);
-
-        $hoursList = [];
-        $manualCount = 0;
-        $histCount = 0;
-        $stageCount = 0;
-        $slaCount = 0;
-
-        foreach ($cleanIds as $uid) {
-            $entry = $map[$uid] ?? self::buildDefaultEntry();
-            $hoursList[] = (float) $entry['avg_hours'];
-            if ($entry['source'] === 'dosen_manual') {
-                $manualCount++;
-            } elseif ($entry['source'] === 'user_history') {
-                $histCount++;
-            } elseif ($entry['source'] === 'stage_history') {
-                $stageCount++;
-            } else {
-                $slaCount++;
-            }
-        }
-
-        $totalHours = $isParallel ? max($hoursList) : array_sum($hoursList);
-        $totalHours = round(max(0.0, $totalHours), 2);
-        $totalDays = round($totalHours / 24.0, 2);
-
-        $totalSigners = count($cleanIds);
-        if ($manualCount === $totalSigners) {
-            $sourceSummary = "Berdasarkan estimasi langsung {$manualCount} penandatangan";
-        } elseif ($histCount === $totalSigners) {
-            $sourceSummary = "Berdasarkan riwayat TTD {$histCount} penandatangan";
-        } elseif ($slaCount === $totalSigners) {
-            $sourceSummary = 'Berdasarkan standar SLA prodi (3 Hari per tahap)';
-        } else {
-            $actualCount = $manualCount + $histCount + $stageCount;
-            $sourceSummary = $slaCount > 0
-                ? "Kombinasi {$actualCount} estimasi penandatangan & {$slaCount} standar SLA prodi"
-                : "Berdasarkan estimasi {$actualCount} penandatangan";
-        }
-
-        return [
-            'total_hours'    => $totalHours,
-            'total_days'     => $totalDays,
-            'label'          => self::formatDuration($totalHours, true),
-            'source_summary' => $sourceSummary,
+    $result = [];
+    foreach ($cleanIds as $uid) {
+      if (isset($manualEstimates[$uid])) {
+        $estHours = $manualEstimates[$uid]['hours'];
+        $estNote = $manualEstimates[$uid]['note'];
+        $result[$uid] = [
+          'avg_hours'    => $estHours,
+          'avg_days'     => round($estHours / 24.0, 2),
+          'sample_count' => 1,
+          'source'       => 'dosen_manual',
+          'label'        => self::formatDuration($estHours, true),
+          'short_label'  => self::formatShort($estHours),
+          'basis_text'   => $estNote !== '' ? $estNote : 'Estimasi diatur langsung oleh penandatangan',
         ];
+        continue;
+      }
+
+      $result[$uid] = self::buildDefaultEntry();
     }
 
-    /**
-     * Hitung rata-rata durasi tunggu murni per tahap (hanya langkah completed/active/revision, tanpa pending).
-     *
-     * @return array<int, array{stage: string, avg_hours: float, avg_days: float, step_count: int, duration_label: string}>
-     */
-    public static function stageWaitAverages(?string $prodiScope = null): array
-    {
-        $db = Database::getConnection();
-        if (!$db) {
-            return [];
-        }
+    return $result;
+  }
 
-        $scopedProdi = $prodiScope !== null ? trim($prodiScope) : null;
-        if ($scopedProdi !== null && $scopedProdi === '') {
-            return [];
-        }
+  /**
+   * Estimasi durasi TTD untuk satu pengguna.
+   *
+   * @return array{avg_hours: float, avg_days: float, sample_count: int, source: string, label: string, short_label: string, basis_text: string}
+   */
+  public static function estimateForUser(int $userId, ?string $stageName = null): array
+  {
+    if ($userId <= 0) {
+      return self::buildDefaultEntry();
+    }
 
-        try {
-            $startExpr = self::stepStartSqlExpression($db);
+    $stageMap = ($stageName !== null && trim($stageName) !== '')
+      ? [$userId => trim($stageName)]
+      : [];
+    $map = self::estimateMapForUsers([$userId], $stageMap);
 
-            if ($scopedProdi !== null) {
-                $stmt = $db->prepare("
+    return $map[$userId] ?? self::buildDefaultEntry();
+  }
+
+  /**
+   * Hitung estimasi total durasi untuk daftar penandatangan (sequential/berjenjang = jumlah, paralel = maksimum).
+   *
+   * @param array<int, int|string> $userIds
+   * @return array{total_hours: float, total_days: float, label: string, source_summary: string}
+   */
+  public static function estimateTotalForSigners(array $userIds, string $flowMode = 'sequential'): array
+  {
+    $cleanIds = [];
+    foreach ($userIds as $rawId) {
+      $uid = (int) $rawId;
+      if ($uid > 0 && !in_array($uid, $cleanIds, true)) {
+        $cleanIds[] = $uid;
+      }
+    }
+
+    if (empty($cleanIds)) {
+      return [
+        'total_hours'    => 0.0,
+        'total_days'     => 0.0,
+        'label'          => '± 0 Jam',
+        'source_summary' => 'Belum ada penandatangan dipilih',
+      ];
+    }
+
+    $map = self::estimateMapForUsers($cleanIds);
+    $modeNorm = strtolower(trim($flowMode));
+    $isParallel = in_array($modeNorm, ['parallel', 'paralel'], true);
+
+    $hoursList = [];
+    $manualCount = 0;
+    $histCount = 0;
+    $stageCount = 0;
+    $slaCount = 0;
+
+    foreach ($cleanIds as $uid) {
+      $entry = $map[$uid] ?? self::buildDefaultEntry();
+      $hoursList[] = (float) $entry['avg_hours'];
+      if ($entry['source'] === 'dosen_manual') {
+        $manualCount++;
+      } elseif ($entry['source'] === 'user_history') {
+        $histCount++;
+      } elseif ($entry['source'] === 'stage_history') {
+        $stageCount++;
+      } else {
+        $slaCount++;
+      }
+    }
+
+    $totalHours = $isParallel ? max($hoursList) : array_sum($hoursList);
+    $totalHours = round(max(0.0, $totalHours), 2);
+    $totalDays = round($totalHours / 24.0, 2);
+
+    $totalSigners = count($cleanIds);
+    if ($manualCount === $totalSigners) {
+      $sourceSummary = "Berdasarkan estimasi langsung {$manualCount} penandatangan";
+    } elseif ($histCount === $totalSigners) {
+      $sourceSummary = "Berdasarkan riwayat TTD {$histCount} penandatangan";
+    } elseif ($slaCount === $totalSigners) {
+      $sourceSummary = 'Berdasarkan standar SLA prodi (3 Hari per tahap)';
+    } else {
+      $actualCount = $manualCount + $histCount + $stageCount;
+      $sourceSummary = $slaCount > 0
+        ? "Kombinasi {$actualCount} estimasi penandatangan & {$slaCount} standar SLA prodi"
+        : "Berdasarkan estimasi {$actualCount} penandatangan";
+    }
+
+    return [
+      'total_hours'    => $totalHours,
+      'total_days'     => $totalDays,
+      'label'          => self::formatDuration($totalHours, true),
+      'source_summary' => $sourceSummary,
+    ];
+  }
+
+  /**
+   * Hitung rata-rata durasi tunggu murni per tahap (hanya langkah completed/active/revision, tanpa pending).
+   *
+   * @return array<int, array{stage: string, avg_hours: float, avg_days: float, step_count: int, duration_label: string}>
+   */
+  public static function stageWaitAverages(?string $prodiScope = null): array
+  {
+    $db = Database::getConnection();
+    if (!$db) {
+      return [];
+    }
+
+    $scopedProdi = $prodiScope !== null ? trim($prodiScope) : null;
+    if ($scopedProdi !== null && $scopedProdi === '') {
+      return [];
+    }
+
+    try {
+      $startExpr = self::stepStartSqlExpression($db);
+
+      if ($scopedProdi !== null) {
+        $stmt = $db->prepare("
                     SELECT
                         ss.stage_name,
                         COALESCE(AVG(GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(ss.acted_at, CURRENT_TIMESTAMP) - {$startExpr})) / 3600.0)), 0) AS avg_hours,
@@ -278,9 +278,9 @@ class SigningDurationEstimator
                     GROUP BY ss.stage_name
                     ORDER BY avg_hours DESC, ss.stage_name ASC
                 ");
-                $stmt->execute([':prodi' => $scopedProdi]);
-            } else {
-                $stmt = $db->prepare("
+        $stmt->execute([':prodi' => $scopedProdi]);
+      } else {
+        $stmt = $db->prepare("
                     SELECT
                         ss.stage_name,
                         COALESCE(AVG(GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(ss.acted_at, CURRENT_TIMESTAMP) - {$startExpr})) / 3600.0)), 0) AS avg_hours,
@@ -291,58 +291,58 @@ class SigningDurationEstimator
                     GROUP BY ss.stage_name
                     ORDER BY avg_hours DESC, ss.stage_name ASC
                 ");
-                $stmt->execute();
-            }
+        $stmt->execute();
+      }
 
-            $rows = $stmt->fetchAll();
-            $results = [];
-            foreach ($rows as $row) {
-                $avgHours = round(max(0.0, (float) ($row['avg_hours'] ?? 0.0)), 2);
-                $results[] = [
-                    'stage'          => (string) ($row['stage_name'] ?? ''),
-                    'avg_hours'      => $avgHours,
-                    'avg_days'       => round($avgHours / 24.0, 2),
-                    'step_count'     => max(0, (int) ($row['step_count'] ?? 0)),
-                    'duration_label' => self::formatDuration($avgHours, false),
-                ];
-            }
+      $rows = $stmt->fetchAll();
+      $results = [];
+      foreach ($rows as $row) {
+        $avgHours = round(max(0.0, (float) ($row['avg_hours'] ?? 0.0)), 2);
+        $results[] = [
+          'stage'          => (string) ($row['stage_name'] ?? ''),
+          'avg_hours'      => $avgHours,
+          'avg_days'       => round($avgHours / 24.0, 2),
+          'step_count'     => max(0, (int) ($row['step_count'] ?? 0)),
+          'duration_label' => self::formatDuration($avgHours, false),
+        ];
+      }
 
-            return $results;
-        } catch (Throwable) {
-            return [];
-        }
+      return $results;
+    } catch (Throwable) {
+      return [];
+    }
+  }
+
+  /**
+   * Hitung rata-rata durasi TTD selesai per dosen penandatangan.
+   *
+   * @return array<int, array{user_id: int, name: string, prodi: string, position: string, completed_count: int, avg_hours: float, avg_days: float, duration_label: string}>
+   */
+  public static function signerAverages(?string $prodiScope = null, ?int $limit = null): array
+  {
+    $db = Database::getConnection();
+    if (!$db) {
+      return [];
     }
 
-    /**
-     * Hitung rata-rata durasi TTD selesai per dosen penandatangan.
-     *
-     * @return array<int, array{user_id: int, name: string, prodi: string, position: string, completed_count: int, avg_hours: float, avg_days: float, duration_label: string}>
-     */
-    public static function signerAverages(?string $prodiScope = null, ?int $limit = null): array
-    {
-        $db = Database::getConnection();
-        if (!$db) {
-            return [];
-        }
+    $scopedProdi = $prodiScope !== null ? trim($prodiScope) : null;
+    if ($scopedProdi !== null && $scopedProdi === '') {
+      return [];
+    }
 
-        $scopedProdi = $prodiScope !== null ? trim($prodiScope) : null;
-        if ($scopedProdi !== null && $scopedProdi === '') {
-            return [];
-        }
+    $safeLimit = ($limit !== null && $limit > 0) ? min(1000, $limit) : null;
 
-        $safeLimit = ($limit !== null && $limit > 0) ? min(1000, $limit) : null;
+    try {
+      $startExpr = self::stepStartSqlExpression($db);
+      $scopeJoin = $scopedProdi !== null
+        ? 'JOIN users owner_u ON owner_u.id = d.owner_user_id'
+        : '';
+      $scopeWhere = $scopedProdi !== null
+        ? "AND LOWER(TRIM(COALESCE(owner_u.prodi, ''))) = LOWER(TRIM(:prodi))"
+        : '';
+      $limitClause = $safeLimit !== null ? 'LIMIT :limit' : '';
 
-        try {
-            $startExpr = self::stepStartSqlExpression($db);
-            $scopeJoin = $scopedProdi !== null
-                ? 'JOIN users owner_u ON owner_u.id = d.owner_user_id'
-                : '';
-            $scopeWhere = $scopedProdi !== null
-                ? "AND LOWER(TRIM(COALESCE(owner_u.prodi, ''))) = LOWER(TRIM(:prodi))"
-                : '';
-            $limitClause = $safeLimit !== null ? 'LIMIT :limit' : '';
-
-            $stmt = $db->prepare("
+      $stmt = $db->prepare("
                 SELECT
                     signer.id AS user_id,
                     signer.name,
@@ -373,63 +373,63 @@ class SigningDurationEstimator
                 {$limitClause}
             ");
 
-            if ($scopedProdi !== null) {
-                $stmt->bindValue(':prodi', $scopedProdi, PDO::PARAM_STR);
-            }
-            if ($safeLimit !== null) {
-                $stmt->bindValue(':limit', $safeLimit, PDO::PARAM_INT);
-            }
-            $stmt->execute();
+      if ($scopedProdi !== null) {
+        $stmt->bindValue(':prodi', $scopedProdi, PDO::PARAM_STR);
+      }
+      if ($safeLimit !== null) {
+        $stmt->bindValue(':limit', $safeLimit, PDO::PARAM_INT);
+      }
+      $stmt->execute();
 
-            $rows = $stmt->fetchAll();
-            $results = [];
-            foreach ($rows as $row) {
-                $avgHours = round(max(0.0, (float) ($row['avg_hours'] ?? 0.0)), 2);
-                $results[] = [
-                    'user_id'         => (int) ($row['user_id'] ?? 0),
-                    'name'            => (string) ($row['name'] ?? ''),
-                    'prodi'           => (string) ($row['prodi'] ?? ''),
-                    'position'        => (string) ($row['position'] ?? ''),
-                    'completed_count' => max(0, (int) ($row['completed_count'] ?? 0)),
-                    'avg_hours'       => $avgHours,
-                    'avg_days'        => round($avgHours / 24.0, 2),
-                    'duration_label'  => self::formatDuration($avgHours, false),
-                ];
-            }
-
-            return $results;
-        } catch (Throwable) {
-            return [];
-        }
-    }
-
-    private static function buildDefaultEntry(): array
-    {
-        $avgHours = self::DEFAULT_SLA_HOURS;
-        return [
-            'avg_hours'    => $avgHours,
-            'avg_days'     => round($avgHours / 24.0, 2),
-            'sample_count' => 0,
-            'source'       => 'default_sla',
-            'label'        => self::formatDuration($avgHours, true),
-            'short_label'  => self::formatShort($avgHours),
-            'basis_text'   => 'Estimasi standar SLA prodi (belum ada riwayat TTD)',
+      $rows = $stmt->fetchAll();
+      $results = [];
+      foreach ($rows as $row) {
+        $avgHours = round(max(0.0, (float) ($row['avg_hours'] ?? 0.0)), 2);
+        $results[] = [
+          'user_id'         => (int) ($row['user_id'] ?? 0),
+          'name'            => (string) ($row['name'] ?? ''),
+          'prodi'           => (string) ($row['prodi'] ?? ''),
+          'position'        => (string) ($row['position'] ?? ''),
+          'completed_count' => max(0, (int) ($row['completed_count'] ?? 0)),
+          'avg_hours'       => $avgHours,
+          'avg_days'        => round($avgHours / 24.0, 2),
+          'duration_label'  => self::formatDuration($avgHours, false),
         ];
-    }
+      }
 
-    private static function stepStartSqlExpression(PDO $db): string
-    {
-        try {
-            $hasCol = (bool) $db->query("
+      return $results;
+    } catch (Throwable) {
+      return [];
+    }
+  }
+
+  private static function buildDefaultEntry(): array
+  {
+    $avgHours = self::DEFAULT_SLA_HOURS;
+    return [
+      'avg_hours'    => $avgHours,
+      'avg_days'     => round($avgHours / 24.0, 2),
+      'sample_count' => 0,
+      'source'       => 'default_sla',
+      'label'        => self::formatDuration($avgHours, true),
+      'short_label'  => self::formatShort($avgHours),
+      'basis_text'   => 'Estimasi standar SLA prodi (belum ada riwayat TTD)',
+    ];
+  }
+
+  private static function stepStartSqlExpression(PDO $db): string
+  {
+    try {
+      $hasCol = (bool) $db->query("
                 SELECT 1
                 FROM information_schema.columns
                 WHERE table_schema = 'public'
                   AND table_name = 'signing_steps'
                   AND column_name = 'activated_at'
             ")->fetchColumn();
-            return $hasCol ? 'COALESCE(ss.activated_at, d.submitted_at)' : 'd.submitted_at';
-        } catch (Throwable) {
-            return 'd.submitted_at';
-        }
+      return $hasCol ? 'COALESCE(ss.activated_at, d.submitted_at)' : 'd.submitted_at';
+    } catch (Throwable) {
+      return 'd.submitted_at';
     }
+  }
 }

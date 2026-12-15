@@ -30,109 +30,109 @@ echo "   Environment: {$appEnv}\n";
 echo "===========================================\n";
 
 if ($isProduction && ($isEmpty || $isFresh) && !$isForce) {
-    echo "[DIBLOKIR] Mode destruktif (--fresh / --empty) tidak diizinkan pada APP_ENV=production tanpa flag --force.\n";
-    exit(1);
+  echo "[DIBLOKIR] Mode destruktif (--fresh / --empty) tidak diizinkan pada APP_ENV=production tanpa flag --force.\n";
+  exit(1);
 }
 
 try {
-    // Prioritaskan koneksi langsung ke database aplikasi (kompatibel dengan Shared Hosting / Managed PostgreSQL)
-    $appPdo = null;
-    try {
-        $appPdo = new PDO("pgsql:host={$host};port={$port};dbname={$dbName}{$sslSuffix}", $user, $pass, [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-        ]);
-    } catch (PDOException $directErr) {
-        // Fallback: buat database jika belum ada (lingkungan lokal / superuser PostgreSQL)
-        $pdo = new PDO("pgsql:host={$host};port={$port};dbname=postgres{$sslSuffix}", $user, $pass, [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        ]);
+  // Prioritaskan koneksi langsung ke database aplikasi (kompatibel dengan Shared Hosting / Managed PostgreSQL)
+  $appPdo = null;
+  try {
+    $appPdo = new PDO("pgsql:host={$host};port={$port};dbname={$dbName}{$sslSuffix}", $user, $pass, [
+      PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+      PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+      PDO::ATTR_EMULATE_PREPARES   => false,
+    ]);
+  } catch (PDOException $directErr) {
+    // Fallback: buat database jika belum ada (lingkungan lokal / superuser PostgreSQL)
+    $pdo = new PDO("pgsql:host={$host};port={$port};dbname=postgres{$sslSuffix}", $user, $pass, [
+      PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+    ]);
 
-        $checkDbStmt = $pdo->prepare("SELECT 1 FROM pg_database WHERE datname = :dbname");
-        $checkDbStmt->execute([':dbname' => $dbName]);
-        if (!$checkDbStmt->fetch()) {
-            $safeDbName = str_replace('"', '""', (string) $dbName);
-            $pdo->exec("CREATE DATABASE \"{$safeDbName}\"");
-            echo "[✓] Database '{$dbName}' berhasil dibuat.\n";
-        }
-
-        $appPdo = new PDO("pgsql:host={$host};port={$port};dbname={$dbName}{$sslSuffix}", $user, $pass, [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-        ]);
+    $checkDbStmt = $pdo->prepare("SELECT 1 FROM pg_database WHERE datname = :dbname");
+    $checkDbStmt->execute([':dbname' => $dbName]);
+    if (!$checkDbStmt->fetch()) {
+      $safeDbName = str_replace('"', '""', (string) $dbName);
+      $pdo->exec("CREATE DATABASE \"{$safeDbName}\"");
+      echo "[✓] Database '{$dbName}' berhasil dibuat.\n";
     }
 
-    if ($isEmpty) {
-        // Kosongkan seluruh tabel
-        echo "Mengosongkan seluruh data tabel di database '{$dbName}'...\n";
-        
-        $tablesStmt = $appPdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'");
-        $tables = $tablesStmt->fetchAll(PDO::FETCH_COLUMN);
+    $appPdo = new PDO("pgsql:host={$host};port={$port};dbname={$dbName}{$sslSuffix}", $user, $pass, [
+      PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+      PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+      PDO::ATTR_EMULATE_PREPARES   => false,
+    ]);
+  }
 
-        if (!empty($tables)) {
-            $tableList = implode(', ', array_map(fn($t) => "\"$t\"", $tables));
-            $appPdo->exec("TRUNCATE TABLE {$tableList} RESTART IDENTITY CASCADE");
-            echo "[✓] Berhasil mengosongkan tabel: {$tableList}.\n";
-        } else {
-            echo "[i] Tidak ada tabel untuk dikosongkan.\n";
-        }
+  if ($isEmpty) {
+    // Kosongkan seluruh tabel
+    echo "Mengosongkan seluruh data tabel di database '{$dbName}'...\n";
 
-        echo "\n🎉 Semua data berhasil dihapus (database kini kosong 0 baris)!\n";
-        exit(0);
+    $tablesStmt = $appPdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'");
+    $tables = $tablesStmt->fetchAll(PDO::FETCH_COLUMN);
+
+    if (!empty($tables)) {
+      $tableList = implode(', ', array_map(fn($t) => "\"$t\"", $tables));
+      $appPdo->exec("TRUNCATE TABLE {$tableList} RESTART IDENTITY CASCADE");
+      echo "[✓] Berhasil mengosongkan tabel: {$tableList}.\n";
+    } else {
+      echo "[i] Tidak ada tabel untuk dikosongkan.\n";
     }
 
-    if ($isFresh) {
-        // Reset skema public
-        echo "Membersihkan skema lama (Clean Wipe public schema)...\n";
-        $appPdo->exec("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO \"{$user}\"; GRANT ALL ON SCHEMA public TO public;");
-        echo "[✓] Skema database berhasil dibersihkan total.\n";
-    }
+    echo "\n🎉 Semua data berhasil dihapus (database kini kosong 0 baris)!\n";
+    exit(0);
+  }
 
-    // Normalisasi constraint role jika bukan fresh
-    $hasUsers = $appPdo->query("SELECT 1 FROM information_schema.tables WHERE table_name = 'users'")->fetch();
-    if ($hasUsers) {
-        $appPdo->exec("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check");
-        $appPdo->exec("UPDATE users SET role = 'super_admin' WHERE role = 'admin'");
-        $appPdo->exec("UPDATE users SET role = 'mahasiswa_berpangkat' WHERE role = 'ketua'");
-        $appPdo->exec("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('super_admin', 'admin_prodi', 'admin_jurusan', 'dosen', 'mahasiswa_berpangkat', 'mahasiswa'))");
-    }
+  if ($isFresh) {
+    // Reset skema public
+    echo "Membersihkan skema lama (Clean Wipe public schema)...\n";
+    $appPdo->exec("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO \"{$user}\"; GRANT ALL ON SCHEMA public TO public;");
+    echo "[✓] Skema database berhasil dibersihkan total.\n";
+  }
 
-    // Eksekusi schema.sql
-    $schemaFile = __DIR__ . '/schema.sql';
-    if (file_exists($schemaFile)) {
-        echo "Mengeksekusi skema tabel dari database/schema.sql...\n";
-        $schemaSql = file_get_contents($schemaFile);
-        $appPdo->exec($schemaSql);
-        echo "[✓] Skema tabel berhasil dibuat.\n";
-    }
+  // Normalisasi constraint role jika bukan fresh
+  $hasUsers = $appPdo->query("SELECT 1 FROM information_schema.tables WHERE table_name = 'users'")->fetch();
+  if ($hasUsers) {
+    $appPdo->exec("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check");
+    $appPdo->exec("UPDATE users SET role = 'super_admin' WHERE role = 'admin'");
+    $appPdo->exec("UPDATE users SET role = 'mahasiswa_berpangkat' WHERE role = 'ketua'");
+    $appPdo->exec("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('super_admin', 'admin_prodi', 'admin_jurusan', 'dosen', 'mahasiswa_berpangkat', 'mahasiswa'))");
+  }
 
-    // Eksekusi routines.sql (Trigger, Function, Stored Procedure)
-    $routinesFile = __DIR__ . '/routines.sql';
-    if (file_exists($routinesFile)) {
-        echo "Mengeksekusi trigger, function, dan procedure dari database/routines.sql...\n";
-        $routinesSql = file_get_contents($routinesFile);
-        $appPdo->exec($routinesSql);
-        echo "[✓] Trigger, function, dan stored procedure berhasil diterapkan.\n";
-    }
+  // Eksekusi schema.sql
+  $schemaFile = __DIR__ . '/schema.sql';
+  if (file_exists($schemaFile)) {
+    echo "Mengeksekusi skema tabel dari database/schema.sql...\n";
+    $schemaSql = file_get_contents($schemaFile);
+    $appPdo->exec($schemaSql);
+    echo "[✓] Skema tabel berhasil dibuat.\n";
+  }
 
-    // Eksekusi seed.sql (otomatis dilewati pada produksi atau saat --no-seed)
-    $seedFile = __DIR__ . '/seed.sql';
-    if ($shouldSeed && file_exists($seedFile)) {
-        if ($isProduction) {
-            echo "[PERINGATAN] Menjalankan database/seed.sql di produksi atas permintaan eksplisit (--seed). Pastikan segera mengganti seluruh kata sandi/PIN bawaan!\n";
-        }
-        echo "Memasukkan data awal akun dari database/seed.sql...\n";
-        $seedSql = file_get_contents($seedFile);
-        $appPdo->exec($seedSql);
-        echo "[✓] Data awal (seed) berhasil dimasukkan.\n";
-    } elseif (!$shouldSeed) {
-        echo "[i] Melewati database/seed.sql (mode produksi / --no-seed).\n";
-    }
+  // Eksekusi routines.sql (Trigger, Function, Stored Procedure)
+  $routinesFile = __DIR__ . '/routines.sql';
+  if (file_exists($routinesFile)) {
+    echo "Mengeksekusi trigger, function, dan procedure dari database/routines.sql...\n";
+    $routinesSql = file_get_contents($routinesFile);
+    $appPdo->exec($routinesSql);
+    echo "[✓] Trigger, function, dan stored procedure berhasil diterapkan.\n";
+  }
 
-    // Backfill idempoten activated_at pada signing_steps untuk estimasi durasi TTD
-    $hasActivatedAt = (bool) $appPdo->query("
+  // Eksekusi seed.sql (otomatis dilewati pada produksi atau saat --no-seed)
+  $seedFile = __DIR__ . '/seed.sql';
+  if ($shouldSeed && file_exists($seedFile)) {
+    if ($isProduction) {
+      echo "[PERINGATAN] Menjalankan database/seed.sql di produksi atas permintaan eksplisit (--seed). Pastikan segera mengganti seluruh kata sandi/PIN bawaan!\n";
+    }
+    echo "Memasukkan data awal akun dari database/seed.sql...\n";
+    $seedSql = file_get_contents($seedFile);
+    $appPdo->exec($seedSql);
+    echo "[✓] Data awal (seed) berhasil dimasukkan.\n";
+  } elseif (!$shouldSeed) {
+    echo "[i] Melewati database/seed.sql (mode produksi / --no-seed).\n";
+  }
+
+  // Backfill idempoten activated_at pada signing_steps untuk estimasi durasi TTD
+  $hasActivatedAt = (bool) $appPdo->query("
         SELECT 1
         FROM information_schema.columns
         WHERE table_schema = 'public'
@@ -140,8 +140,8 @@ try {
           AND column_name = 'activated_at'
     ")->fetchColumn();
 
-    if ($hasActivatedAt) {
-        $backfillStep1 = $appPdo->exec("
+  if ($hasActivatedAt) {
+    $backfillStep1 = $appPdo->exec("
             UPDATE signing_steps ss
             SET activated_at = d.submitted_at
             FROM documents d
@@ -150,7 +150,7 @@ try {
               AND ss.activated_at IS NULL
         ");
 
-        $backfillNext = $appPdo->exec("
+    $backfillNext = $appPdo->exec("
             UPDATE signing_steps ss
             SET activated_at = COALESCE(
                 (
@@ -169,36 +169,35 @@ try {
               AND ss.activated_at IS NULL
         ");
 
-        echo "[✓] Backfill signing_steps.activated_at selesai (step 1: {$backfillStep1}, step >1: {$backfillNext}).\n";
+    echo "[✓] Backfill signing_steps.activated_at selesai (step 1: {$backfillStep1}, step >1: {$backfillNext}).\n";
+  }
+
+  if ($isProduction) {
+    $userCount = (int) $appPdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
+    $posCount = (int) $appPdo->query("SELECT COUNT(*) FROM user_positions")->fetchColumn();
+    echo "\n[✓] Ringkasan produksi: {$userCount} pengguna, {$posCount} data jabatan.\n";
+  } else {
+    // Verifikasi tabel users
+    echo "\n--- Data Pengguna (Tabel users) ---\n";
+    $usersStmt = $appPdo->query("SELECT id, name, email, role FROM users ORDER BY id ASC");
+    $users = $usersStmt->fetchAll();
+    foreach ($users as $u) {
+      printf("  [ID %2d] %-30s | %-28s | %s\n", $u['id'], $u['name'], $u['email'], $u['role']);
     }
 
-    if ($isProduction) {
-        $userCount = (int) $appPdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
-        $posCount = (int) $appPdo->query("SELECT COUNT(*) FROM user_positions")->fetchColumn();
-        echo "\n[✓] Ringkasan produksi: {$userCount} pengguna, {$posCount} data jabatan.\n";
-    } else {
-        // Verifikasi tabel users
-        echo "\n--- Data Pengguna (Tabel users) ---\n";
-        $usersStmt = $appPdo->query("SELECT id, name, email, role FROM users ORDER BY id ASC");
-        $users = $usersStmt->fetchAll();
-        foreach ($users as $u) {
-            printf("  [ID %2d] %-30s | %-28s | %s\n", $u['id'], $u['name'], $u['email'], $u['role']);
-        }
-
-        // Verifikasi tabel user_positions
-        echo "\n--- Data Jabatan Aktif (Tabel user_positions) ---\n";
-        $posStmt = $appPdo->query("SELECT up.id, u.name, up.position_name, up.valid_from, up.valid_until FROM user_positions up JOIN users u ON u.id = up.user_id");
-        $positions = $posStmt->fetchAll();
-        foreach ($positions as $p) {
-            printf("  [ID %2d] %-28s | %-36s | %s s/d %s\n", $p['id'], $p['name'], $p['position_name'], $p['valid_from'], $p['valid_until']);
-        }
+    // Verifikasi tabel user_positions
+    echo "\n--- Data Jabatan Aktif (Tabel user_positions) ---\n";
+    $posStmt = $appPdo->query("SELECT up.id, u.name, up.position_name, up.valid_from, up.valid_until FROM user_positions up JOIN users u ON u.id = up.user_id");
+    $positions = $posStmt->fetchAll();
+    foreach ($positions as $p) {
+      printf("  [ID %2d] %-28s | %-36s | %s s/d %s\n", $p['id'], $p['name'], $p['position_name'], $p['valid_from'], $p['valid_until']);
     }
+  }
 
-    echo "\n===========================================\n";
-    echo "🎉 Database siap digunakan!\n";
-    echo "===========================================\n";
-
+  echo "\n===========================================\n";
+  echo "🎉 Database siap digunakan!\n";
+  echo "===========================================\n";
 } catch (PDOException $e) {
-    echo "\n[ERROR] Gagal memproses database: " . $e->getMessage() . "\n";
-    exit(1);
+  echo "\n[ERROR] Gagal memproses database: " . $e->getMessage() . "\n";
+  exit(1);
 }
