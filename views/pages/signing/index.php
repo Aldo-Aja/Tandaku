@@ -100,7 +100,7 @@ if ($isAdmin):
             <?php endif; ?>
 
             <div class="doc-filter-group">
-                <label for="adminMonitorStatus" class="doc-filter-label">STATUS</label>
+                <label for="adminMonitorStatus" class="doc-filter-label">Status</label>
                 <select name="status" id="adminMonitorStatus" class="doc-filter-select" data-admin-filter-select>
                     <option value="">Semua Status</option>
                     <?php foreach ($adminStatusOptions as $val => $label): ?>
@@ -127,15 +127,15 @@ if ($isAdmin):
             $rawMonitorFrom = (string) ($activeFilters['date_from'] ?? '');
             $displayMonitorFrom = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawMonitorFrom, $mfMatch)
                 ? ($mfMatch[3] . '-' . $mfMatch[2] . '-' . $mfMatch[1])
-                : 'dd/mm/yyyy';
+                : 'DD-MM-YYYY';
             $rawMonitorTo = (string) ($activeFilters['date_to'] ?? '');
             $displayMonitorTo = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawMonitorTo, $mtMatch)
                 ? ($mtMatch[3] . '-' . $mtMatch[2] . '-' . $mtMatch[1])
-                : 'dd/mm/yyyy';
+                : 'DD-MM-YYYY';
             ?>
             <div class="doc-filter-group">
                 <span id="adminMonitorDateFromLabel" class="doc-filter-label">Dari Tanggal</span>
-                <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
+                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
                     <input type="hidden" name="date_from" id="adminMonitorDateFrom" value="<?= e($rawMonitorFrom) ?>" data-admin-dp-value>
                     <button
                         type="button"
@@ -154,7 +154,7 @@ if ($isAdmin):
 
             <div class="doc-filter-group">
                 <span id="adminMonitorDateToLabel" class="doc-filter-label">Sampai Tanggal</span>
-                <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
+                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
                     <input type="hidden" name="date_to" id="adminMonitorDateTo" value="<?= e($rawMonitorTo) ?>" data-admin-dp-value>
                     <button
                         type="button"
@@ -184,20 +184,20 @@ if ($isAdmin):
         </form>
 
         <div class="table-responsive document-table-responsive">
-            <table class="table document-table admin-monitoring-table mb-0 align-middle">
-                <thead>
-                    <tr>
-                        <th scope="col" style="width: 25%;">DOKUMEN</th>
-                        <th scope="col" style="width: 20%;">PENGAJU</th>
-                        <th scope="col" style="width: 23%;">TAHAP &amp; DOSEN PENANGGUNG JAWAB</th>
-                        <th scope="col" style="width: 17%;">STATUS</th>
-                        <th scope="col" class="text-center" style="width: 15%;">AKSI</th>
+            <table class="table document-table admin-monitoring-table mb-0 align-middle" role="table">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader" style="width: 25%;">DOKUMEN</th>
+                        <th scope="col" role="columnheader" style="width: 20%;">PENGAJU</th>
+                        <th scope="col" role="columnheader" style="width: 23%;">TAHAP &amp; DOSEN PENANGGUNG JAWAB</th>
+                        <th scope="col" role="columnheader" style="width: 17%;">STATUS</th>
+                        <th scope="col" role="columnheader" class="text-center" style="width: 15%;">AKSI</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                     <?php if (empty($adminDocs)): ?>
-                        <tr>
-                            <td colspan="5" class="document-empty-cell">
+                        <tr role="row">
+                            <td colspan="5" role="cell" class="document-empty-cell">
                                 <?php
                                 $emptySubtitle = !empty($hasFilters)
                                     ? 'Tidak ada dokumen pemantauan yang sesuai dengan filter atau pencarian saat ini.'
@@ -216,8 +216,8 @@ if ($isAdmin):
                             $detailUrl = '/pelacakan/detail?id=' . rawurlencode((string) $doc['id']) . '&from=pemantauan';
                             $canRemind = !empty($doc['can_remind']);
                         ?>
-                            <tr>
-                                <td>
+                            <tr class="admin-monitoring-row" role="row">
+                                <td role="cell">
                                     <a href="<?= e($detailUrl) ?>" class="doc-title doc-title-link">
                                         <?= e($doc['title']) ?>
                                     </a>
@@ -225,17 +225,19 @@ if ($isAdmin):
                                         <?= e($doc['id']) ?> | <?= e($doc['version']) ?>
                                     </div>
                                 </td>
-                                <td>
+                                <td role="cell">
+                                    <span class="admin-monitoring-compact-label" aria-hidden="true">Pengaju</span>
                                     <div class="admin-cell-primary"><?= e($doc['submitter']) ?></div>
                                     <div class="admin-cell-secondary font-mono"><?= e($doc['submitted_at']) ?></div>
                                 </td>
-                                <td>
+                                <td role="cell">
+                                    <span class="admin-monitoring-compact-label" aria-hidden="true">Tahap</span>
                                     <div class="admin-cell-primary fw-semibold"><?= e($doc['stage']) ?></div>
                                     <?php if (!empty($doc['signer'])): ?>
                                         <div class="admin-cell-secondary"><?= e($doc['signer']) ?></div>
                                     <?php endif; ?>
                                 </td>
-                                <td>
+                                <td role="cell">
                                     <?php partial('status-badge', ['status' => $doc['display_status'] ?? $doc['status']]); ?>
                                     <?php if (!empty($doc['days_waiting'])): ?>
                                         <div class="admin-sla-subtext <?= !empty($doc['sla_alert']) ? 'is-overdue' : '' ?>">
@@ -243,13 +245,13 @@ if ($isAdmin):
                                         </div>
                                     <?php endif; ?>
                                 </td>
-                                <td class="text-center">
+                                <td role="cell" class="text-center">
                                     <?php
                                     $isDocAdminVerified = !empty($doc['admin_verified']);
                                     $docStatusUpper = strtoupper((string) ($doc['status'] ?? ''));
                                     $isAwaitingAdminAcc = !$isDocAdminVerified && in_array($docStatusUpper, ['MENUNGGU TTD', 'DIPROSES'], true);
                                     ?>
-                                    <div class="d-inline-flex align-items-center justify-content-center gap-2">
+                                    <div class="admin-monitoring-actions d-inline-flex align-items-center justify-content-center gap-2">
                                         <?php if ($isAwaitingAdminAcc): ?>
                                             <span class="admin-unverified-text">DOKUMEN BELUM DI ACC</span>
                                         <?php elseif ($canRemind): ?>
@@ -486,15 +488,15 @@ $statusOptions = [
             $rawQueueFrom = (string) ($activeFilters['date_from'] ?? '');
             $displayQueueFrom = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawQueueFrom, $qfMatch)
                 ? ($qfMatch[3] . '-' . $qfMatch[2] . '-' . $qfMatch[1])
-                : 'dd/mm/yyyy';
+                : 'DD-MM-YYYY';
             $rawQueueTo = (string) ($activeFilters['date_to'] ?? '');
             $displayQueueTo = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawQueueTo, $qtMatch)
                 ? ($qtMatch[3] . '-' . $qtMatch[2] . '-' . $qtMatch[1])
-                : 'dd/mm/yyyy';
+                : 'DD-MM-YYYY';
             ?>
             <div class="doc-filter-group">
                 <span id="queueFilterDateFromLabel" class="doc-filter-label">Dari Tanggal</span>
-                <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
+                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
                     <input type="hidden" name="date_from" id="queueFilterDateFrom" value="<?= e($rawQueueFrom) ?>" data-admin-dp-value>
                     <button
                         type="button"
@@ -513,7 +515,7 @@ $statusOptions = [
 
             <div class="doc-filter-group">
                 <span id="queueFilterDateToLabel" class="doc-filter-label">Sampai Tanggal</span>
-                <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
+                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
                     <input type="hidden" name="date_to" id="queueFilterDateTo" value="<?= e($rawQueueTo) ?>" data-admin-dp-value>
                     <button
                         type="button"

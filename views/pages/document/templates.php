@@ -101,15 +101,15 @@ if (!empty($searchCarryParams)) {
         $rawTplFrom = (string) ($activeFilters['date_from'] ?? '');
         $displayTplFrom = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawTplFrom, $tfMatch)
             ? ($tfMatch[3] . '-' . $tfMatch[2] . '-' . $tfMatch[1])
-            : 'dd/mm/yyyy';
+            : 'DD-MM-YYYY';
         $rawTplTo = (string) ($activeFilters['date_to'] ?? '');
         $displayTplTo = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawTplTo, $ttMatch)
             ? ($ttMatch[3] . '-' . $ttMatch[2] . '-' . $ttMatch[1])
-            : 'dd/mm/yyyy';
+            : 'DD-MM-YYYY';
         ?>
         <div class="doc-filter-group">
             <span id="templateFilterDateFromLabel" class="doc-filter-label">Dari Tanggal</span>
-            <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
+            <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
                 <input type="hidden" name="date_from" id="templateFilterDateFrom" value="<?= e($rawTplFrom) ?>" data-admin-dp-value>
                 <button
                     type="button"
@@ -128,7 +128,7 @@ if (!empty($searchCarryParams)) {
 
         <div class="doc-filter-group">
             <span id="templateFilterDateToLabel" class="doc-filter-label">Sampai Tanggal</span>
-            <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
+            <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
                 <input type="hidden" name="date_to" id="templateFilterDateTo" value="<?= e($rawTplTo) ?>" data-admin-dp-value>
                 <button
                     type="button"

@@ -136,15 +136,15 @@ $previewPayloads = [];
             $rawDateFrom = (string) ($activeFilters['date_from'] ?? '');
             $displayDateFrom = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawDateFrom, $dfMatch)
                 ? ($dfMatch[3] . '-' . $dfMatch[2] . '-' . $dfMatch[1])
-                : 'dd/mm/yyyy';
+                : 'DD-MM-YYYY';
             $rawDateTo = (string) ($activeFilters['date_to'] ?? '');
             $displayDateTo = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $rawDateTo, $dtMatch)
                 ? ($dtMatch[3] . '-' . $dtMatch[2] . '-' . $dtMatch[1])
-                : 'dd/mm/yyyy';
+                : 'DD-MM-YYYY';
             ?>
             <div class="doc-filter-group">
                 <span id="incomingFilterDateFromLabel" class="doc-filter-label">Dari Tanggal</span>
-                <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
+                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
                     <input type="hidden" name="date_from" id="incomingFilterDateFrom" value="<?= e($rawDateFrom) ?>" data-admin-dp-value>
                     <button
                         type="button"
@@ -163,7 +163,7 @@ $previewPayloads = [];
 
             <div class="doc-filter-group">
                 <span id="incomingFilterDateToLabel" class="doc-filter-label">Sampai Tanggal</span>
-                <div class="admin-dp" data-admin-datepicker data-placeholder="dd/mm/yyyy">
+                <div class="admin-dp" data-admin-datepicker data-placeholder="DD-MM-YYYY">
                     <input type="hidden" name="date_to" id="incomingFilterDateTo" value="<?= e($rawDateTo) ?>" data-admin-dp-value>
                     <button
                         type="button"

@@ -89,7 +89,7 @@
             }
 
             var placeholderText =
-                container.getAttribute('data-placeholder') || 'dd/mm/yyyy';
+                container.getAttribute('data-placeholder') || 'DD-MM-YYYY';
             var selectedDate = parseIsoDate(hiddenInput.value);
             var today = new Date();
             var viewYear = selectedDate ? selectedDate.getFullYear() : today.getFullYear();

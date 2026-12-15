@@ -361,7 +361,7 @@ document.addEventListener('DOMContentLoaded', () => {
           valueLabel.textContent = formatIsoToDisplay(iso);
           valueLabel.classList.remove('is-placeholder');
         } else {
-          valueLabel.textContent = 'dd/mm/yyyy';
+          valueLabel.textContent = 'DD-MM-YYYY';
           valueLabel.classList.add('is-placeholder');
         }
       }

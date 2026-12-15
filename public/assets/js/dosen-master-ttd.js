@@ -86,7 +86,7 @@ document.addEventListener('DOMContentLoaded', function () {
       hiddenInput.value = nextIso;
       var disp = formatIsoToDisplay(nextIso);
       if (valueLabel) {
-        valueLabel.textContent = disp !== '' ? disp : 'dd/mm/yyyy';
+        valueLabel.textContent = disp !== '' ? disp : 'DD-MM-YYYY';
         valueLabel.classList.toggle('is-placeholder', disp === '');
       }
       popover.classList.add('d-none');
