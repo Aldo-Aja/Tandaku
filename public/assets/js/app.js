@@ -58,14 +58,31 @@ document.addEventListener('DOMContentLoaded', () => {
   const appSidebar = document.querySelector('.app-sidebar');
 
   if (sidebarToggle && appSidebar) {
+    const drawerViewport = window.matchMedia('(max-width: 991.98px)');
+    const appMain = sidebarToggle.closest('.app-main');
+
     const setSidebarOpen = (open) => {
+      const wasOpen = appSidebar.classList.contains('show');
       appSidebar.classList.toggle('show', open);
+      appSidebar.inert = drawerViewport.matches && !open;
+      if (appMain) {
+        appMain.inert = open;
+      }
       if (sidebarBackdrop) {
         sidebarBackdrop.classList.toggle('show', open);
       }
       document.body.classList.toggle('sidebar-open', open);
       sidebarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+
+      if (open) {
+        sidebarClose?.focus();
+      } else if (wasOpen && drawerViewport.matches) {
+        sidebarToggle.focus();
+      }
     };
+
+    setSidebarOpen(false);
+    drawerViewport.addEventListener('change', () => setSidebarOpen(false));
 
     sidebarToggle.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -89,13 +106,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && appSidebar.classList.contains('show')) {
-        setSidebarOpen(false);
-        sidebarToggle.focus();
-      }
-    });
-
-    window.addEventListener('resize', () => {
-      if (window.innerWidth >= 992 && appSidebar.classList.contains('show')) {
         setSidebarOpen(false);
       }
     });

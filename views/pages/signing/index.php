@@ -184,7 +184,7 @@ if ($isAdmin):
         </form>
 
         <div class="table-responsive document-table-responsive">
-            <table class="table document-table admin-monitoring-table mb-0 align-middle" role="table">
+            <table class="table document-table compact-document-table admin-monitoring-table mb-0 align-middle" role="table">
                 <thead role="rowgroup">
                     <tr role="row">
                         <th scope="col" role="columnheader" style="width: 25%;">DOKUMEN</th>
@@ -216,8 +216,8 @@ if ($isAdmin):
                             $detailUrl = '/pelacakan/detail?id=' . rawurlencode((string) $doc['id']) . '&from=pemantauan';
                             $canRemind = !empty($doc['can_remind']);
                         ?>
-                            <tr class="admin-monitoring-row" role="row">
-                                <td role="cell">
+                            <tr class="admin-monitoring-row compact-document-row" role="row">
+                                <td class="compact-document-wide" role="cell">
                                     <a href="<?= e($detailUrl) ?>" class="doc-title doc-title-link">
                                         <?= e($doc['title']) ?>
                                     </a>
@@ -226,18 +226,18 @@ if ($isAdmin):
                                     </div>
                                 </td>
                                 <td role="cell">
-                                    <span class="admin-monitoring-compact-label" aria-hidden="true">Pengaju</span>
+                                    <span class="compact-document-label" aria-hidden="true">Pengaju</span>
                                     <div class="admin-cell-primary"><?= e($doc['submitter']) ?></div>
-                                    <div class="admin-cell-secondary font-mono"><?= e($doc['submitted_at']) ?></div>
+                                    <div class="admin-cell-secondary compact-document-date font-mono"><?= e($doc['submitted_at']) ?></div>
                                 </td>
                                 <td role="cell">
-                                    <span class="admin-monitoring-compact-label" aria-hidden="true">Tahap</span>
+                                    <span class="compact-document-label" aria-hidden="true">Tahap</span>
                                     <div class="admin-cell-primary fw-semibold"><?= e($doc['stage']) ?></div>
                                     <?php if (!empty($doc['signer'])): ?>
                                         <div class="admin-cell-secondary"><?= e($doc['signer']) ?></div>
                                     <?php endif; ?>
                                 </td>
-                                <td role="cell">
+                                <td class="compact-document-wide" role="cell">
                                     <?php partial('status-badge', ['status' => $doc['display_status'] ?? $doc['status']]); ?>
                                     <?php if (!empty($doc['days_waiting'])): ?>
                                         <div class="admin-sla-subtext <?= !empty($doc['sla_alert']) ? 'is-overdue' : '' ?>">
@@ -245,13 +245,13 @@ if ($isAdmin):
                                         </div>
                                     <?php endif; ?>
                                 </td>
-                                <td role="cell" class="text-center">
+                                <td role="cell" class="compact-document-wide text-center">
                                     <?php
                                     $isDocAdminVerified = !empty($doc['admin_verified']);
                                     $docStatusUpper = strtoupper((string) ($doc['status'] ?? ''));
                                     $isAwaitingAdminAcc = !$isDocAdminVerified && in_array($docStatusUpper, ['MENUNGGU TTD', 'DIPROSES'], true);
                                     ?>
-                                    <div class="admin-monitoring-actions d-inline-flex align-items-center justify-content-center gap-2">
+                                    <div class="compact-document-actions d-inline-flex align-items-center justify-content-center gap-2">
                                         <?php if ($isAwaitingAdminAcc): ?>
                                             <span class="admin-unverified-text">DOKUMEN BELUM DI ACC</span>
                                         <?php elseif ($canRemind): ?>
@@ -578,27 +578,28 @@ $statusOptions = [
             <?php else: ?>
             <div class="table-responsive document-table-responsive">
                 <table
-                    class="table document-table antrean-table <?= $isTableFilled ? 'is-table-filled' : '' ?> <?= $isBulkMode ? 'is-bulk-mode' : '' ?> <?= $hasCheckedItems ? 'has-bulk-selection' : '' ?> mb-0 align-middle"
+                    class="table document-table compact-document-table antrean-table <?= $isTableFilled ? 'is-table-filled' : '' ?> <?= $isBulkMode ? 'is-bulk-mode' : '' ?> <?= $hasCheckedItems ? 'has-bulk-selection' : '' ?> mb-0 align-middle"
                     id="antreanTable"
+                    role="table"
                 >
-                    <thead>
-                        <tr>
-                            <th scope="col" class="bulk-checkbox-col <?= $isBulkMode ? '' : 'd-none' ?>" id="bulkHeaderCol">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader" class="bulk-checkbox-col <?= $isBulkMode ? '' : 'd-none' ?>" id="bulkHeaderCol">
                                 <span class="visually-hidden">Pilih Dokumen</span>
                             </th>
-                            <th scope="col" class="antrean-doc-col">DOKUMEN</th>
-                            <th scope="col" class="antrean-date-col" aria-sort="<?= ($pag['sort'] ?? 'desc') === 'asc' ? 'ascending' : 'descending' ?>">
+                            <th scope="col" role="columnheader" class="antrean-doc-col">DOKUMEN</th>
+                            <th scope="col" role="columnheader" class="antrean-date-col" aria-sort="<?= ($pag['sort'] ?? 'desc') === 'asc' ? 'ascending' : 'descending' ?>">
                                 <a href="<?= e($sortUrl) ?>" class="table-sort-trigger" title="Urutkan berdasarkan tanggal pengajuan">
                                     <span>DIAJUKAN PADA</span>
                                     <i class="fa-solid fa-chevron-down table-sort-icon <?= ($pag['sort'] ?? 'desc') === 'asc' ? 'is-asc' : '' ?>" aria-hidden="true"></i>
                                 </a>
                             </th>
-                            <th scope="col" class="antrean-sender-col">PENGIRIM</th>
-                            <th scope="col" class="text-center antrean-status-col">STATUS</th>
-                            <th scope="col" class="text-center antrean-aksi-col <?= $isBulkMode ? 'd-none' : '' ?>" id="antreanAksiHeader">AKSI</th>
+                            <th scope="col" role="columnheader" class="antrean-sender-col">PENGIRIM</th>
+                            <th scope="col" role="columnheader" class="text-center antrean-status-col">STATUS</th>
+                            <th scope="col" role="columnheader" class="text-center antrean-aksi-col <?= $isBulkMode ? 'd-none' : '' ?>" id="antreanAksiHeader">AKSI</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                             <?php foreach ($docsList as $doc):
                                 $docId = (string) ($doc['id'] ?? '');
                                 $docIdUpper = strtoupper($docId);
@@ -610,8 +611,8 @@ $statusOptions = [
                                     ? ('/pengesahan/detail?id=' . rawurlencode($docId))
                                     : ('/pelacakan/detail?id=' . rawurlencode($docId));
                             ?>
-                                <tr class="antrean-row <?= $isRowChecked ? 'is-row-selected' : '' ?>" data-doc-id="<?= e($docId) ?>">
-                                    <td class="bulk-checkbox-cell <?= $isBulkMode ? '' : 'd-none' ?>">
+                                <tr class="antrean-row compact-document-row <?= $isRowChecked ? 'is-row-selected' : '' ?>" role="row" data-doc-id="<?= e($docId) ?>">
+                                    <td class="bulk-checkbox-cell <?= $isBulkMode ? '' : 'd-none' ?>" role="cell">
                                         <?php if ($isSignable): ?>
                                             <input
                                                 type="checkbox"
@@ -657,7 +658,7 @@ $statusOptions = [
                                         <?php endif; ?>
                                     </td>
 
-                                    <td class="antrean-doc-cell">
+                                    <td class="antrean-doc-cell compact-document-wide" role="cell">
                                         <a href="<?= e($actionUrl) ?>" class="doc-title doc-title-link">
                                             <?= e($doc['title']) ?>
                                         </a>
@@ -666,15 +667,17 @@ $statusOptions = [
                                         </div>
                                     </td>
 
-                                    <td class="doc-date font-mono antrean-date-cell">
+                                    <td class="doc-date font-mono antrean-date-cell" role="cell">
+                                        <span class="compact-document-label" aria-hidden="true">Diajukan pada</span>
                                         <?= e($doc['submitted_at']) ?>
                                     </td>
 
-                                    <td class="doc-sender antrean-sender-cell">
+                                    <td class="doc-sender antrean-sender-cell" role="cell">
+                                        <span class="compact-document-label" aria-hidden="true">Pengirim</span>
                                         <?= e($doc['owner']) ?>
                                     </td>
 
-                                    <td class="text-center antrean-status-cell">
+                                    <td class="text-center antrean-status-cell compact-document-wide" role="cell">
                                         <?php partial('status-badge', ['status' => $doc['display_status'] ?? $doc['status']]); ?>
                                         <?php if (!empty($doc['next_turn_label'])): ?>
                                             <div class="text-muted mt-1" style="font-size: 11px; line-height: 1.3;">
@@ -683,13 +686,13 @@ $statusOptions = [
                                         <?php endif; ?>
                                     </td>
 
-                                    <td class="text-center antrean-aksi-cell <?= $isBulkMode ? 'd-none' : '' ?>">
+                                    <td class="text-center antrean-aksi-cell compact-document-wide <?= $isBulkMode ? 'd-none' : '' ?>" role="cell">
                                         <?php
                                         $isRowCompleted = (strtoupper((string) ($doc['status'] ?? '')) === 'SELESAI');
                                         $rowPreviewHref = '/dokumen/pratinjau?id=' . rawurlencode($docId);
                                         $rowTrackingHref = '/pelacakan/detail?id=' . rawurlencode($docId) . '&from=pengesahan';
                                         ?>
-                                        <div class="antrean-aksi-group">
+                                        <div class="antrean-aksi-group compact-document-actions">
                                             <?php if ($isRowCompleted): ?>
                                                 <button
                                                     type="button"

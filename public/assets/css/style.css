@@ -1753,6 +1753,105 @@ input:not(.input-field-custom):not(.topbar-search-input):focus-visible {
   color: var(--color-text-body);
 }
 
+.document-table-responsive:has(> .compact-document-table) {
+  container: compact-document-list / inline-size;
+}
+
+.compact-document-label {
+  display: none;
+}
+
+@container compact-document-list (max-width: 920px) {
+  .document-list-card .document-table.compact-document-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .compact-document-table thead:not(:has(.table-sort-trigger)),
+  .compact-document-table thead th:not(:has(.table-sort-trigger)) {
+    position: absolute;
+    width: 1px !important;
+    height: 1px;
+    min-width: 0 !important;
+    padding: 0 !important;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .compact-document-table thead:has(.table-sort-trigger),
+  .compact-document-table tbody,
+  .compact-document-table tbody tr:has(.document-empty-cell),
+  .compact-document-table .document-empty-cell {
+    display: block;
+  }
+
+  .compact-document-table thead tr:has(.table-sort-trigger) {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .document-list-card .compact-document-table thead th:has(.table-sort-trigger) {
+    padding: 0 14px !important;
+    border: 0;
+  }
+
+  .compact-document-table .table-sort-trigger {
+    min-height: 44px;
+    font-size: 12px;
+  }
+
+  .compact-document-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    padding: 14px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .document-list-card .compact-document-table tbody tr.compact-document-row > td {
+    padding: 0 !important;
+    border: 0;
+    background-color: transparent;
+    overflow-wrap: anywhere;
+  }
+
+  .compact-document-row.is-row-selected {
+    background-color: var(--color-primary-soft);
+  }
+
+  .compact-document-wide {
+    grid-column: 1 / -1;
+  }
+
+  .compact-document-date {
+    white-space: nowrap;
+  }
+
+  .compact-document-label {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .compact-document-row > .text-center {
+    text-align: start !important;
+  }
+
+  .compact-document-table .compact-document-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start !important;
+  }
+
+  .compact-document-table .compact-document-actions :is(a, button) {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 12px !important;
+  }
+}
+
 .doc-title {
   font-weight: 600;
   color: var(--color-text);
@@ -1889,11 +1988,14 @@ table .role-status-badge {
     padding: 16px 12px;
     z-index: 1045;
     box-shadow: none;
-    transition: left 0.3s ease;
+    visibility: hidden;
+    transition: left 0.3s ease, visibility 0s linear 0.3s;
   }
 
   .app-sidebar.show {
     left: 0;
+    visibility: visible;
+    transition-delay: 0s;
   }
 
   .sidebar-brand {
@@ -1910,8 +2012,8 @@ table .role-status-badge {
   }
 
   .btn-sidebar-close {
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
     font-size: 14px;
   }
 
